@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.6.0 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 3.5.1). A plugin built with 3.5.x runs unchanged on a 3.6.0 host, and a
+3.6.0 plugin on an older host gets the 'host lacks' error from the new calls.
+
+- **Input devices.** `AudioInputDevice` (`uid`, `name`, `isDefault`, `transport`, `isConnected`) and, on `WidgetAudioService`,
+  `inputDevices()` and `inputDeviceChanges()` (the list now, then on every add, remove or default change). Both have default
+  implementations that throw 'host lacks'. Needs `microphone` declared; shows no macOS prompt. A device's `uid` is what
+  `AudioRecordingRequest.microphoneDevice` takes.
+- **Microphone activity.** `WidgetMicrophoneActivityService.microphoneActivity(bundleIds:)`, reached as `services.microphoneActivity`
+  (also on `WidgetBackgroundServices`), streams `MicrophoneActivityEvent` (`.snapshot`, `.started`, `.stopped` of a
+  `MicrophoneClient`) for the other apps recording from an input device. Same permission. `WidgetCapabilities` keeps its
+  initializers: the service is the `audio` object when it conforms, else `UnsupportedWidgetCapability`.
+- **Wire.** `audio.inputDevices` (call), `audio.inputDeviceChanges` and `microphoneActivity.watch` (host streams). A host that
+  predates them answers 'not supported by this side', which the proxy turns into the 'host lacks' error.
+
 ## 3.5.1 (unreleased)
 
 Additions only. An extension or host built with 3.5.0 runs unchanged against a 3.5.1 one: the new field is optional and absent

@@ -241,15 +241,124 @@ nonisolated public struct AudioRecording: Sendable {
     }
 }
 
+/// An audio input device (SDK 3.6.0), as `AudioRecordingRequest.microphoneDevice` names it.
+nonisolated public struct AudioInputDevice: Codable, Sendable, Equatable, Hashable {
+    /// The Core Audio UID: stable across launches and reconnects, so it is what to store and pass to `microphoneDevice`.
+    public var uid: String
+    /// The name the person sees in System Settings.
+    public var name: String
+    /// Whether this is the system default input right now.
+    public var isDefault: Bool
+    /// How it connects: `builtIn`, `usb`, `bluetooth`, `virtual`, `aggregate` or `other`.
+    public var transport: String
+    /// Always true for a listed device (a device that goes away leaves the list).
+    public var isConnected: Bool
+
+    public init(uid: String, name: String, isDefault: Bool, transport: String, isConnected: Bool = true) {
+        self.uid = uid
+        self.name = name
+        self.isDefault = isDefault
+        self.transport = transport
+        self.isConnected = isConnected
+    }
+}
+
+/// An app that is recording from an input device (SDK 3.6.0).
+nonisolated public struct MicrophoneClient: Codable, Sendable, Equatable, Hashable {
+    /// The app's bundle identifier; nil for a process that has none (a command line tool).
+    public var bundleId: String?
+    /// The app's name, when it has one.
+    public var name: String?
+    public var pid: Int32
+    /// True for Work42's own processes. `microphoneActivity` leaves them out unless the caller asks by their bundle id.
+    public var isWork42: Bool
+
+    public init(bundleId: String?, name: String?, pid: Int32, isWork42: Bool = false) {
+        self.bundleId = bundleId
+        self.name = name
+        self.pid = pid
+        self.isWork42 = isWork42
+    }
+}
+
+/// What `microphoneActivity` delivers (SDK 3.6.0): the apps recording right now, then each change.
+nonisolated public enum MicrophoneActivityEvent: Codable, Sendable, Equatable {
+    /// Every app recording at the moment the stream started, delivered first (empty when none is).
+    case snapshot([MicrophoneClient])
+    /// An app began recording.
+    case started(MicrophoneClient)
+    /// An app stopped recording (or quit).
+    case stopped(MicrophoneClient)
+
+    private enum CodingKeys: String, CodingKey { case kind, client, clients }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(String.self, forKey: .kind) {
+        case "snapshot": self = .snapshot(try container.decode([MicrophoneClient].self, forKey: .clients))
+        case "started": self = .started(try container.decode(MicrophoneClient.self, forKey: .client))
+        case "stopped": self = .stopped(try container.decode(MicrophoneClient.self, forKey: .client))
+        case let other:
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: container, debugDescription: "unknown microphone event \(other)")
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .snapshot(let clients):
+            try container.encode("snapshot", forKey: .kind)
+            try container.encode(clients, forKey: .clients)
+        case .started(let client):
+            try container.encode("started", forKey: .kind)
+            try container.encode(client, forKey: .client)
+        case .stopped(let client):
+            try container.encode("stopped", forKey: .kind)
+            try container.encode(client, forKey: .client)
+        }
+    }
+}
+
 nonisolated public protocol WidgetAudioService: Sendable {
     /// Starts recording `request.sources` to `request.directory`. Throws `PluginPermissionError` when a source's permission
     /// is not declared or not granted.
     func startRecording(_ request: AudioRecordingRequest) async throws -> AudioRecording
+
+    /// The audio input devices connected now (SDK 3.6.0). Needs `microphone` declared in `plugin.yaml` (throws
+    /// `PluginPermissionError.notDeclared` otherwise); listing devices never shows a macOS prompt.
+    func inputDevices() async throws -> [AudioInputDevice]
+
+    /// The list now, and again whenever a device is added or removed or the default input changes (SDK 3.6.0). The stream
+    /// ends when the consumer stops reading. Same permission as `inputDevices()`.
+    func inputDeviceChanges() -> AsyncThrowingStream<[AudioInputDevice], any Error>
 }
 
 nonisolated public extension WidgetAudioService {
     func startRecording(_ request: AudioRecordingRequest) async throws -> AudioRecording {
         throw WidgetServiceError.hostLacks("audio.startRecording(_:)")
+    }
+
+    func inputDevices() async throws -> [AudioInputDevice] {
+        throw WidgetServiceError.hostLacks("audio.inputDevices()")
+    }
+
+    func inputDeviceChanges() -> AsyncThrowingStream<[AudioInputDevice], any Error> {
+        AsyncThrowingStream { $0.finish(throwing: WidgetServiceError.hostLacks("audio.inputDeviceChanges()")) }
+    }
+}
+
+/// Which other apps are recording from a microphone (SDK 3.6.0), reached as `services.microphoneActivity`. A host that
+/// implements it does so on the same object as `WidgetAudioService`.
+nonisolated public protocol WidgetMicrophoneActivityService: Sendable {
+    /// First a `.snapshot` of the apps recording now, then `.started` and `.stopped` as they change. `bundleIds` limits it to
+    /// those apps (nil: every app). Work42's own processes are left out unless `bundleIds` names one. Needs `microphone`
+    /// declared in `plugin.yaml`; observing needs no macOS prompt. The stream ends when the consumer stops reading.
+    func microphoneActivity(bundleIds: [String]?) -> AsyncThrowingStream<MicrophoneActivityEvent, any Error>
+}
+
+nonisolated public extension WidgetMicrophoneActivityService {
+    func microphoneActivity(bundleIds: [String]?) -> AsyncThrowingStream<MicrophoneActivityEvent, any Error> {
+        AsyncThrowingStream { $0.finish(throwing: WidgetServiceError.hostLacks("microphoneActivity(bundleIds:)")) }
     }
 }
 
@@ -464,8 +573,15 @@ nonisolated public struct WidgetCapabilities: Sendable {
 
 /// What a host with none of the services answers: every call throws a named error (the protocols' defaults).
 nonisolated public struct UnsupportedWidgetCapability: WidgetPermissionService, WidgetAudioService, WidgetSpeechService,
-                                                       WidgetCalendarService {
+                                                       WidgetCalendarService, WidgetMicrophoneActivityService {
     public init() {}
+}
+
+extension WidgetCapabilities {
+    /// The microphone activity service (SDK 3.6.0): the `audio` service when it implements it, else one that answers 'host lacks'.
+    public var microphoneActivity: any WidgetMicrophoneActivityService {
+        (audio as? any WidgetMicrophoneActivityService) ?? UnsupportedWidgetCapability()
+    }
 }
 
 /// Hands out the services for a session. The extension runtime registers proxies that send each call to Work42; an iPad
@@ -502,6 +618,9 @@ extension SessionServices {
     /// Records audio through Work42 (SDK 3.3.0).
     @MainActor public var audio: any WidgetAudioService { capabilities.audio }
 
+    /// Which other apps are recording from a microphone, behind the `microphone` permission (SDK 3.6.0).
+    @MainActor public var microphoneActivity: any WidgetMicrophoneActivityService { capabilities.microphoneActivity }
+
     /// Transcribes speech through Work42 (SDK 3.3.0).
     @MainActor public var speech: any WidgetSpeechService { capabilities.speech }
 
@@ -527,6 +646,7 @@ extension WidgetBackgroundServices {
 
     @MainActor public var permissions: any WidgetPermissionService { capabilities.permissions }
     @MainActor public var audio: any WidgetAudioService { capabilities.audio }
+    @MainActor public var microphoneActivity: any WidgetMicrophoneActivityService { capabilities.microphoneActivity }
     @MainActor public var speech: any WidgetSpeechService { capabilities.speech }
     @MainActor public var calendar: any WidgetCalendarService { capabilities.calendar }
     @MainActor public var diskRead: any WidgetDiskReadService { capabilities.diskRead }

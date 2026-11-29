@@ -419,6 +419,19 @@ public final class ExtensionHostServer {
                 throw WidgetServiceError(message: "no recording \(id.uuidString) is running", suggestion: nil)
             }
             return try .success(ExtensionPayload.AudioStopped(files: try await recording.stop()))
+        case "audio.inputDevices":
+            return try .success(ExtensionPayload.InputDevices(devices: try await capabilities(call).audio.inputDevices()))
+        case "audio.inputDeviceChanges":
+            // A throw (not declared, host lacks it) ends the stream with that error before its first list.
+            let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
+            let source = try capabilities(call).audio.inputDeviceChanges()
+            open(sub.streamId) { yield in for try await devices in source { yield(try ExtensionJSON.encode(devices)) } }
+            return empty
+        case "microphoneActivity.watch":
+            let sub = try args(ExtensionSubscription<ExtensionPayload.MicrophoneWatch>.self)
+            let source = try capabilities(call).microphoneActivity.microphoneActivity(bundleIds: sub.arguments.bundleIds)
+            open(sub.streamId) { yield in for try await event in source { yield(try ExtensionJSON.encode(event)) } }
+            return empty
         case "speech.transcribe":
             let a = try args(ExtensionPayload.Transcribe.self)
             let locale = a.locale.map { Locale(identifier: $0) }

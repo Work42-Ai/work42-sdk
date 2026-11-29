@@ -181,6 +181,16 @@ public enum ExtensionPayload {
             self.partialResults = partialResults ? true : nil
         }
     }
+    /// `audio.inputDevices` (3.6.0).
+    nonisolated public struct InputDevices: Codable, Sendable {
+        public var devices: [AudioInputDevice]
+        public init(devices: [AudioInputDevice]) { self.devices = devices }
+    }
+    /// `microphoneActivity.watch` (3.6.0): `bundleIds` is absent for every app.
+    nonisolated public struct MicrophoneWatch: Codable, Sendable {
+        public var bundleIds: [String]?
+        public init(bundleIds: [String]?) { self.bundleIds = bundleIds }
+    }
     nonisolated public struct DateRange: Codable, Sendable {
         public var from: Date, to: Date
         public init(from: Date, to: Date) { self.from = from; self.to = to }
@@ -269,9 +279,65 @@ nonisolated public struct ExtensionPermissionProxy: WidgetPermissionService {
     }
 }
 
-nonisolated public struct ExtensionAudioProxy: WidgetAudioService {
+/// A host that predates a method answers its call with `unsupported`; the widget gets the same 'host lacks' error a service's
+/// default throws, so one `catch` covers both an old host and a host with no such service.
+nonisolated func lackingHost(_ error: any Error, call: String, what: String) -> any Error {
+    if let failure = error as? WidgetServiceError, failure.message.hasPrefix("\(call) is not supported by this side") {
+        return WidgetServiceError.hostLacks(what)
+    }
+    return error
+}
+
+/// Opens host stream `service.method` and decodes its items as `Item`, for a stream of plain values (device lists, microphone
+/// events). A refusal thrown when the stream opens, and the failure that ends it, reach the consumer typed
+/// (`PluginPermissionError`); the consumer's cancellation closes the host's stream.
+nonisolated func hostItems<Item: Decodable & Sendable, Arguments: Codable & Sendable>(
+    _ scope: ExtensionServiceScope, _ service: String, _ method: String, _ arguments: Arguments, what: String, as type: Item.Type
+) -> AsyncThrowingStream<Item, any Error> {
+    AsyncThrowingStream { continuation in
+        let task = Task {
+            do {
+                let (id, raw) = try await typedFailure {
+                    do { return try await scope.openStream(service, method, arguments) } catch {
+                        throw lackingHost(error, call: "\(service).\(method)", what: what)
+                    }
+                }
+                for await data in raw {
+                    continuation.yield(try ExtensionJSON.decode(type, from: data))
+                }
+                if let failure = scope.channel.takeStreamError(id) { throw PluginPermissionError.typed(failure) }
+                continuation.finish()
+            } catch {
+                continuation.finish(throwing: error)
+            }
+        }
+        continuation.onTermination = { _ in task.cancel() }
+    }
+}
+
+nonisolated public struct ExtensionAudioProxy: WidgetAudioService, WidgetMicrophoneActivityService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
+
+    public func inputDevices() async throws -> [AudioInputDevice] {
+        let scope = self.scope
+        return try await typedFailure {
+            do {
+                return try await scope.call("audio", "inputDevices", ExtensionEmpty(), as: ExtensionPayload.InputDevices.self).devices
+            } catch {
+                throw lackingHost(error, call: "audio.inputDevices", what: "audio.inputDevices()")
+            }
+        }
+    }
+
+    public func inputDeviceChanges() -> AsyncThrowingStream<[AudioInputDevice], any Error> {
+        hostItems(scope, "audio", "inputDeviceChanges", ExtensionEmpty(), what: "audio.inputDeviceChanges()", as: [AudioInputDevice].self)
+    }
+
+    public func microphoneActivity(bundleIds: [String]?) -> AsyncThrowingStream<MicrophoneActivityEvent, any Error> {
+        hostItems(scope, "microphoneActivity", "watch", ExtensionPayload.MicrophoneWatch(bundleIds: bundleIds),
+                  what: "microphoneActivity(bundleIds:)", as: MicrophoneActivityEvent.self)
+    }
 
     /// Opens the recording as a host stream (so a permission refusal is thrown here); its levels are the stream. The stream's
     /// id is the recording's id on this side. `stop` asks the host to end it and returns the files; a consumer that stops

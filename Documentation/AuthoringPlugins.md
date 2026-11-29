@@ -39,6 +39,27 @@ also ships its Work42 plugin.
   written in Swift (`widget.yaml` `mcps`, or `session_mcps` on a session type; see the plugin-creator skill). On an
   iPad a widget runs its own plugin's tools on the paired Mac with `services.pluginTools`. The person is asked for
   what the plugin needs through Work42's permission pill, declared in `plugin.yaml` `permissions`.
+- **Input devices and microphone activity (SDK 3.6.0).** Both need `microphone` under `permissions` in `plugin.yaml`
+  (`PluginPermissionError.notDeclared` otherwise); neither shows a macOS prompt, because listing devices and observing which
+  apps use the microphone are not recording. A host older than 3.6.0 throws the 'host lacks' `WidgetServiceError`.
+  `services.audio.inputDevices()` lists the connected input devices (`AudioInputDevice`: `uid`, `name`, `isDefault`,
+  `transport`, `isConnected`), and `inputDeviceChanges()` yields that list now and again on every add, remove or default
+  change. Pass a device's `uid` as `AudioRecordingRequest.microphoneDevice` to record from it.
+  `services.microphoneActivity.microphoneActivity(bundleIds:)` reports the *other* apps recording from any input device: a
+  `.snapshot` first, then `.started` and `.stopped` (`MicrophoneClient`: `bundleId`, `name`, `pid`, `isWork42`). `bundleIds`
+  limits it to those apps, and Work42's own processes are left out unless named. Stop reading a stream and the host removes
+  its listeners.
+
+  ```swift
+  let meeting = ["us.zoom.xos", "com.microsoft.teams2", "com.google.Chrome"]
+  for try await event in services.microphoneActivity.microphoneActivity(bundleIds: meeting) {
+      switch event {
+      case .snapshot(let clients): if let first = clients.first { await offerToRecord(first.name) }
+      case .started(let client): await offerToRecord(client.name)
+      case .stopped: await stopIfNobodyIsLeft()
+      }
+  }
+  ```
 - **`## Prerequisites`** in a skill is for configuration, not installation: exact, checkable steps the agent can
   verify; the skill is composed into every session that uses the plugin.
 - **Removal** deregisters first: the plugin's sessions become plain chat sessions (transcript, artifacts,
