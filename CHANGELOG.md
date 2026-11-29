@@ -8,14 +8,28 @@ version or newer), so it never makes the new calls there. The 'host lacks' error
 implement the new methods (the protocol extensions throw it) or provides no service, and from a peer that answers a new wire call
 with 'not supported by this side'.
 
+- **One permission rule per call (WOR-904).** `ExtensionCallPolicy.swift` adds `ExtensionCallName` (one case per wire call
+  the host answers, raw value = wire name), `ExtensionCallRequirement` (`permission`, `permissionForTarget`,
+  `fullDiskAccessOutsideSession`), `ExtensionCallRule` (`open`, `requires`), `rule(payload:)` (an exhaustive switch) and
+  `ruleReason`. `ExtensionHostServer.handle` refuses a name that is not a case ("unknown call <name>", nothing runs), and for
+  a `requires` rule asks the new `authorizeCall` hook once before the call reaches any service; unset, every such call is
+  refused. The new `stillAllowed` hook is asked before each item of a stream a `requires` call opened (recording levels,
+  live transcript, calendar changes, a started command's output); an error ends the stream with it and stops the
+  recording (files kept) or the command. Gated: `audio.startRecording` (`microphone`/`system-audio` per source),
+  `speech.transcribe` (`speech-recognition`, plus full disk access for a file outside the session), `speech.liveTranscript`,
+  `calendar.*`, `diskRead.*`, `automation.send` (per target), `shell.run`/`shell.start` and `tools.call` to `work42-terminal`
+  (`run-commands`); every other call is open. `Work42Extension/Tests/Work42ExtensionTests/Fixtures/call-rules.txt` is the
+  checked-in table. The proxies send, and the host dispatches on, `ExtensionCallName`; wire names are unchanged, so a
+  3.2–3.5 extension gets the same rule by name. `authorizeShell` and `authorizeToolCall` stay, deprecated and no longer
+  called.
 - **Input devices.** `AudioInputDevice` (`uid`, `name`, `isDefault`, `transport`, `isConnected`) and, on `WidgetAudioService`,
   `inputDevices()` and `inputDeviceChanges()` (the list now, then on every add, remove or default change). Both have default
-  implementations that throw 'host lacks'. Needs `microphone` declared; shows no macOS prompt. A device's `uid` is what
-  `AudioRecordingRequest.microphoneDevice` takes.
+  implementations that throw 'host lacks'. Need no permission: macOS does not protect the device list. A device's `uid` is
+  what `AudioRecordingRequest.microphoneDevice` takes.
 - **Microphone activity.** `WidgetMicrophoneActivityService.microphoneActivity(bundleIds:)`, reached as `services.microphoneActivity`
   (also on `WidgetBackgroundServices`), streams `MicrophoneActivityEvent` (`.snapshot`, `.started`, `.stopped` of a
-  `MicrophoneClient`) for the other apps recording from an input device. Same permission. `WidgetCapabilities` keeps its
-  initializers: the service is the `audio` object when it conforms, else `UnsupportedWidgetCapability`.
+  `MicrophoneClient`) for the other apps recording from an input device. Needs no permission either. `WidgetCapabilities`
+  keeps its initializers: the service is the `audio` object when it conforms, else `UnsupportedWidgetCapability`.
 - **Wire.** `audio.inputDevices` (call), `audio.inputDeviceChanges` and `microphoneActivity.watch` (host streams). A peer that
   answers one of them with 'not supported by this side' gets it turned into the 'host lacks' error by the proxy.
 

@@ -48,9 +48,10 @@ public final class ExtensionHostServer {
     public var authorizeCall: (@MainActor (ExtensionCall, [ExtensionCallRequirement]) async throws -> Void)?
     /// Asked before each item of a stream a `requires` call opened (recording levels, a live transcript, calendar changes, a
     /// started command's output) is sent (3.6.0): whether the plugin still holds those requirements, from what is stored
-    /// and macOS's status, never asking anyone. An error ends the stream with it and stops the work (the recording, the
-    /// command). Unset, streams are not re-checked.
-    public var stillAllowed: (@MainActor (ExtensionCall, [ExtensionCallRequirement]) -> PluginPermissionError?)?
+    /// and macOS's status, never asking anyone. nil means still allowed; an error (build it with
+    /// `PluginPermissionError.deniedServiceError(permission:message:)`, which names any permission) ends the stream with it
+    /// and stops the work (the recording, the command). Unset, streams are not re-checked.
+    public var stillAllowed: (@MainActor (ExtensionCall, [ExtensionCallRequirement]) -> WidgetServiceError?)?
     /// Asked before `shell.run` and `shell.start` (3.5.0). No longer called: `authorizeCall` gates them (`run-commands`).
     @available(*, deprecated, message: "Work42 3.6.0 gates every call through authorizeCall")
     public var authorizeShell: (@MainActor (ExtensionCall) async throws -> Void)?
@@ -535,7 +536,7 @@ public final class ExtensionHostServer {
                     guard let item, !Task.isCancelled, let self else { return }
                     if let recheck, let denial = self.stillAllowed?(recheck.call, recheck.needs) {
                         ExtensionLog.host.error("stream-revoked stream=\(ExtensionLog.short(streamId), privacy: .public) call=\(recheck.call.name, privacy: .public) items=\(items, privacy: .public)")
-                        self.push?(ExtensionStreamEvent(streamId: streamId, error: denial.serviceError))
+                        self.push?(ExtensionStreamEvent(streamId: streamId, error: denial))
                         // Cancels this task: its cancellation handler stops the command or the recording (files kept).
                         self.closeStream(streamId, notify: false)
                         return

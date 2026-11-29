@@ -235,12 +235,12 @@ extension ExtensionCapabilityTests {
     func oldHost() {
         let call = ExtensionCall(service: "audio", method: "inputDevices", sessionId: "s1", widgetId: "rec")
         let old = WidgetServiceError.unsupported(call)
-        let mapped = lackingHost(old, call: "audio.inputDevices", what: "audio.inputDevices()") as? WidgetServiceError
+        let mapped = lackingHost(old, call: .audioInputDevices, what: "audio.inputDevices()") as? WidgetServiceError
         #expect(mapped == WidgetServiceError.hostLacks("audio.inputDevices()"))
         // Any other failure, and another method's unsupported answer, pass through unchanged.
         let other = WidgetServiceError(message: "boom")
-        #expect(lackingHost(other, call: "audio.inputDevices", what: "x") as? WidgetServiceError == other)
-        #expect(lackingHost(old, call: "audio.other", what: "x") as? WidgetServiceError == old)
+        #expect(lackingHost(other, call: .audioInputDevices, what: "x") as? WidgetServiceError == other)
+        #expect(lackingHost(old, call: .audioInputDeviceChanges, what: "x") as? WidgetServiceError == old)
     }
 
     @Test("with no provider registered the three calls answer 'host lacks', never a crash")

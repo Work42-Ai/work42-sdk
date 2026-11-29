@@ -111,6 +111,14 @@ nonisolated public enum PluginPermissionError: Error, LocalizedError, Equatable,
         }
     }
 
+    /// A refusal of any permission by its `plugin.yaml` name, as it crosses the wire (SDK 3.6.0): the same form `.denied`
+    /// travels as, so for the four `PluginPermission` ids it reads back as `.denied` (`init(_:)`), and for every other id
+    /// (`run-commands`, `full-disk-access`, `automation`, ...) it arrives as a `WidgetServiceError` whose message starts with
+    /// `deniedPrefix` and the id.
+    public static func deniedServiceError(permission: PluginPermissionID, message: String) -> WidgetServiceError {
+        WidgetServiceError(message: deniedPrefix + permission.rawValue + ": " + message)
+    }
+
     /// The permission error `error` carries, or nil when it is any other failure.
     public init?(_ error: WidgetServiceError) {
         if error.message.hasPrefix(Self.notDeclaredPrefix),
@@ -324,12 +332,12 @@ nonisolated public protocol WidgetAudioService: Sendable {
     /// is not declared or not granted.
     func startRecording(_ request: AudioRecordingRequest) async throws -> AudioRecording
 
-    /// The audio input devices connected now (SDK 3.6.0). Needs `microphone` declared in `plugin.yaml` (throws
-    /// `PluginPermissionError.notDeclared` otherwise); listing devices never shows a macOS prompt.
+    /// The audio input devices connected now (SDK 3.6.0). Needs no permission: macOS does not protect the device list, so
+    /// there is nothing to declare and nobody is asked.
     func inputDevices() async throws -> [AudioInputDevice]
 
     /// The list now, and again whenever a device is added or removed or the default input changes (SDK 3.6.0). The stream
-    /// ends when the consumer stops reading. Same permission as `inputDevices()`.
+    /// ends when the consumer stops reading. Needs no permission, like `inputDevices()`.
     func inputDeviceChanges() -> AsyncThrowingStream<[AudioInputDevice], any Error>
 }
 
@@ -351,8 +359,8 @@ nonisolated public extension WidgetAudioService {
 /// implements it does so on the same object as `WidgetAudioService`.
 nonisolated public protocol WidgetMicrophoneActivityService: Sendable {
     /// First a `.snapshot` of the apps recording now, then `.started` and `.stopped` as they change. `bundleIds` limits it to
-    /// those apps (nil: every app). Work42's own processes are left out unless `bundleIds` names one. Needs `microphone`
-    /// declared in `plugin.yaml`; observing needs no macOS prompt. The stream ends when the consumer stops reading.
+    /// those apps (nil: every app). Work42's own processes are left out unless `bundleIds` names one. Needs no
+    /// permission: macOS does not protect which apps use the microphone. The stream ends when the consumer stops reading.
     func microphoneActivity(bundleIds: [String]?) -> AsyncThrowingStream<MicrophoneActivityEvent, any Error>
 }
 
@@ -618,7 +626,7 @@ extension SessionServices {
     /// Records audio through Work42 (SDK 3.3.0).
     @MainActor public var audio: any WidgetAudioService { capabilities.audio }
 
-    /// Which other apps are recording from a microphone, behind the `microphone` permission (SDK 3.6.0).
+    /// Which other apps are recording from a microphone (SDK 3.6.0); needs no permission.
     @MainActor public var microphoneActivity: any WidgetMicrophoneActivityService { capabilities.microphoneActivity }
 
     /// Transcribes speech through Work42 (SDK 3.3.0).

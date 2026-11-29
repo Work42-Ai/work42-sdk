@@ -117,6 +117,9 @@ final class Pair {
             }
         }
         let link = ExtensionHostLink(transport: toExtension, deadline: deadline)
+        // A fake gate that allows everything (3.6.0): unset, every call that needs a permission is refused. The gate itself is
+        // tested in ExtensionCallPolicyTests and ShellAuthorizationTests.
+        link.server.authorizeCall = { _, _ in }
         self.link = link
         // Extension -> host.
         let extensionChannel = ExtensionChannel(transport: ClosureExtensionTransport { data, reply in
@@ -305,10 +308,11 @@ struct ExtensionHostTests {
         for file in versions.map({ $0.appendingPathComponent("extension/extension-calls.json") })
         where FileManager.default.fileExists(atPath: file.path) {
             let calls = try JSONDecoder().decode([ExtensionCall].self, from: Data(contentsOf: file))
-            let server = ExtensionHostServer(ledger: ExtensionRequestLedger())
+            // Since 3.6.0 the host dispatches on `ExtensionCallName` with an exhaustive switch, so a name that is a case has a
+            // handler. (Dispatching here would send `account.currentUser` through the process-wide account registry, which a
+            // `Pair` running in parallel points back at this host: a loop that never answers.)
             for call in calls {
-                let message = await server.handle(call).error?.message ?? ""
-                #expect(!message.contains("not supported"), "\(file.path): \(call.name)")
+                #expect(ExtensionCallName(rawValue: call.name) != nil, "\(file.path): \(call.name)")
             }
         }
     }
