@@ -83,6 +83,2873 @@
       },
       {
         "kind": "TypeDecl",
+        "name": "ExtensionCallName",
+        "printedName": "ExtensionCallName",
+        "children": [
+          {
+            "kind": "Var",
+            "name": "composerInsert",
+            "printedName": "composerInsert",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO14composerInsertyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO14composerInsertyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "composerAttach",
+            "printedName": "composerAttach",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO14composerAttachyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO14composerAttachyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "composerPresentCommentableSelection",
+            "printedName": "composerPresentCommentableSelection",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO35composerPresentCommentableSelectionyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO35composerPresentCommentableSelectionyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "composerClearCommentableSelection",
+            "printedName": "composerClearCommentableSelection",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO33composerClearCommentableSelectionyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO33composerClearCommentableSelectionyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "shellRun",
+            "printedName": "shellRun",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO8shellRunyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO8shellRunyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "shellStart",
+            "printedName": "shellStart",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO10shellStartyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO10shellStartyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "shellStop",
+            "printedName": "shellStop",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO9shellStopyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO9shellStopyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "intentsExecute",
+            "printedName": "intentsExecute",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO14intentsExecuteyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO14intentsExecuteyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "storageGet",
+            "printedName": "storageGet",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO10storageGetyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO10storageGetyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "storageList",
+            "printedName": "storageList",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO11storageListyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO11storageListyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "storageSet",
+            "printedName": "storageSet",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO10storageSetyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO10storageSetyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "storageDelete",
+            "printedName": "storageDelete",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO13storageDeleteyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO13storageDeleteyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "storagePerson",
+            "printedName": "storagePerson",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO13storagePersonyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO13storagePersonyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "storageSetPerson",
+            "printedName": "storageSetPerson",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO16storageSetPersonyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO16storageSetPersonyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "storageDeletePerson",
+            "printedName": "storageDeletePerson",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO19storageDeletePersonyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO19storageDeletePersonyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "storagePeople",
+            "printedName": "storagePeople",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO13storagePeopleyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO13storagePeopleyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "widgetState",
+            "printedName": "widgetState",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO11widgetStateyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO11widgetStateyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "widgetDismissPopover",
+            "printedName": "widgetDismissPopover",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO20widgetDismissPopoveryA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO20widgetDismissPopoveryA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "toolProgress",
+            "printedName": "toolProgress",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO12toolProgressyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO12toolProgressyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "pillPresent",
+            "printedName": "pillPresent",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO11pillPresentyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO11pillPresentyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "pillDismiss",
+            "printedName": "pillDismiss",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO11pillDismissyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO11pillDismissyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "pillIsPresented",
+            "printedName": "pillIsPresented",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO15pillIsPresentedyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO15pillIsPresentedyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "toolsListTools",
+            "printedName": "toolsListTools",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO14toolsListToolsyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO14toolsListToolsyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "toolsCall",
+            "printedName": "toolsCall",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO05toolsC0yA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO05toolsC0yA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "filesRead",
+            "printedName": "filesRead",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO9filesReadyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO9filesReadyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "filesList",
+            "printedName": "filesList",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO9filesListyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO9filesListyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "filesWrite",
+            "printedName": "filesWrite",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO10filesWriteyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO10filesWriteyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "filesRemove",
+            "printedName": "filesRemove",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO11filesRemoveyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO11filesRemoveyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "filesWatch",
+            "printedName": "filesWatch",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO10filesWatchyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO10filesWatchyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "accountCurrentUser",
+            "printedName": "accountCurrentUser",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO18accountCurrentUseryA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO18accountCurrentUseryA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "collaborationMembers",
+            "printedName": "collaborationMembers",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO20collaborationMembersyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO20collaborationMembersyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "collaborationReport",
+            "printedName": "collaborationReport",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO19collaborationReportyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO19collaborationReportyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "collaborationCursors",
+            "printedName": "collaborationCursors",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO20collaborationCursorsyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO20collaborationCursorsyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "activityPing",
+            "printedName": "activityPing",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO12activityPingyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO12activityPingyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "streamsSubscribe",
+            "printedName": "streamsSubscribe",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO16streamsSubscribeyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO16streamsSubscribeyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "browserSetTabs",
+            "printedName": "browserSetTabs",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO14browserSetTabsyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO14browserSetTabsyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "browserSelectTab",
+            "printedName": "browserSelectTab",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO16browserSelectTabyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO16browserSelectTabyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "browserUpdateTab",
+            "printedName": "browserUpdateTab",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO16browserUpdateTabyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO16browserUpdateTabyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "browserTabs",
+            "printedName": "browserTabs",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO11browserTabsyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO11browserTabsyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "browserEvents",
+            "printedName": "browserEvents",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO13browserEventsyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO13browserEventsyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "permissionsStatus",
+            "printedName": "permissionsStatus",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO17permissionsStatusyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO17permissionsStatusyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "permissionsRequest",
+            "printedName": "permissionsRequest",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO18permissionsRequestyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO18permissionsRequestyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "audioStartRecording",
+            "printedName": "audioStartRecording",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO19audioStartRecordingyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO19audioStartRecordingyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "audioStop",
+            "printedName": "audioStop",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO9audioStopyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO9audioStopyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "audioInputDevices",
+            "printedName": "audioInputDevices",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO17audioInputDevicesyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO17audioInputDevicesyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "audioInputDeviceChanges",
+            "printedName": "audioInputDeviceChanges",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO23audioInputDeviceChangesyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO23audioInputDeviceChangesyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "microphoneActivityWatch",
+            "printedName": "microphoneActivityWatch",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO23microphoneActivityWatchyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO23microphoneActivityWatchyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "speechTranscribe",
+            "printedName": "speechTranscribe",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO16speechTranscribeyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO16speechTranscribeyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "speechLiveTranscript",
+            "printedName": "speechLiveTranscript",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO20speechLiveTranscriptyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO20speechLiveTranscriptyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "calendarEvents",
+            "printedName": "calendarEvents",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO14calendarEventsyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO14calendarEventsyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "calendarChanges",
+            "printedName": "calendarChanges",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO15calendarChangesyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO15calendarChangesyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "diskReadStat",
+            "printedName": "diskReadStat",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO12diskReadStatyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO12diskReadStatyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "diskReadList",
+            "printedName": "diskReadList",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO12diskReadListyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO12diskReadListyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "diskReadRead",
+            "printedName": "diskReadRead",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO08diskReadF0yA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO08diskReadF0yA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "automationSend",
+            "printedName": "automationSend",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO14automationSendyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO14automationSendyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "streamCancel",
+            "printedName": "streamCancel",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallName.Type) -> Work42Extension.ExtensionCallName",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallName.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallNameO12streamCancelyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallNameO12streamCancelyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Constructor",
+            "name": "init",
+            "printedName": "init(rawValue:)",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Optional",
+                "printedName": "Work42Extension.ExtensionCallName?",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  }
+                ],
+                "usr": "s:Sq"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "String",
+                "printedName": "Swift.String",
+                "usr": "s:SS"
+              }
+            ],
+            "declKind": "Constructor",
+            "usr": "s:15Work42Extension0B8CallNameO8rawValueACSgSS_tcfc",
+            "mangledName": "$s15Work42Extension0B8CallNameO8rawValueACSgSS_tcfc",
+            "moduleName": "Work42Extension",
+            "implicit": true,
+            "declAttributes": [
+              "Nonisolated"
+            ],
+            "init_kind": "Designated"
+          },
+          {
+            "kind": "TypeAlias",
+            "name": "AllCases",
+            "printedName": "AllCases",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Array",
+                "printedName": "[Work42Extension.ExtensionCallName]",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  }
+                ],
+                "usr": "s:Sa"
+              }
+            ],
+            "declKind": "TypeAlias",
+            "usr": "s:15Work42Extension0B8CallNameO8AllCasesa",
+            "mangledName": "$s15Work42Extension0B8CallNameO8AllCasesa",
+            "moduleName": "Work42Extension",
+            "implicit": true
+          },
+          {
+            "kind": "TypeAlias",
+            "name": "RawValue",
+            "printedName": "RawValue",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "String",
+                "printedName": "Swift.String",
+                "usr": "s:SS"
+              }
+            ],
+            "declKind": "TypeAlias",
+            "usr": "s:15Work42Extension0B8CallNameO8RawValuea",
+            "mangledName": "$s15Work42Extension0B8CallNameO8RawValuea",
+            "moduleName": "Work42Extension",
+            "implicit": true
+          },
+          {
+            "kind": "Var",
+            "name": "allCases",
+            "printedName": "allCases",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Array",
+                "printedName": "[Work42Extension.ExtensionCallName]",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallName",
+                    "printedName": "Work42Extension.ExtensionCallName",
+                    "usr": "s:15Work42Extension0B8CallNameO"
+                  }
+                ],
+                "usr": "s:Sa"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "s:15Work42Extension0B8CallNameO8allCasesSayACGvpZ",
+            "mangledName": "$s15Work42Extension0B8CallNameO8allCasesSayACGvpZ",
+            "moduleName": "Work42Extension",
+            "static": true,
+            "implicit": true,
+            "declAttributes": [
+              "Nonisolated"
+            ],
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Array",
+                    "printedName": "[Work42Extension.ExtensionCallName]",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ],
+                    "usr": "s:Sa"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:15Work42Extension0B8CallNameO8allCasesSayACGvgZ",
+                "mangledName": "$s15Work42Extension0B8CallNameO8allCasesSayACGvgZ",
+                "moduleName": "Work42Extension",
+                "static": true,
+                "implicit": true,
+                "accessorKind": "get"
+              }
+            ]
+          },
+          {
+            "kind": "Var",
+            "name": "rawValue",
+            "printedName": "rawValue",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "String",
+                "printedName": "Swift.String",
+                "usr": "s:SS"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "s:15Work42Extension0B8CallNameO8rawValueSSvp",
+            "mangledName": "$s15Work42Extension0B8CallNameO8rawValueSSvp",
+            "moduleName": "Work42Extension",
+            "implicit": true,
+            "declAttributes": [
+              "Nonisolated"
+            ],
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "String",
+                    "printedName": "Swift.String",
+                    "usr": "s:SS"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:15Work42Extension0B8CallNameO8rawValueSSvg",
+                "mangledName": "$s15Work42Extension0B8CallNameO8rawValueSSvg",
+                "moduleName": "Work42Extension",
+                "implicit": true,
+                "accessorKind": "get"
+              }
+            ]
+          },
+          {
+            "kind": "Function",
+            "name": "rule",
+            "printedName": "rule(payload:)",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "ExtensionCallRule",
+                "printedName": "Work42Extension.ExtensionCallRule",
+                "usr": "s:15Work42Extension0B8CallRuleO"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "Data",
+                "printedName": "Foundation.Data",
+                "usr": "s:10Foundation4DataV"
+              }
+            ],
+            "declKind": "Func",
+            "usr": "s:15Work42Extension0B8CallNameO4rule7payloadAA0bC4RuleO10Foundation4DataV_tKF",
+            "mangledName": "$s15Work42Extension0B8CallNameO4rule7payloadAA0bC4RuleO10Foundation4DataV_tKF",
+            "moduleName": "Work42Extension",
+            "declAttributes": [
+              "Nonisolated"
+            ],
+            "isFromExtension": true,
+            "throwing": true,
+            "funcSelfKind": "NonMutating"
+          },
+          {
+            "kind": "Var",
+            "name": "ruleReason",
+            "printedName": "ruleReason",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "String",
+                "printedName": "Swift.String",
+                "usr": "s:SS"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "s:15Work42Extension0B8CallNameO10ruleReasonSSvp",
+            "mangledName": "$s15Work42Extension0B8CallNameO10ruleReasonSSvp",
+            "moduleName": "Work42Extension",
+            "declAttributes": [
+              "Nonisolated"
+            ],
+            "isFromExtension": true,
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "String",
+                    "printedName": "Swift.String",
+                    "usr": "s:SS"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:15Work42Extension0B8CallNameO10ruleReasonSSvg",
+                "mangledName": "$s15Work42Extension0B8CallNameO10ruleReasonSSvg",
+                "moduleName": "Work42Extension",
+                "isFromExtension": true,
+                "accessorKind": "get"
+              }
+            ]
+          }
+        ],
+        "declKind": "Enum",
+        "usr": "s:15Work42Extension0B8CallNameO",
+        "mangledName": "$s15Work42Extension0B8CallNameO",
+        "moduleName": "Work42Extension",
+        "declAttributes": [
+          "Nonisolated"
+        ],
+        "enumRawTypeName": "String",
+        "conformances": [
+          {
+            "kind": "Conformance",
+            "name": "CaseIterable",
+            "printedName": "CaseIterable",
+            "children": [
+              {
+                "kind": "TypeWitness",
+                "name": "AllCases",
+                "printedName": "AllCases",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Array",
+                    "printedName": "[Work42Extension.ExtensionCallName]",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallName",
+                        "printedName": "Work42Extension.ExtensionCallName",
+                        "usr": "s:15Work42Extension0B8CallNameO"
+                      }
+                    ],
+                    "usr": "s:Sa"
+                  }
+                ]
+              }
+            ],
+            "usr": "s:s12CaseIterableP",
+            "mangledName": "$ss12CaseIterableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Copyable",
+            "printedName": "Copyable",
+            "usr": "s:s8CopyableP",
+            "mangledName": "$ss8CopyableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Equatable",
+            "printedName": "Equatable",
+            "usr": "s:SQ",
+            "mangledName": "$sSQ"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Escapable",
+            "printedName": "Escapable",
+            "usr": "s:s9EscapableP",
+            "mangledName": "$ss9EscapableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Hashable",
+            "printedName": "Hashable",
+            "usr": "s:SH",
+            "mangledName": "$sSH"
+          },
+          {
+            "kind": "Conformance",
+            "name": "RawRepresentable",
+            "printedName": "RawRepresentable",
+            "children": [
+              {
+                "kind": "TypeWitness",
+                "name": "RawValue",
+                "printedName": "RawValue",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "String",
+                    "printedName": "Swift.String",
+                    "usr": "s:SS"
+                  }
+                ]
+              }
+            ],
+            "usr": "s:SY",
+            "mangledName": "$sSY"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Sendable",
+            "printedName": "Sendable",
+            "usr": "s:s8SendableP",
+            "mangledName": "$ss8SendableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "SendableMetatype",
+            "printedName": "SendableMetatype",
+            "usr": "s:s16SendableMetatypeP",
+            "mangledName": "$ss16SendableMetatypeP"
+          }
+        ]
+      },
+      {
+        "kind": "TypeDecl",
+        "name": "ExtensionCallRequirement",
+        "printedName": "ExtensionCallRequirement",
+        "children": [
+          {
+            "kind": "Var",
+            "name": "permission",
+            "printedName": "permission",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallRequirement.Type) -> (Work42PluginKit.PluginPermissionID) -> Work42Extension.ExtensionCallRequirement",
+                "children": [
+                  {
+                    "kind": "TypeFunc",
+                    "name": "Function",
+                    "printedName": "(Work42PluginKit.PluginPermissionID) -> Work42Extension.ExtensionCallRequirement",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallRequirement",
+                        "printedName": "Work42Extension.ExtensionCallRequirement",
+                        "usr": "s:15Work42Extension0B15CallRequirementO"
+                      },
+                      {
+                        "kind": "TypeNominal",
+                        "name": "PluginPermissionID",
+                        "printedName": "Work42PluginKit.PluginPermissionID",
+                        "usr": "s:15Work42PluginKit0B12PermissionIDV"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallRequirement.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallRequirement",
+                        "printedName": "Work42Extension.ExtensionCallRequirement",
+                        "usr": "s:15Work42Extension0B15CallRequirementO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B15CallRequirementO10permissionyAC0A9PluginKit0F12PermissionIDVcACmF",
+            "mangledName": "$s15Work42Extension0B15CallRequirementO10permissionyAC0A9PluginKit0F12PermissionIDVcACmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "permissionForTarget",
+            "printedName": "permissionForTarget",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallRequirement.Type) -> (Work42PluginKit.PluginPermissionID, Swift.String) -> Work42Extension.ExtensionCallRequirement",
+                "children": [
+                  {
+                    "kind": "TypeFunc",
+                    "name": "Function",
+                    "printedName": "(Work42PluginKit.PluginPermissionID, Swift.String) -> Work42Extension.ExtensionCallRequirement",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallRequirement",
+                        "printedName": "Work42Extension.ExtensionCallRequirement",
+                        "usr": "s:15Work42Extension0B15CallRequirementO"
+                      },
+                      {
+                        "kind": "TypeNominal",
+                        "name": "Tuple",
+                        "printedName": "(Work42PluginKit.PluginPermissionID, target: Swift.String)",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "PluginPermissionID",
+                            "printedName": "Work42PluginKit.PluginPermissionID",
+                            "usr": "s:15Work42PluginKit0B12PermissionIDV"
+                          },
+                          {
+                            "kind": "TypeNominal",
+                            "name": "String",
+                            "printedName": "Swift.String",
+                            "usr": "s:SS"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallRequirement.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallRequirement",
+                        "printedName": "Work42Extension.ExtensionCallRequirement",
+                        "usr": "s:15Work42Extension0B15CallRequirementO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B15CallRequirementO19permissionForTargetyAC0A9PluginKit0H12PermissionIDV_SStcACmF",
+            "mangledName": "$s15Work42Extension0B15CallRequirementO19permissionForTargetyAC0A9PluginKit0H12PermissionIDV_SStcACmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "fullDiskAccessOutsideSession",
+            "printedName": "fullDiskAccessOutsideSession",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallRequirement.Type) -> (Swift.String) -> Work42Extension.ExtensionCallRequirement",
+                "children": [
+                  {
+                    "kind": "TypeFunc",
+                    "name": "Function",
+                    "printedName": "(Swift.String) -> Work42Extension.ExtensionCallRequirement",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallRequirement",
+                        "printedName": "Work42Extension.ExtensionCallRequirement",
+                        "usr": "s:15Work42Extension0B15CallRequirementO"
+                      },
+                      {
+                        "kind": "TypeNominal",
+                        "name": "Tuple",
+                        "printedName": "(path: Swift.String)",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "String",
+                            "printedName": "Swift.String",
+                            "usr": "s:SS"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallRequirement.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallRequirement",
+                        "printedName": "Work42Extension.ExtensionCallRequirement",
+                        "usr": "s:15Work42Extension0B15CallRequirementO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B15CallRequirementO28fullDiskAccessOutsideSessionyACSS_tcACmF",
+            "mangledName": "$s15Work42Extension0B15CallRequirementO28fullDiskAccessOutsideSessionyACSS_tcACmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Function",
+            "name": "==",
+            "printedName": "==(_:_:)",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Bool",
+                "printedName": "Swift.Bool",
+                "usr": "s:Sb"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "ExtensionCallRequirement",
+                "printedName": "Work42Extension.ExtensionCallRequirement",
+                "usr": "s:15Work42Extension0B15CallRequirementO"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "ExtensionCallRequirement",
+                "printedName": "Work42Extension.ExtensionCallRequirement",
+                "usr": "s:15Work42Extension0B15CallRequirementO"
+              }
+            ],
+            "declKind": "Func",
+            "usr": "s:15Work42Extension0B15CallRequirementO2eeoiySbAC_ACtFZ",
+            "mangledName": "$s15Work42Extension0B15CallRequirementO2eeoiySbAC_ACtFZ",
+            "moduleName": "Work42Extension",
+            "static": true,
+            "implicit": true,
+            "funcSelfKind": "NonMutating"
+          }
+        ],
+        "declKind": "Enum",
+        "usr": "s:15Work42Extension0B15CallRequirementO",
+        "mangledName": "$s15Work42Extension0B15CallRequirementO",
+        "moduleName": "Work42Extension",
+        "declAttributes": [
+          "Nonisolated"
+        ],
+        "conformances": [
+          {
+            "kind": "Conformance",
+            "name": "Copyable",
+            "printedName": "Copyable",
+            "usr": "s:s8CopyableP",
+            "mangledName": "$ss8CopyableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Equatable",
+            "printedName": "Equatable",
+            "usr": "s:SQ",
+            "mangledName": "$sSQ"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Escapable",
+            "printedName": "Escapable",
+            "usr": "s:s9EscapableP",
+            "mangledName": "$ss9EscapableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Sendable",
+            "printedName": "Sendable",
+            "usr": "s:s8SendableP",
+            "mangledName": "$ss8SendableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "SendableMetatype",
+            "printedName": "SendableMetatype",
+            "usr": "s:s16SendableMetatypeP",
+            "mangledName": "$ss16SendableMetatypeP"
+          }
+        ]
+      },
+      {
+        "kind": "TypeDecl",
+        "name": "ExtensionCallRule",
+        "printedName": "ExtensionCallRule",
+        "children": [
+          {
+            "kind": "Var",
+            "name": "open",
+            "printedName": "open",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallRule.Type) -> Work42Extension.ExtensionCallRule",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ExtensionCallRule",
+                    "printedName": "Work42Extension.ExtensionCallRule",
+                    "usr": "s:15Work42Extension0B8CallRuleO"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallRule.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallRule",
+                        "printedName": "Work42Extension.ExtensionCallRule",
+                        "usr": "s:15Work42Extension0B8CallRuleO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallRuleO4openyA2CmF",
+            "mangledName": "$s15Work42Extension0B8CallRuleO4openyA2CmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Var",
+            "name": "requires",
+            "printedName": "requires",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Work42Extension.ExtensionCallRule.Type) -> ([Work42Extension.ExtensionCallRequirement]) -> Work42Extension.ExtensionCallRule",
+                "children": [
+                  {
+                    "kind": "TypeFunc",
+                    "name": "Function",
+                    "printedName": "([Work42Extension.ExtensionCallRequirement]) -> Work42Extension.ExtensionCallRule",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallRule",
+                        "printedName": "Work42Extension.ExtensionCallRule",
+                        "usr": "s:15Work42Extension0B8CallRuleO"
+                      },
+                      {
+                        "kind": "TypeNominal",
+                        "name": "Array",
+                        "printedName": "[Work42Extension.ExtensionCallRequirement]",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "ExtensionCallRequirement",
+                            "printedName": "Work42Extension.ExtensionCallRequirement",
+                            "usr": "s:15Work42Extension0B15CallRequirementO"
+                          }
+                        ],
+                        "usr": "s:Sa"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Work42Extension.ExtensionCallRule.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ExtensionCallRule",
+                        "printedName": "Work42Extension.ExtensionCallRule",
+                        "usr": "s:15Work42Extension0B8CallRuleO"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "s:15Work42Extension0B8CallRuleO8requiresyACSayAA0bC11RequirementOGcACmF",
+            "mangledName": "$s15Work42Extension0B8CallRuleO8requiresyACSayAA0bC11RequirementOGcACmF",
+            "moduleName": "Work42Extension"
+          },
+          {
+            "kind": "Function",
+            "name": "==",
+            "printedName": "==(_:_:)",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Bool",
+                "printedName": "Swift.Bool",
+                "usr": "s:Sb"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "ExtensionCallRule",
+                "printedName": "Work42Extension.ExtensionCallRule",
+                "usr": "s:15Work42Extension0B8CallRuleO"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "ExtensionCallRule",
+                "printedName": "Work42Extension.ExtensionCallRule",
+                "usr": "s:15Work42Extension0B8CallRuleO"
+              }
+            ],
+            "declKind": "Func",
+            "usr": "s:15Work42Extension0B8CallRuleO2eeoiySbAC_ACtFZ",
+            "mangledName": "$s15Work42Extension0B8CallRuleO2eeoiySbAC_ACtFZ",
+            "moduleName": "Work42Extension",
+            "static": true,
+            "implicit": true,
+            "funcSelfKind": "NonMutating"
+          }
+        ],
+        "declKind": "Enum",
+        "usr": "s:15Work42Extension0B8CallRuleO",
+        "mangledName": "$s15Work42Extension0B8CallRuleO",
+        "moduleName": "Work42Extension",
+        "declAttributes": [
+          "Nonisolated"
+        ],
+        "conformances": [
+          {
+            "kind": "Conformance",
+            "name": "Copyable",
+            "printedName": "Copyable",
+            "usr": "s:s8CopyableP",
+            "mangledName": "$ss8CopyableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Equatable",
+            "printedName": "Equatable",
+            "usr": "s:SQ",
+            "mangledName": "$sSQ"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Escapable",
+            "printedName": "Escapable",
+            "usr": "s:s9EscapableP",
+            "mangledName": "$ss9EscapableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "Sendable",
+            "printedName": "Sendable",
+            "usr": "s:s8SendableP",
+            "mangledName": "$ss8SendableP"
+          },
+          {
+            "kind": "Conformance",
+            "name": "SendableMetatype",
+            "printedName": "SendableMetatype",
+            "usr": "s:s16SendableMetatypeP",
+            "mangledName": "$ss16SendableMetatypeP"
+          }
+        ]
+      },
+      {
+        "kind": "TypeDecl",
         "name": "ExtensionTransport",
         "printedName": "ExtensionTransport",
         "children": [
@@ -4995,6 +7862,450 @@
           },
           {
             "kind": "Var",
+            "name": "authorizeCall",
+            "printedName": "authorizeCall",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Optional",
+                "printedName": "((Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) async throws -> Swift.Void)?",
+                "children": [
+                  {
+                    "kind": "TypeFunc",
+                    "name": "Function",
+                    "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) async throws -> Swift.Void",
+                    "children": [
+                      {
+                        "kind": "TypeNameAlias",
+                        "name": "Void",
+                        "printedName": "Swift.Void",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Void",
+                            "printedName": "()"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "TypeNominal",
+                        "name": "Tuple",
+                        "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement])",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "ExtensionCall",
+                            "printedName": "Work42Extension.ExtensionCall",
+                            "usr": "s:15Work42Extension0B4CallV"
+                          },
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Array",
+                            "printedName": "[Work42Extension.ExtensionCallRequirement]",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "ExtensionCallRequirement",
+                                "printedName": "Work42Extension.ExtensionCallRequirement",
+                                "usr": "s:15Work42Extension0B15CallRequirementO"
+                              }
+                            ],
+                            "usr": "s:Sa"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "usr": "s:Sq"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "s:15Work42Extension0B10HostServerC13authorizeCallyAA0bF0V_SayAA0bF11RequirementOGtYaYbKScMYccSgvp",
+            "mangledName": "$s15Work42Extension0B10HostServerC13authorizeCallyAA0bF0V_SayAA0bF11RequirementOGtYaYbKScMYccSgvp",
+            "moduleName": "Work42Extension",
+            "declAttributes": [
+              "HasInitialValue",
+              "Final",
+              "HasStorage",
+              "Custom"
+            ],
+            "hasStorage": true,
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Optional",
+                    "printedName": "((Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) async throws -> Swift.Void)?",
+                    "children": [
+                      {
+                        "kind": "TypeFunc",
+                        "name": "Function",
+                        "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) async throws -> Swift.Void",
+                        "children": [
+                          {
+                            "kind": "TypeNameAlias",
+                            "name": "Void",
+                            "printedName": "Swift.Void",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "Void",
+                                "printedName": "()"
+                              }
+                            ]
+                          },
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Tuple",
+                            "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement])",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "ExtensionCall",
+                                "printedName": "Work42Extension.ExtensionCall",
+                                "usr": "s:15Work42Extension0B4CallV"
+                              },
+                              {
+                                "kind": "TypeNominal",
+                                "name": "Array",
+                                "printedName": "[Work42Extension.ExtensionCallRequirement]",
+                                "children": [
+                                  {
+                                    "kind": "TypeNominal",
+                                    "name": "ExtensionCallRequirement",
+                                    "printedName": "Work42Extension.ExtensionCallRequirement",
+                                    "usr": "s:15Work42Extension0B15CallRequirementO"
+                                  }
+                                ],
+                                "usr": "s:Sa"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "usr": "s:Sq"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:15Work42Extension0B10HostServerC13authorizeCallyAA0bF0V_SayAA0bF11RequirementOGtYaYbKScMYccSgvg",
+                "mangledName": "$s15Work42Extension0B10HostServerC13authorizeCallyAA0bF0V_SayAA0bF11RequirementOGtYaYbKScMYccSgvg",
+                "moduleName": "Work42Extension",
+                "implicit": true,
+                "declAttributes": [
+                  "Final"
+                ],
+                "accessorKind": "get"
+              },
+              {
+                "kind": "Accessor",
+                "name": "Set",
+                "printedName": "Set()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Void",
+                    "printedName": "()"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Optional",
+                    "printedName": "((Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) async throws -> Swift.Void)?",
+                    "children": [
+                      {
+                        "kind": "TypeFunc",
+                        "name": "Function",
+                        "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) async throws -> Swift.Void",
+                        "children": [
+                          {
+                            "kind": "TypeNameAlias",
+                            "name": "Void",
+                            "printedName": "Swift.Void",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "Void",
+                                "printedName": "()"
+                              }
+                            ]
+                          },
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Tuple",
+                            "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement])",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "ExtensionCall",
+                                "printedName": "Work42Extension.ExtensionCall",
+                                "usr": "s:15Work42Extension0B4CallV"
+                              },
+                              {
+                                "kind": "TypeNominal",
+                                "name": "Array",
+                                "printedName": "[Work42Extension.ExtensionCallRequirement]",
+                                "children": [
+                                  {
+                                    "kind": "TypeNominal",
+                                    "name": "ExtensionCallRequirement",
+                                    "printedName": "Work42Extension.ExtensionCallRequirement",
+                                    "usr": "s:15Work42Extension0B15CallRequirementO"
+                                  }
+                                ],
+                                "usr": "s:Sa"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "usr": "s:Sq"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:15Work42Extension0B10HostServerC13authorizeCallyAA0bF0V_SayAA0bF11RequirementOGtYaYbKScMYccSgvs",
+                "mangledName": "$s15Work42Extension0B10HostServerC13authorizeCallyAA0bF0V_SayAA0bF11RequirementOGtYaYbKScMYccSgvs",
+                "moduleName": "Work42Extension",
+                "implicit": true,
+                "declAttributes": [
+                  "Final"
+                ],
+                "accessorKind": "set"
+              }
+            ]
+          },
+          {
+            "kind": "Var",
+            "name": "stillAllowed",
+            "printedName": "stillAllowed",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Optional",
+                "printedName": "((Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) -> Work42PluginKit.WidgetServiceError?)?",
+                "children": [
+                  {
+                    "kind": "TypeFunc",
+                    "name": "Function",
+                    "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) -> Work42PluginKit.WidgetServiceError?",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "Optional",
+                        "printedName": "Work42PluginKit.WidgetServiceError?",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "WidgetServiceError",
+                            "printedName": "Work42PluginKit.WidgetServiceError",
+                            "usr": "s:15Work42PluginKit18WidgetServiceErrorV"
+                          }
+                        ],
+                        "usr": "s:Sq"
+                      },
+                      {
+                        "kind": "TypeNominal",
+                        "name": "Tuple",
+                        "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement])",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "ExtensionCall",
+                            "printedName": "Work42Extension.ExtensionCall",
+                            "usr": "s:15Work42Extension0B4CallV"
+                          },
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Array",
+                            "printedName": "[Work42Extension.ExtensionCallRequirement]",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "ExtensionCallRequirement",
+                                "printedName": "Work42Extension.ExtensionCallRequirement",
+                                "usr": "s:15Work42Extension0B15CallRequirementO"
+                              }
+                            ],
+                            "usr": "s:Sa"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "usr": "s:Sq"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "s:15Work42Extension0B10HostServerC12stillAllowed0A9PluginKit18WidgetServiceErrorVSgAA0B4CallV_SayAA0bL11RequirementOGtYbScMYccSgvp",
+            "mangledName": "$s15Work42Extension0B10HostServerC12stillAllowed0A9PluginKit18WidgetServiceErrorVSgAA0B4CallV_SayAA0bL11RequirementOGtYbScMYccSgvp",
+            "moduleName": "Work42Extension",
+            "declAttributes": [
+              "HasInitialValue",
+              "Final",
+              "HasStorage",
+              "Custom"
+            ],
+            "hasStorage": true,
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Optional",
+                    "printedName": "((Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) -> Work42PluginKit.WidgetServiceError?)?",
+                    "children": [
+                      {
+                        "kind": "TypeFunc",
+                        "name": "Function",
+                        "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) -> Work42PluginKit.WidgetServiceError?",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Optional",
+                            "printedName": "Work42PluginKit.WidgetServiceError?",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "WidgetServiceError",
+                                "printedName": "Work42PluginKit.WidgetServiceError",
+                                "usr": "s:15Work42PluginKit18WidgetServiceErrorV"
+                              }
+                            ],
+                            "usr": "s:Sq"
+                          },
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Tuple",
+                            "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement])",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "ExtensionCall",
+                                "printedName": "Work42Extension.ExtensionCall",
+                                "usr": "s:15Work42Extension0B4CallV"
+                              },
+                              {
+                                "kind": "TypeNominal",
+                                "name": "Array",
+                                "printedName": "[Work42Extension.ExtensionCallRequirement]",
+                                "children": [
+                                  {
+                                    "kind": "TypeNominal",
+                                    "name": "ExtensionCallRequirement",
+                                    "printedName": "Work42Extension.ExtensionCallRequirement",
+                                    "usr": "s:15Work42Extension0B15CallRequirementO"
+                                  }
+                                ],
+                                "usr": "s:Sa"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "usr": "s:Sq"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:15Work42Extension0B10HostServerC12stillAllowed0A9PluginKit18WidgetServiceErrorVSgAA0B4CallV_SayAA0bL11RequirementOGtYbScMYccSgvg",
+                "mangledName": "$s15Work42Extension0B10HostServerC12stillAllowed0A9PluginKit18WidgetServiceErrorVSgAA0B4CallV_SayAA0bL11RequirementOGtYbScMYccSgvg",
+                "moduleName": "Work42Extension",
+                "implicit": true,
+                "declAttributes": [
+                  "Final"
+                ],
+                "accessorKind": "get"
+              },
+              {
+                "kind": "Accessor",
+                "name": "Set",
+                "printedName": "Set()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Void",
+                    "printedName": "()"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Optional",
+                    "printedName": "((Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) -> Work42PluginKit.WidgetServiceError?)?",
+                    "children": [
+                      {
+                        "kind": "TypeFunc",
+                        "name": "Function",
+                        "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement]) -> Work42PluginKit.WidgetServiceError?",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Optional",
+                            "printedName": "Work42PluginKit.WidgetServiceError?",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "WidgetServiceError",
+                                "printedName": "Work42PluginKit.WidgetServiceError",
+                                "usr": "s:15Work42PluginKit18WidgetServiceErrorV"
+                              }
+                            ],
+                            "usr": "s:Sq"
+                          },
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Tuple",
+                            "printedName": "(Work42Extension.ExtensionCall, [Work42Extension.ExtensionCallRequirement])",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "ExtensionCall",
+                                "printedName": "Work42Extension.ExtensionCall",
+                                "usr": "s:15Work42Extension0B4CallV"
+                              },
+                              {
+                                "kind": "TypeNominal",
+                                "name": "Array",
+                                "printedName": "[Work42Extension.ExtensionCallRequirement]",
+                                "children": [
+                                  {
+                                    "kind": "TypeNominal",
+                                    "name": "ExtensionCallRequirement",
+                                    "printedName": "Work42Extension.ExtensionCallRequirement",
+                                    "usr": "s:15Work42Extension0B15CallRequirementO"
+                                  }
+                                ],
+                                "usr": "s:Sa"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "usr": "s:Sq"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:15Work42Extension0B10HostServerC12stillAllowed0A9PluginKit18WidgetServiceErrorVSgAA0B4CallV_SayAA0bL11RequirementOGtYbScMYccSgvs",
+                "mangledName": "$s15Work42Extension0B10HostServerC12stillAllowed0A9PluginKit18WidgetServiceErrorVSgAA0B4CallV_SayAA0bL11RequirementOGtYbScMYccSgvs",
+                "moduleName": "Work42Extension",
+                "implicit": true,
+                "declAttributes": [
+                  "Final"
+                ],
+                "accessorKind": "set"
+              }
+            ]
+          },
+          {
+            "kind": "Var",
             "name": "authorizeShell",
             "printedName": "authorizeShell",
             "children": [
@@ -5036,9 +8347,11 @@
             "usr": "s:15Work42Extension0B10HostServerC14authorizeShellyAA0B4CallVYaYbKScMYccSgvp",
             "mangledName": "$s15Work42Extension0B10HostServerC14authorizeShellyAA0B4CallVYaYbKScMYccSgvp",
             "moduleName": "Work42Extension",
+            "deprecated": true,
             "declAttributes": [
               "HasInitialValue",
               "Final",
+              "Available",
               "HasStorage",
               "Custom"
             ],
@@ -5211,9 +8524,11 @@
             "usr": "s:15Work42Extension0B10HostServerC17authorizeToolCallyAA0bG0V_S2StYaYbKScMYccSgvp",
             "mangledName": "$s15Work42Extension0B10HostServerC17authorizeToolCallyAA0bG0V_S2StYaYbKScMYccSgvp",
             "moduleName": "Work42Extension",
+            "deprecated": true,
             "declAttributes": [
               "HasInitialValue",
               "Final",
+              "Available",
               "HasStorage",
               "Custom"
             ],

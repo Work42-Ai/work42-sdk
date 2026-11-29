@@ -14335,6 +14335,37 @@
             ]
           },
           {
+            "kind": "Function",
+            "name": "deniedServiceError",
+            "printedName": "deniedServiceError(permission:message:)",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "WidgetServiceError",
+                "printedName": "Work42PluginKit.WidgetServiceError",
+                "usr": "s:15Work42PluginKit18WidgetServiceErrorV"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "PluginPermissionID",
+                "printedName": "Work42PluginKit.PluginPermissionID",
+                "usr": "s:15Work42PluginKit0B12PermissionIDV"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "String",
+                "printedName": "Swift.String",
+                "usr": "s:SS"
+              }
+            ],
+            "declKind": "Func",
+            "usr": "s:15Work42PluginKit0B15PermissionErrorO013deniedServiceE010permission7messageAA06WidgetgE0VAA0bD2IDV_SStFZ",
+            "mangledName": "$s15Work42PluginKit0B15PermissionErrorO013deniedServiceE010permission7messageAA06WidgetgE0VAA0bD2IDV_SStFZ",
+            "moduleName": "Work42PluginKit",
+            "static": true,
+            "funcSelfKind": "NonMutating"
+          },
+          {
             "kind": "Constructor",
             "name": "init",
             "printedName": "init(_:)",
