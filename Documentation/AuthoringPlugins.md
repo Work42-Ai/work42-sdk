@@ -41,7 +41,8 @@ also ships its Work42 plugin.
   what the plugin needs through Work42's permission pill, declared in `plugin.yaml` `permissions`.
 - **Input devices and microphone activity (SDK 3.6.0).** Both need `microphone` under `permissions` in `plugin.yaml`
   (`PluginPermissionError.notDeclared` otherwise); neither shows a macOS prompt, because listing devices and observing which
-  apps use the microphone are not recording. A host older than 3.6.0 throws the 'host lacks' `WidgetServiceError`.
+  apps use the microphone are not recording. A plugin built with 3.6.0 is not loaded by a host on an older SDK; a host whose audio service does not implement
+  these calls throws the 'host lacks' `WidgetServiceError`.
   `services.audio.inputDevices()` lists the connected input devices (`AudioInputDevice`: `uid`, `name`, `isDefault`,
   `transport`, `isConnected`), and `inputDeviceChanges()` yields that list now and again on every add, remove or default
   change. Pass a device's `uid` as `AudioRecordingRequest.microphoneDevice` to record from it.

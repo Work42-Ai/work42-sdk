@@ -425,12 +425,12 @@ public final class ExtensionHostServer {
             // A throw (not declared, host lacks it) ends the stream with that error before its first list.
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
             let source = try capabilities(call).audio.inputDeviceChanges()
-            open(sub.streamId) { yield in for try await devices in source { yield(try ExtensionJSON.encode(devices)) } }
+            open(sub.streamId, scope: scope(call)) { yield in for try await devices in source { yield(try ExtensionJSON.encode(devices)) } }
             return empty
         case "microphoneActivity.watch":
             let sub = try args(ExtensionSubscription<ExtensionPayload.MicrophoneWatch>.self)
             let source = try capabilities(call).microphoneActivity.microphoneActivity(bundleIds: sub.arguments.bundleIds)
-            open(sub.streamId) { yield in for try await event in source { yield(try ExtensionJSON.encode(event)) } }
+            open(sub.streamId, scope: scope(call)) { yield in for try await event in source { yield(try ExtensionJSON.encode(event)) } }
             return empty
         case "speech.transcribe":
             let a = try args(ExtensionPayload.Transcribe.self)

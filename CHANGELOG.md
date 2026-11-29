@@ -2,8 +2,11 @@
 
 ## 3.6.0 (unreleased)
 
-Additions only (`scripts/api-baseline.sh check` passes against 3.5.1). A plugin built with 3.5.x runs unchanged on a 3.6.0 host, and a
-3.6.0 plugin on an older host gets the 'host lacks' error from the new calls.
+Additions only (`scripts/api-baseline.sh check` passes against 3.5.1). A plugin built with 3.5.x runs unchanged on a 3.6.0 host. A
+plugin built with 3.6.0 is refused at load by a host on an older SDK (`Work42SDKCompatibility.accepts` needs the host at the plugin's
+version or newer), so it never makes the new calls there. The 'host lacks' error comes from a host whose `audio` service does not
+implement the new methods (the protocol extensions throw it) or provides no service, and from a peer that answers a new wire call
+with 'not supported by this side'.
 
 - **Input devices.** `AudioInputDevice` (`uid`, `name`, `isDefault`, `transport`, `isConnected`) and, on `WidgetAudioService`,
   `inputDevices()` and `inputDeviceChanges()` (the list now, then on every add, remove or default change). Both have default
@@ -13,8 +16,8 @@ Additions only (`scripts/api-baseline.sh check` passes against 3.5.1). A plugin 
   (also on `WidgetBackgroundServices`), streams `MicrophoneActivityEvent` (`.snapshot`, `.started`, `.stopped` of a
   `MicrophoneClient`) for the other apps recording from an input device. Same permission. `WidgetCapabilities` keeps its
   initializers: the service is the `audio` object when it conforms, else `UnsupportedWidgetCapability`.
-- **Wire.** `audio.inputDevices` (call), `audio.inputDeviceChanges` and `microphoneActivity.watch` (host streams). A host that
-  predates them answers 'not supported by this side', which the proxy turns into the 'host lacks' error.
+- **Wire.** `audio.inputDevices` (call), `audio.inputDeviceChanges` and `microphoneActivity.watch` (host streams). A peer that
+  answers one of them with 'not supported by this side' gets it turned into the 'host lacks' error by the proxy.
 
 ## 3.5.1 (unreleased)
 

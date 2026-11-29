@@ -170,6 +170,47 @@ extension ExtensionCapabilityTests {
         #expect(await eventually { fake.terminations == 1 })
     }
 
+    @Test("a widget going away cancels its device and activity streams on the host")
+    func detachCancelsStreams() async throws {
+        defer { deviceCleanUp() }
+        let fake = FakeDevices()
+        fake.holdOpen = true
+        fake.events = [.snapshot([])]
+        let (pair, services) = try connectDevices(fake); withExtendedLifetime(pair) {}
+
+        let reading = [
+            Task { for try await _ in services.audio.inputDeviceChanges() {} },
+            Task { for try await _ in services.microphoneActivity.microphoneActivity(bundleIds: nil) {} },
+        ]
+        #expect(await eventually { fake.streamsOpened == 2 })
+        pair.link.server.detach(widgetId: "rec", sessionId: "s1")   // the widget is removed
+        #expect(await eventually { fake.terminations == 2 }, "removing the widget cancelled both host streams")
+        reading.forEach { $0.cancel() }
+    }
+
+    @Test("a background agent stopping cancels its device and activity streams on the host")
+    func detachBackgroundCancelsStreams() async throws {
+        defer { deviceCleanUp() }
+        let fake = FakeDevices()
+        fake.holdOpen = true
+        fake.events = [.snapshot([])]
+        let pair = Pair(widgets: [])
+        pair.link.server.capabilityProvider = { _ in fake.capabilities }
+        let channel = try #require(pair.runtime.channel)
+        WidgetCapabilityRegistry.provider = ExtensionCapabilityProvider(channel: channel)
+        let agent = ExtensionServices.background(channel: channel, sessionId: "s1", widgetId: "rec", taskId: nil)
+
+        let reading = [
+            Task { for try await _ in agent.audio.inputDeviceChanges() {} },
+            Task { for try await _ in agent.microphoneActivity.microphoneActivity(bundleIds: nil) {} },
+        ]
+        #expect(await eventually { fake.streamsOpened == 2 })
+        pair.link.server.detachBackground(widgetId: "rec", sessionId: "s1")
+        #expect(await eventually { fake.terminations == 2 }, "stopping the agent cancelled both host streams")
+        reading.forEach { $0.cancel() }
+        withExtendedLifetime(pair) {}
+    }
+
     @Test("an audio service that implements none of the 3.6.0 methods answers 'host lacks'")
     func audioServiceWithoutNewMethods() async throws {
         defer { deviceCleanUp() }
