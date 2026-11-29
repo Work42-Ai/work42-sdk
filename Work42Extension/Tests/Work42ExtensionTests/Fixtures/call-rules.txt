@@ -1,0 +1,59 @@
+account.currentUser | open | the signed-in Work42 account's name
+activity.ping | open | keeps the plugin's background agent alive
+audio.inputDeviceChanges | open | the input-device list, which macOS does not protect
+audio.inputDevices | open | the input-device list, which macOS does not protect
+audio.startRecording [microphone+system-audio] | requires microphone, system-audio | records the microphone and/or system audio, per requested source
+audio.startRecording [microphone] | requires microphone | records the microphone and/or system audio, per requested source
+audio.startRecording [system-audio] | requires system-audio | records the microphone and/or system audio, per requested source
+audio.stop | open | stops a recording the plugin started
+automation.send [target] | requires automation(<target>) | sends an Apple Event to the request's target app
+browser.events | open | the widget's own browser tabs
+browser.selectTab | open | the widget's own browser tabs
+browser.setTabs | open | the widget's own browser tabs
+browser.tabs | open | the widget's own browser tabs
+browser.updateTab | open | the widget's own browser tabs
+calendar.changes | requires calendars | reads the person's calendars
+calendar.events | requires calendars | reads the person's calendars
+collaboration.cursors | open | the session's own collaborators
+collaboration.members | open | the session's own collaborators
+collaboration.report | open | the session's own collaborators
+composer.attach | open | writes into the session's own composer
+composer.clearCommentableSelection | open | writes into the session's own composer
+composer.insert | open | writes into the session's own composer
+composer.presentCommentableSelection | open | writes into the session's own composer
+diskRead.list | requires full-disk-access | reads any path on the Mac
+diskRead.read | requires full-disk-access | reads any path on the Mac
+diskRead.stat | requires full-disk-access | reads any path on the Mac
+files.list | open | files inside the session folder only
+files.read | open | files inside the session folder only
+files.remove | open | files inside the session folder only
+files.watch | open | files inside the session folder only
+files.write | open | files inside the session folder only
+intents.execute | open | runs one of the session's widget intents
+microphoneActivity.watch | open | which apps use the microphone, which macOS does not protect
+permissions.request | open | reads or asks through the same broker; grants nothing by itself
+permissions.status | open | reads or asks through the same broker; grants nothing by itself
+pill.dismiss | open | the widget's own pill
+pill.isPresented | open | the widget's own pill
+pill.present | open | the widget's own pill
+shell.run | requires run-commands | runs a command as Work42, outside the plugin's sandbox
+shell.start | requires run-commands | runs a command as Work42, outside the plugin's sandbox
+shell.stop | open | stops a command the plugin started
+speech.liveTranscript | requires speech-recognition | speech recognition of a running recording
+speech.transcribe [file] | requires speech-recognition, full-disk-access if outside the session folder (/path/to/file.m4a) | speech recognition, plus Full Disk Access for a file outside the session and declared folders
+storage.delete | open | the plugin's own session storage
+storage.deletePerson | open | the plugin's own session storage
+storage.get | open | the plugin's own session storage
+storage.list | open | the plugin's own session storage
+storage.people | open | the plugin's own session storage
+storage.person | open | the plugin's own session storage
+storage.set | open | the plugin's own session storage
+storage.setPerson | open | the plugin's own session storage
+stream.cancel | open | stops a stream the plugin opened
+streams.subscribe | open | a stream another widget publishes in Work42
+tool.progress | open | reports progress of the plugin's own tool
+tools.call [<other server>] | open | a work42-terminal tool runs a command as Work42; other tools are open
+tools.call [work42-terminal] | requires run-commands | a work42-terminal tool runs a command as Work42; other tools are open
+tools.listTools | open | lists the session's tools
+widget.dismissPopover | open | the widget's own state and popovers
+widget.state | open | the widget's own state and popovers

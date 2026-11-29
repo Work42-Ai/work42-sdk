@@ -39,6 +39,58 @@ also ships its Work42 plugin.
   written in Swift (`widget.yaml` `mcps`, or `session_mcps` on a session type; see the plugin-creator skill). On an
   iPad a widget runs its own plugin's tools on the paired Mac with `services.pluginTools`. The person is asked for
   what the plugin needs through Work42's permission pill, declared in `plugin.yaml` `permissions`.
+- **Reaching the Mac: in this order.** Use (1) Work42's typed services (`services.calendar`, `audio`, `speech`,
+  `diskRead`, `automation`, `files`, `storage`), then (2) web APIs called from Swift in the extension (`URLSession`), then
+  (3) MCP tools. Use `services.shell` only as a last resort: a command runs as Work42, outside the plugin's sandbox, so it
+  needs `run-commands` declared and allowed by the person (Work42's pill says it can reach everything Work42 can), and it
+  ties the plugin to a tool being installed on the Mac.
+- **Input devices and microphone activity (SDK 3.6.0)** need no permission: nothing to declare, no Work42 question and no
+  macOS prompt, because macOS does not protect the input-device list or which apps use the microphone (only recording
+  is protected). A plugin built with 3.6.0 is not loaded by a host on an older SDK; a host whose audio service does not implement
+  these calls throws the 'host lacks' `WidgetServiceError`.
+  `services.audio.inputDevices()` lists the connected input devices (`AudioInputDevice`: `uid`, `name`, `isDefault`,
+  `transport`, `isConnected`), and `inputDeviceChanges()` yields that list now and again on every add, remove or default
+  change. Pass a device's `uid` as `AudioRecordingRequest.microphoneDevice` to record from it.
+  `services.microphoneActivity.microphoneActivity(bundleIds:)` reports the *other* apps recording from any input device: a
+  `.snapshot` first, then `.started` and `.stopped` (`MicrophoneClient`: `bundleId`, `name`, `pid`, `isWork42`). `bundleIds`
+  limits it to those apps, and Work42's own processes are left out unless named. Stop reading a stream and the host removes
+  its listeners.
+
+  ```swift
+  let meeting = ["us.zoom.xos", "com.microsoft.teams2", "com.google.Chrome"]
+  for try await event in services.microphoneActivity.microphoneActivity(bundleIds: meeting) {
+      switch event {
+      case .snapshot(let clients): if let first = clients.first { await offerToRecord(first.name) }
+      case .started(let client): await offerToRecord(client.name)
+      case .stopped: await stopIfNobodyIsLeft()
+      }
+  }
+  ```
+
+### What needs a permission (SDK 3.6.0)
+
+Each service call's rule is written once, in the SDK (`ExtensionCallName.rule(payload:)`), and Work42 checks it in one
+place before the call reaches any service, for widgets, background agents, hooks and tools alike. Work42 gates what
+macOS protects, plus Run commands; every call not listed here is open. Declare each permission under `permissions` in
+`plugin.yaml`; the first use asks the person (Work42's pill, then macOS when it has not allowed Work42 yet), and a refusal
+throws `PluginPermissionError`. A stream (recording levels, a live transcript, calendar changes, a started command's
+output) is checked again before each item: when the person turns the permission off in Settings, or macOS revokes it
+from Work42, the stream ends with `PluginPermissionError.denied` and the work stops (a recording keeps the files written
+so far; a command is stopped). This table is generated from the SDK's checked-in snapshot,
+`Work42Extension/Tests/Work42ExtensionTests/Fixtures/call-rules.txt`.
+
+| Call | Needs | Why |
+| -- | -- | -- |
+| `audio.startRecording` | `microphone` and/or `system-audio`, one per requested source | records the microphone and/or system audio |
+| `speech.transcribe` | `speech-recognition`, plus `full-disk-access` for a file outside the session folder and the plugin's declared folders | speech recognition |
+| `speech.liveTranscript` | `speech-recognition` | speech recognition of a running recording |
+| `calendar.events`, `calendar.changes` | `calendars` | reads the person's calendars |
+| `diskRead.stat`, `diskRead.list`, `diskRead.read` | `full-disk-access` | reads any path on the Mac |
+| `automation.send` | `automation` for the request's `target` app | sends an Apple Event to that app |
+| `shell.run`, `shell.start` | `run-commands` | runs a command as Work42, outside the plugin's sandbox |
+| `tools.call` to the `work42-terminal` server | `run-commands` | its tools run commands as Work42; every other server is open |
+| `audio.inputDevices`, `audio.inputDeviceChanges`, `microphoneActivity.watch` | nothing | macOS does not protect this information |
+| everything else (`files.*`, `storage.*`, `composer.*`, `browser.*`, `shell.stop`, `audio.stop`, `permissions.*`, ...) | nothing | the plugin's own session, widget and storage |
 - **`## Prerequisites`** in a skill is for configuration, not installation: exact, checkable steps the agent can
   verify; the skill is composed into every session that uses the plugin.
 - **Removal** deregisters first: the plugin's sessions become plain chat sessions (transcript, artifacts,

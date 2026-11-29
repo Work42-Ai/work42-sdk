@@ -28,23 +28,26 @@ nonisolated public struct ExtensionServiceScope: Sendable {
     /// What goes on the wire: absent for a tile, so its calls are byte for byte what they were.
     private var wireAgent: Bool? { agent ? true : nil }
 
-    func call<Payload: Encodable, Result: Decodable>(_ service: String, _ method: String, _ payload: Payload,
+    func call<Payload: Encodable, Result: Decodable>(_ name: ExtensionCallName, _ payload: Payload,
                                                      as type: Result.Type) async throws -> Result {
-        try await channel.call(service, method, sessionId: sessionId, widgetId: widgetId, agent: wireAgent, payload: payload, as: type)
+        try await channel.call(name.service, name.method, sessionId: sessionId, widgetId: widgetId, agent: wireAgent,
+                               payload: payload, as: type)
     }
 
-    func call<Payload: Encodable>(_ service: String, _ method: String, _ payload: Payload) async throws {
-        try await channel.call(service, method, sessionId: sessionId, widgetId: widgetId, agent: wireAgent, payload: payload)
+    func call<Payload: Encodable>(_ name: ExtensionCallName, _ payload: Payload) async throws {
+        try await channel.call(name.service, name.method, sessionId: sessionId, widgetId: widgetId, agent: wireAgent,
+                               payload: payload)
     }
 
-    func subscribe<Arguments: Codable & Sendable>(_ service: String, _ method: String,
-                                                  _ arguments: Arguments) -> AsyncStream<Data> {
-        channel.subscribe(service, method, sessionId: sessionId, widgetId: widgetId, agent: wireAgent, arguments: arguments)
+    func subscribe<Arguments: Codable & Sendable>(_ name: ExtensionCallName, _ arguments: Arguments) -> AsyncStream<Data> {
+        channel.subscribe(name.service, name.method, sessionId: sessionId, widgetId: widgetId, agent: wireAgent,
+                          arguments: arguments)
     }
 
-    func openStream<Arguments: Codable & Sendable>(_ service: String, _ method: String,
+    func openStream<Arguments: Codable & Sendable>(_ name: ExtensionCallName,
                                                    _ arguments: Arguments) async throws -> (id: UUID, stream: AsyncStream<Data>) {
-        try await channel.openStream(service, method, sessionId: sessionId, widgetId: widgetId, agent: wireAgent, arguments: arguments)
+        try await channel.openStream(name.service, name.method, sessionId: sessionId, widgetId: widgetId, agent: wireAgent,
+                                     arguments: arguments)
     }
 }
 
@@ -181,6 +184,16 @@ public enum ExtensionPayload {
             self.partialResults = partialResults ? true : nil
         }
     }
+    /// `audio.inputDevices` (3.6.0).
+    nonisolated public struct InputDevices: Codable, Sendable {
+        public var devices: [AudioInputDevice]
+        public init(devices: [AudioInputDevice]) { self.devices = devices }
+    }
+    /// `microphoneActivity.watch` (3.6.0): `bundleIds` is absent for every app.
+    nonisolated public struct MicrophoneWatch: Codable, Sendable {
+        public var bundleIds: [String]?
+        public init(bundleIds: [String]?) { self.bundleIds = bundleIds }
+    }
     nonisolated public struct DateRange: Codable, Sendable {
         public var from: Date, to: Date
         public init(from: Date, to: Date) { self.from = from; self.to = to }
@@ -210,36 +223,36 @@ public enum ExtensionPayload {
 nonisolated public struct ExtensionComposerProxy: WidgetComposerService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
-    public func insert(text: String) async throws { try await scope.call("composer", "insert", ExtensionPayload.Text(text: text)) }
+    public func insert(text: String) async throws { try await scope.call(.composerInsert, ExtensionPayload.Text(text: text)) }
     public func attach(sourceLabel: String, excerpt: String, body: String) async throws {
-        try await scope.call("composer", "attach", ExtensionPayload.Attach(sourceLabel: sourceLabel, excerpt: excerpt, body: body))
+        try await scope.call(.composerAttach, ExtensionPayload.Attach(sourceLabel: sourceLabel, excerpt: excerpt, body: body))
     }
     public func presentCommentableSelection(sourceLabel: String, excerpt: String) async throws {
-        try await scope.call("composer", "presentCommentableSelection", ExtensionPayload.Selection(sourceLabel: sourceLabel, excerpt: excerpt))
+        try await scope.call(.composerPresentCommentableSelection, ExtensionPayload.Selection(sourceLabel: sourceLabel, excerpt: excerpt))
     }
-    public func clearCommentableSelection() async throws { try await scope.call("composer", "clearCommentableSelection", ExtensionEmpty()) }
+    public func clearCommentableSelection() async throws { try await scope.call(.composerClearCommentableSelection, ExtensionEmpty()) }
 }
 
 nonisolated public struct ExtensionShellProxy: WidgetShellService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func run(command: String) async throws -> WidgetShellResult {
-        try await scope.call("shell", "run", ExtensionPayload.Command(command: command), as: WidgetShellResult.self)
+        try await scope.call(.shellRun, ExtensionPayload.Command(command: command), as: WidgetShellResult.self)
     }
 
     public func run(command: String, timeout: Duration) async throws -> WidgetShellResult {
-        try await scope.call("shell", "run", ExtensionPayload.Command(command: command, timeoutSeconds: timeout.wireSeconds),
+        try await scope.call(.shellRun, ExtensionPayload.Command(command: command, timeoutSeconds: timeout.wireSeconds),
                              as: WidgetShellResult.self)
     }
 
     /// Opens the command as a host stream (so a refusal is thrown here), decodes its lines, and stops it with `shell.stop`.
     /// A consumer that stops reading also ends the command: the channel's `stream.cancel` makes the host stop it.
     public func start(command: String) async throws -> WidgetShellProcess {
-        let (id, raw) = try await scope.openStream("shell", "start", ExtensionPayload.Command(command: command))
+        let (id, raw) = try await scope.openStream(.shellStart, ExtensionPayload.Command(command: command))
         let scope = self.scope
         return WidgetShellProcess(
             id: id, output: decodedStream(raw, as: WidgetShellOutput.self),
-            stop: { try? await scope.call("shell", "stop", ExtensionPayload.StreamRef(streamId: id)) })
+            stop: { try? await scope.call(.shellStop, ExtensionPayload.StreamRef(streamId: id)) })
     }
 }
 
@@ -256,22 +269,78 @@ nonisolated public struct ExtensionPermissionProxy: WidgetPermissionService {
 
     public func status(_ permission: PluginPermission) async throws -> PluginPermissionStatus {
         try await typedFailure {
-            try await scope.call("permissions", "status", ExtensionPayload.PermissionArg(permission: permission),
+            try await scope.call(.permissionsStatus, ExtensionPayload.PermissionArg(permission: permission),
                                  as: ExtensionPayload.PermissionState.self).status
         }
     }
 
     public func request(_ permission: PluginPermission) async throws -> PluginPermissionStatus {
         try await typedFailure {
-            try await scope.call("permissions", "request", ExtensionPayload.PermissionArg(permission: permission),
+            try await scope.call(.permissionsRequest, ExtensionPayload.PermissionArg(permission: permission),
                                  as: ExtensionPayload.PermissionState.self).status
         }
     }
 }
 
-nonisolated public struct ExtensionAudioProxy: WidgetAudioService {
+/// A host that predates a method answers its call with `unsupported`; the widget gets the same 'host lacks' error a service's
+/// default throws, so one `catch` covers both an old host and a host with no such service.
+nonisolated func lackingHost(_ error: any Error, call: ExtensionCallName, what: String) -> any Error {
+    if let failure = error as? WidgetServiceError, failure.message.hasPrefix("\(call.rawValue) is not supported by this side") {
+        return WidgetServiceError.hostLacks(what)
+    }
+    return error
+}
+
+/// Opens host stream `name` and decodes its items as `Item`, for a stream of plain values (device lists, microphone
+/// events). A failure thrown when the stream opens, and the one that ends it, reach the consumer typed (a
+/// `PluginPermissionError` when it is one); the consumer's cancellation closes the host's stream.
+nonisolated func hostItems<Item: Decodable & Sendable, Arguments: Codable & Sendable>(
+    _ scope: ExtensionServiceScope, _ name: ExtensionCallName, _ arguments: Arguments, what: String, as type: Item.Type
+) -> AsyncThrowingStream<Item, any Error> {
+    AsyncThrowingStream { continuation in
+        let task = Task {
+            do {
+                let (id, raw) = try await typedFailure {
+                    do { return try await scope.openStream(name, arguments) } catch {
+                        throw lackingHost(error, call: name, what: what)
+                    }
+                }
+                for await data in raw {
+                    continuation.yield(try ExtensionJSON.decode(type, from: data))
+                }
+                if let failure = scope.channel.takeStreamError(id) { throw PluginPermissionError.typed(failure) }
+                continuation.finish()
+            } catch {
+                continuation.finish(throwing: error)
+            }
+        }
+        continuation.onTermination = { _ in task.cancel() }
+    }
+}
+
+nonisolated public struct ExtensionAudioProxy: WidgetAudioService, WidgetMicrophoneActivityService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
+
+    public func inputDevices() async throws -> [AudioInputDevice] {
+        let scope = self.scope
+        return try await typedFailure {
+            do {
+                return try await scope.call(.audioInputDevices, ExtensionEmpty(), as: ExtensionPayload.InputDevices.self).devices
+            } catch {
+                throw lackingHost(error, call: .audioInputDevices, what: "audio.inputDevices()")
+            }
+        }
+    }
+
+    public func inputDeviceChanges() -> AsyncThrowingStream<[AudioInputDevice], any Error> {
+        hostItems(scope, .audioInputDeviceChanges, ExtensionEmpty(), what: "audio.inputDeviceChanges()", as: [AudioInputDevice].self)
+    }
+
+    public func microphoneActivity(bundleIds: [String]?) -> AsyncThrowingStream<MicrophoneActivityEvent, any Error> {
+        hostItems(scope, .microphoneActivityWatch, ExtensionPayload.MicrophoneWatch(bundleIds: bundleIds),
+                  what: "microphoneActivity(bundleIds:)", as: MicrophoneActivityEvent.self)
+    }
 
     /// Opens the recording as a host stream (so a permission refusal is thrown here); its levels are the stream. The stream's
     /// id is the recording's id on this side. `stop` asks the host to end it and returns the files; a consumer that stops
@@ -279,11 +348,11 @@ nonisolated public struct ExtensionAudioProxy: WidgetAudioService {
     public func startRecording(_ request: AudioRecordingRequest) async throws -> AudioRecording {
         let scope = self.scope
         let (id, raw) = try await typedFailure {
-            try await scope.openStream("audio", "startRecording", ExtensionPayload.AudioStart(request: request))
+            try await scope.openStream(.audioStartRecording, ExtensionPayload.AudioStart(request: request))
         }
         return AudioRecording(id: id, levels: decodedStream(raw, as: AudioLevels.self), stop: {
             try await typedFailure {
-                try await scope.call("audio", "stop", ExtensionPayload.StreamRef(streamId: id), as: ExtensionPayload.AudioStopped.self).files
+                try await scope.call(.audioStop, ExtensionPayload.StreamRef(streamId: id), as: ExtensionPayload.AudioStopped.self).files
             }
         })
     }
@@ -295,7 +364,7 @@ nonisolated public struct ExtensionSpeechProxy: WidgetSpeechService {
 
     public func transcribe(file: URL, locale: Locale?) async throws -> [TranscriptSegment] {
         try await typedFailure {
-            try await scope.call("speech", "transcribe", ExtensionPayload.Transcribe(file: file, locale: locale?.identifier),
+            try await scope.call(.speechTranscribe, ExtensionPayload.Transcribe(file: file, locale: locale?.identifier),
                                  as: ExtensionPayload.Segments.self).segments
         }
     }
@@ -312,7 +381,7 @@ nonisolated public struct ExtensionSpeechProxy: WidgetSpeechService {
                     let request = partialResults ? ExtensionPayload.LiveTranscript(recording: recording, partialResults: true)
                                                  : ExtensionPayload.LiveTranscript(recording: recording)
                     let (id, raw) = try await typedFailure {
-                        try await scope.openStream("speech", "liveTranscript", request)
+                        try await scope.openStream(.speechLiveTranscript, request)
                     }
                     ExtensionLog.proxy.info("speech-live-open stream=\(ExtensionLog.short(id), privacy: .public) recording=\(ExtensionLog.short(recording), privacy: .public) partial=\(partialResults, privacy: .public)")
                     var segments = 0
@@ -348,13 +417,13 @@ nonisolated public struct ExtensionCalendarProxy: WidgetCalendarService {
 
     public func events(from: Date, to: Date) async throws -> [CalendarEvent] {
         try await typedFailure {
-            try await scope.call("calendar", "events", ExtensionPayload.DateRange(from: from, to: to),
+            try await scope.call(.calendarEvents, ExtensionPayload.DateRange(from: from, to: to),
                                  as: ExtensionPayload.Events.self).events
         }
     }
 
     public func changes() -> AsyncStream<Void> {
-        let changes = decodedStream(scope.subscribe("calendar", "changes", ExtensionEmpty()), as: ExtensionEmpty.self)
+        let changes = decodedStream(scope.subscribe(.calendarChanges, ExtensionEmpty()), as: ExtensionEmpty.self)
         return AsyncStream { continuation in
             let task = Task {
                 for await _ in changes { continuation.yield() }
@@ -371,20 +440,20 @@ nonisolated public struct ExtensionDiskReadProxy: WidgetDiskReadService {
 
     public func stat(path: String) async throws -> DiskEntry {
         try await typedFailure {
-            try await scope.call("diskRead", "stat", ExtensionPayload.Path(path: path), as: DiskEntry.self)
+            try await scope.call(.diskReadStat, ExtensionPayload.Path(path: path), as: DiskEntry.self)
         }
     }
 
     public func list(path: String, cursor: String?, limit: Int?) async throws -> DiskListing {
         try await typedFailure {
-            try await scope.call("diskRead", "list", ExtensionPayload.DiskList(path: path, cursor: cursor, limit: limit),
+            try await scope.call(.diskReadList, ExtensionPayload.DiskList(path: path, cursor: cursor, limit: limit),
                                  as: DiskListing.self)
         }
     }
 
     public func read(path: String, offset: Int64, length: Int) async throws -> DiskChunk {
         try await typedFailure {
-            try await scope.call("diskRead", "read", ExtensionPayload.DiskRead(path: path, offset: offset, length: length),
+            try await scope.call(.diskReadRead, ExtensionPayload.DiskRead(path: path, offset: offset, length: length),
                                  as: DiskChunk.self)
         }
     }
@@ -396,7 +465,7 @@ nonisolated public struct ExtensionAutomationProxy: WidgetAutomationService {
 
     public func send(_ request: AppleEventRequest) async throws -> AppleEventReply {
         try await typedFailure {
-            try await scope.call("automation", "send", request, as: AppleEventReply.self)
+            try await scope.call(.automationSend, request, as: AppleEventReply.self)
         }
     }
 }
@@ -438,7 +507,7 @@ nonisolated public struct ExtensionIntentsProxy: WidgetIntentsService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func execute(id: String, params: [String: WidgetJSONValue]) async throws {
-        try await scope.call("intents", "execute", ExtensionPayload.Intent(id: id, params: params))
+        try await scope.call(.intentsExecute, ExtensionPayload.Intent(id: id, params: params))
     }
 }
 
@@ -446,25 +515,25 @@ nonisolated public struct ExtensionStorageProxy: WidgetStorageService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func get(namespace: String, key: String) async throws -> WidgetJSONValue? {
-        try await scope.call("storage", "get", ExtensionPayload.NamespacedKey(namespace: namespace, key: key),
+        try await scope.call(.storageGet, ExtensionPayload.NamespacedKey(namespace: namespace, key: key),
                              as: ExtensionPayload.OptionalValue.self).value
     }
     public func list(namespace: String) async throws -> [String: WidgetJSONValue] {
-        try await scope.call("storage", "list", ExtensionPayload.Namespace(namespace: namespace), as: [String: WidgetJSONValue].self)
+        try await scope.call(.storageList, ExtensionPayload.Namespace(namespace: namespace), as: [String: WidgetJSONValue].self)
     }
     public func set(key: String, value: WidgetJSONValue) async throws {
-        try await scope.call("storage", "set", ExtensionPayload.KeyValue(key: key, value: value))
+        try await scope.call(.storageSet, ExtensionPayload.KeyValue(key: key, value: value))
     }
-    public func delete(key: String) async throws { try await scope.call("storage", "delete", ExtensionPayload.Key(key: key)) }
+    public func delete(key: String) async throws { try await scope.call(.storageDelete, ExtensionPayload.Key(key: key)) }
     public func person(key: String) async throws -> WidgetJSONValue? {
-        try await scope.call("storage", "person", ExtensionPayload.Key(key: key), as: ExtensionPayload.OptionalValue.self).value
+        try await scope.call(.storagePerson, ExtensionPayload.Key(key: key), as: ExtensionPayload.OptionalValue.self).value
     }
     public func setPerson(key: String, value: WidgetJSONValue) async throws {
-        try await scope.call("storage", "setPerson", ExtensionPayload.KeyValue(key: key, value: value))
+        try await scope.call(.storageSetPerson, ExtensionPayload.KeyValue(key: key, value: value))
     }
-    public func deletePerson(key: String) async throws { try await scope.call("storage", "deletePerson", ExtensionPayload.Key(key: key)) }
+    public func deletePerson(key: String) async throws { try await scope.call(.storageDeletePerson, ExtensionPayload.Key(key: key)) }
     public func people(key: String) async throws -> [String: WidgetJSONValue] {
-        try await scope.call("storage", "people", ExtensionPayload.Key(key: key), as: [String: WidgetJSONValue].self)
+        try await scope.call(.storagePeople, ExtensionPayload.Key(key: key), as: [String: WidgetJSONValue].self)
     }
 }
 
@@ -472,13 +541,13 @@ nonisolated public struct ExtensionPillProxy: WidgetPillService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func present(widgetId: String, sessionId: String) async throws {
-        try await scope.call("pill", "present", ExtensionPayload.Pill(widgetId: widgetId, sessionId: sessionId))
+        try await scope.call(.pillPresent, ExtensionPayload.Pill(widgetId: widgetId, sessionId: sessionId))
     }
     public func dismiss(widgetId: String) async throws {
-        try await scope.call("pill", "dismiss", ExtensionPayload.Pill(widgetId: widgetId, sessionId: nil))
+        try await scope.call(.pillDismiss, ExtensionPayload.Pill(widgetId: widgetId, sessionId: nil))
     }
     public func isPresented(widgetId: String) async throws -> Bool {
-        try await scope.call("pill", "isPresented", ExtensionPayload.Pill(widgetId: widgetId, sessionId: nil),
+        try await scope.call(.pillIsPresented, ExtensionPayload.Pill(widgetId: widgetId, sessionId: nil),
                              as: ExtensionPayload.Flag.self).value
     }
 }
@@ -487,11 +556,11 @@ nonisolated public struct ExtensionToolProxy: WidgetToolService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func listTools() async throws -> [WidgetToolInfo] {
-        try await scope.call("tools", "listTools", ExtensionEmpty(), as: [WidgetToolInfo].self)
+        try await scope.call(.toolsListTools, ExtensionEmpty(), as: [WidgetToolInfo].self)
     }
     public func call(server: String, tool: String, arguments: [String: WidgetJSONValue],
                      session: String?) async throws -> WidgetJSONValue {
-        try await scope.call("tools", "call", ExtensionPayload.ToolCall(server: server, tool: tool, arguments: arguments, session: session),
+        try await scope.call(.toolsCall, ExtensionPayload.ToolCall(server: server, tool: tool, arguments: arguments, session: session),
                              as: WidgetJSONValue.self)
     }
 }
@@ -501,26 +570,26 @@ nonisolated public struct ExtensionFileProxy: WidgetFileService {
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func read(_ relativePath: String) async throws -> Data {
         try WidgetFilePath.validate(relativePath)
-        return try await scope.call("files", "read", ExtensionPayload.Path(path: relativePath), as: ExtensionPayload.Bytes.self).data
+        return try await scope.call(.filesRead, ExtensionPayload.Path(path: relativePath), as: ExtensionPayload.Bytes.self).data
     }
     public func list(_ relativeDir: String) async throws -> [WidgetFileEntry] {
         try WidgetFilePath.validate(relativeDir)
-        return try await scope.call("files", "list", ExtensionPayload.Path(path: relativeDir), as: [WidgetFileEntry].self)
+        return try await scope.call(.filesList, ExtensionPayload.Path(path: relativeDir), as: [WidgetFileEntry].self)
     }
     public func write(_ relativePath: String, data: Data) async throws {
         try WidgetFilePath.validate(relativePath)
-        try await scope.call("files", "write", ExtensionPayload.FileWrite(path: relativePath, data: data))
+        try await scope.call(.filesWrite, ExtensionPayload.FileWrite(path: relativePath, data: data))
     }
 
     public func remove(_ relativePath: String) async throws {
         try WidgetFilePath.validate(relativePath)
-        try await scope.call("files", "remove", ExtensionPayload.Path(path: relativePath))
+        try await scope.call(.filesRemove, ExtensionPayload.Path(path: relativePath))
     }
 
     public func watch(_ relativePath: String) -> AsyncStream<Void> {
         // A refused path finishes at once, as it does in process.
         guard (try? WidgetFilePath.validate(relativePath)) != nil else { return AsyncStream { $0.finish() } }
-        let raw = scope.subscribe("files", "watch", ExtensionPayload.Path(path: relativePath))
+        let raw = scope.subscribe(.filesWatch, ExtensionPayload.Path(path: relativePath))
         return AsyncStream { continuation in
             let task = Task {
                 for await _ in raw { continuation.yield(()) }
@@ -535,7 +604,7 @@ nonisolated public struct ExtensionAccountProxy: WidgetAccountService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func currentUser() async -> WidgetAccountUser? {
-        guard let user = try? await scope.call("account", "currentUser", ExtensionEmpty(),
+        guard let user = try? await scope.call(.accountCurrentUser, ExtensionEmpty(),
                                                as: ExtensionPayload.OptionalAccountUser.self).user else { return nil }
         return WidgetAccountUser(displayName: user.displayName, email: user.email, photoURL: user.photoURL)
     }
@@ -545,27 +614,27 @@ nonisolated public struct ExtensionCollaborationProxy: WidgetCollaborationServic
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func members() async throws -> [WidgetCollaborator] {
-        try await scope.call("collaboration", "members", ExtensionEmpty(), as: [WidgetCollaborator].self)
+        try await scope.call(.collaborationMembers, ExtensionEmpty(), as: [WidgetCollaborator].self)
     }
     public func cursors() -> AsyncStream<[WidgetCursor]> {
-        decodedStream(scope.subscribe("collaboration", "cursors", ExtensionEmpty()), as: [WidgetCursor].self)
+        decodedStream(scope.subscribe(.collaborationCursors, ExtensionEmpty()), as: [WidgetCursor].self)
     }
     public func report(_ cursor: WidgetCursorReport?) async throws {
-        try await scope.call("collaboration", "report", ExtensionPayload.CursorReport(cursor: cursor))
+        try await scope.call(.collaborationReport, ExtensionPayload.CursorReport(cursor: cursor))
     }
 }
 
 nonisolated public struct ExtensionActivityProxy: WidgetSessionActivityService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
-    public func ping() async { try? await scope.call("activity", "ping", ExtensionEmpty()) }
+    public func ping() async { try? await scope.call(.activityPing, ExtensionEmpty()) }
 }
 
 nonisolated public struct ExtensionStreamProxy: WidgetStreamService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func subscribe(session: String, widget: String, stream: String) -> AsyncStream<Data> {
-        decodedStream(scope.subscribe("streams", "subscribe", ExtensionPayload.HostStream(session: session, widget: widget, stream: stream)),
+        decodedStream(scope.subscribe(.streamsSubscribe, ExtensionPayload.HostStream(session: session, widget: widget, stream: stream)),
                       as: ExtensionPayload.Bytes.self).map(\.data).asAsyncStream()
     }
 }
@@ -577,19 +646,20 @@ nonisolated public struct ExtensionBrowserTabsProxy: BrowserTabsService {
         // `BrowserTab`'s Codable conformance is main-actor isolated, so the call is encoded there.
         let scope = self.scope
         let call = try await MainActor.run {
-            try ExtensionCall.make(service: "browser", method: "setTabs", sessionId: scope.sessionId,
+            try ExtensionCall.make(service: ExtensionCallName.browserSetTabs.service,
+                                   method: ExtensionCallName.browserSetTabs.method, sessionId: scope.sessionId,
                                    widgetId: scope.widgetId, payload: ExtensionPayload.Tabs(tabs: tabs))
         }
         _ = try await scope.channel.sendRaw(call)
     }
     public func selectTab(_ id: UUID) async throws {
-        try await scope.call("browser", "selectTab", ExtensionPayload.TabId(id: id))
+        try await scope.call(.browserSelectTab, ExtensionPayload.TabId(id: id))
     }
     public func updateTab(_ id: UUID, title: String?, url: URL?, icon: String?) async throws {
-        try await scope.call("browser", "updateTab", ExtensionPayload.TabUpdate(id: id, title: title, url: url, icon: icon))
+        try await scope.call(.browserUpdateTab, ExtensionPayload.TabUpdate(id: id, title: title, url: url, icon: icon))
     }
     public var tabs: AsyncStream<BrowserTabsState> {
-        let raw = scope.subscribe("browser", "tabs", ExtensionEmpty())
+        let raw = scope.subscribe(.browserTabs, ExtensionEmpty())
         return AsyncStream { continuation in
             let task = Task { @MainActor in
                 for await data in raw {
@@ -602,7 +672,7 @@ nonisolated public struct ExtensionBrowserTabsProxy: BrowserTabsService {
         }
     }
     public var events: AsyncStream<BrowserEvent> {
-        let raw = scope.subscribe("browser", "events", ExtensionEmpty())
+        let raw = scope.subscribe(.browserEvents, ExtensionEmpty())
         return AsyncStream { continuation in
             let task = Task { @MainActor in
                 for await data in raw {

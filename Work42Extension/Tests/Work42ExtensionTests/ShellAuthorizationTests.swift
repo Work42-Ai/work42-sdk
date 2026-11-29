@@ -1,7 +1,8 @@
-// ShellAuthorizationTests.swift — Work42 can gate `shell.run` and `shell.start` per link (SDK 3.5.0, WOR-893).
+// ShellAuthorizationTests.swift — Work42 gates `shell.run` and `shell.start` per link (SDK 3.5.0, WOR-893; through
+// `authorizeCall` since 3.6.0, WOR-904).
 //
-// `ExtensionHostServer.authorizeShell` runs before a command starts. When it throws, the command never runs and the caller gets
-// the error; when it is unset a command runs as it did before, so an older host or a test double is unaffected.
+// `ExtensionHostServer.authorizeCall` runs before a command starts, asked for `run-commands`. When it throws, the command never
+// runs and the caller gets the error; when it is unset the command is refused (the gate fails closed).
 
 import Foundation
 import Testing
@@ -19,29 +20,36 @@ struct ShellAuthorizationTests {
         return pair
     }
 
-    @Test("with no gate a command runs as before")
+    @Test("with no gate a command is refused, by name, and never runs")
     func ungated() async throws {
         let shell = CountingShell()
-        _ = try await pair(shell).link.send(try performIntentCall("sync", session: "s1"), kind: .ui)
-        #expect(shell.ran == ["git pull"])
+        let pair = pair(shell)
+        pair.link.server.authorizeCall = nil
+        let error = await #expect(throws: WidgetServiceError.self) {
+            _ = try await pair.link.send(try performIntentCall("sync", session: "s1"), kind: .ui)
+        }
+        #expect(error?.message.contains("shell.run needs a permission") == true)
+        #expect(shell.ran.isEmpty)
     }
 
-    @Test("a gate that allows lets the command run, and sees the call's session and widget")
+    @Test("a gate that allows lets the command run, and sees the call's session, widget and run-commands")
     func allowed() async throws {
         let shell = CountingShell()
         let pair = pair(shell)
-        var seen: [(String?, String?, String)] = []
-        pair.link.server.authorizeShell = { call in seen.append((call.sessionId, call.widgetId, call.name)) }
+        var seen: [(String?, String?, String, [ExtensionCallRequirement])] = []
+        pair.link.server.authorizeCall = { call, needs in seen.append((call.sessionId, call.widgetId, call.name, needs)) }
         _ = try await pair.link.send(try performIntentCall("sync", session: "s1"), kind: .ui)
         #expect(shell.ran == ["git pull"])
-        #expect(seen.count == 1 && seen.first?.0 == "s1" && seen.first?.1 == "todos" && seen.first?.2 == "shell.run")
+        let shellCalls = seen.filter { $0.2 == "shell.run" }
+        #expect(shellCalls.count == 1 && shellCalls.first?.0 == "s1" && shellCalls.first?.1 == "todos")
+        #expect(shellCalls.first?.3 == [.permission(.runCommands)])
     }
 
     @Test("a gate that throws stops the command, and the caller gets the gate's error")
     func refused() async throws {
         let shell = CountingShell()
         let pair = pair(shell)
-        pair.link.server.authorizeShell = { _ in
+        pair.link.server.authorizeCall = { _, _ in
             throw WidgetServiceError(message: PluginPermissionError.deniedPrefix + "run-commands: not allowed to run commands")
         }
         let error = await #expect(throws: WidgetServiceError.self) {

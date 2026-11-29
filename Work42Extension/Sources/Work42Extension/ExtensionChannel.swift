@@ -149,7 +149,8 @@ nonisolated public final class ExtensionChannel: @unchecked Sendable {
             ExtensionLog.channel.info("stream-terminated stream=\(ExtensionLog.short(streamId), privacy: .public) reason=\(Self.describe(reason), privacy: .public) byConsumer=\(stillOpen, privacy: .public)")
             // Only a consumer that stopped iterating needs to tell the other side; a finish from the other side does not.
             if stillOpen, case .cancelled = reason {
-                Task { try? await self.call("stream", "cancel", sessionId: sessionId, widgetId: widgetId, agent: agent,
+                let cancel = ExtensionCallName.streamCancel
+                Task { try? await self.call(cancel.service, cancel.method, sessionId: sessionId, widgetId: widgetId, agent: agent,
                                             payload: ExtensionSubscription(streamId: streamId, arguments: ExtensionEmpty())) }
             }
         }

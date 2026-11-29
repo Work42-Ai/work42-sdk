@@ -55,6 +55,8 @@ let package = Package(
             name: "Work42ExtensionTests",
             dependencies: ["Work42Extension", .product(name: "Work42PluginKit", package: "Work42PluginKit")],
             path: "Tests/Work42ExtensionTests",
+            // `call-rules.txt` is read from source by path (the call-rules snapshot), not bundled.
+            exclude: ["Fixtures"],
             swiftSettings: concurrencySettings
         ),
     ],

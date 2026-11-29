@@ -42,13 +42,22 @@ public final class ExtensionHostServer {
     /// plugin the link belongs to (and so what it declared) is known to Work42, not to the call. Without it those calls
     /// fail with a named error.
     public var capabilityProvider: (@MainActor (ExtensionCall) -> WidgetCapabilities)?
-    /// Asked before `shell.run` and `shell.start` (3.5.0): Work42 sets it per link to check that the plugin declared
-    /// `run-commands` and that the person allowed it, and throws (a `PluginPermissionError`) when not. Unset, a command
-    /// runs as it did before.
+    /// The permission gate (3.6.0): asked, before the call runs, for every call whose `ExtensionCallName.rule(payload:)` is
+    /// `requires`, with those requirements. Work42 sets it per link (to its permission broker) and throws, usually a
+    /// `PluginPermissionError`, to refuse. Unset, every call that needs a permission is refused (the gate fails closed).
+    public var authorizeCall: (@MainActor (ExtensionCall, [ExtensionCallRequirement]) async throws -> Void)?
+    /// Asked before each item of a stream a `requires` call opened (recording levels, a live transcript, calendar changes, a
+    /// started command's output) is sent (3.6.0): whether the plugin still holds those requirements, from what is stored
+    /// and macOS's status, never asking anyone. nil means still allowed; an error (build it with
+    /// `PluginPermissionError.deniedServiceError(permission:message:)`, which names any permission) ends the stream with it
+    /// and stops the work (the recording, the command). Unset, streams are not re-checked.
+    public var stillAllowed: (@MainActor (ExtensionCall, [ExtensionCallRequirement]) -> WidgetServiceError?)?
+    /// Asked before `shell.run` and `shell.start` (3.5.0). No longer called: `authorizeCall` gates them (`run-commands`).
+    @available(*, deprecated, message: "Work42 3.6.0 gates every call through authorizeCall")
     public var authorizeShell: (@MainActor (ExtensionCall) async throws -> Void)?
-    /// Asked before a plugin's `tools.call` runs a tool of another MCP server (3.5.0): a tool that runs commands or reaches
-    /// protected places is the same power as `services.shell`, so Work42 gates it with the same permissions. Throwing refuses the
-    /// call; unset, every call is allowed.
+    /// Asked before a plugin's `tools.call` (3.5.0). No longer called: `authorizeCall` gates a `work42-terminal` tool
+    /// (`run-commands`), and every other tool is open.
+    @available(*, deprecated, message: "Work42 3.6.0 gates every call through authorizeCall")
     public var authorizeToolCall: (@MainActor (_ call: ExtensionCall, _ server: String, _ tool: String) async throws -> Void)?
     /// Told when an extension says something about one of its widgets that is not a service call (3.4.0): its live state
     /// (intents, header labels) changed, or a popover asked to close. Work42 sets it per link; unset, those calls are
@@ -167,6 +176,13 @@ public final class ExtensionHostServer {
     }
 
     public func handle(_ call: ExtensionCall) async -> ExtensionReply {
+        // A name with no rule never runs: nothing says what it would need.
+        guard let name = ExtensionCallName(rawValue: call.name) else {
+            ExtensionLog.host.error("call-refused name=\(call.name, privacy: .public) reason=unknown")
+            return .failure(WidgetServiceError(
+                message: "unknown call \(call.name)",
+                suggestion: "update Work42 or rebuild the plugin so both use the same SDK version"))
+        }
         let tracked = ExtensionCall.nonIdempotentMethods.contains(call.name)
         if tracked {
             guard call.requestId != nil else {
@@ -182,7 +198,19 @@ public final class ExtensionHostServer {
         }
         defer { if tracked, let id = call.requestId { ledger.finish(id) } }
         do {
-            return try await dispatch(call)
+            // The gate: every requirement is checked once, here, before any service sees the call.
+            var needs: [ExtensionCallRequirement] = []
+            if case .requires(let requirements) = try name.rule(payload: call.payload) {
+                needs = requirements
+                guard let authorizeCall else {
+                    ExtensionLog.host.error("call-refused name=\(call.name, privacy: .public) reason=no-gate")
+                    throw WidgetServiceError(
+                        message: "\(call.name) needs a permission and this Work42 link has no permission gate",
+                        suggestion: "Work42 sets ExtensionHostServer.authorizeCall for every plugin link")
+                }
+                try await authorizeCall(call, needs)
+            }
+            return try await dispatch(name, call, needs: needs)
         } catch let error as PluginPermissionError {
             // Crosses the wire as a prefixed `WidgetServiceError`, and the proxy makes it a `PluginPermissionError` again.
             return .failure(error.serviceError)
@@ -192,43 +220,45 @@ public final class ExtensionHostServer {
     }
 
     // swiftlint:disable:next cyclomatic_complexity function_body_length
-    private func dispatch(_ call: ExtensionCall) async throws -> ExtensionReply {
+    /// Runs `call` against the services Work42 attached. `needs` is what the gate checked; a stream the call opens asks
+    /// `stillAllowed` for them again before each item.
+    private func dispatch(_ name: ExtensionCallName, _ call: ExtensionCall,
+                          needs: [ExtensionCallRequirement]) async throws -> ExtensionReply {
         func args<T: Decodable>(_ type: T.Type) throws -> T { try ExtensionJSON.decode(type, from: call.payload) }
         let empty = try ExtensionReply.success(ExtensionEmpty())
+        let recheck = needs.isEmpty ? nil : Recheck(call: call, needs: needs)
 
-        switch call.name {
+        switch name {
         // composer
-        case "composer.insert":
+        case .composerInsert:
             try await session(call).composer.insert(text: try args(ExtensionPayload.Text.self).text)
             return empty
-        case "composer.attach":
+        case .composerAttach:
             let a = try args(ExtensionPayload.Attach.self)
             try await session(call).composer.attach(sourceLabel: a.sourceLabel, excerpt: a.excerpt, body: a.body)
             return empty
-        case "composer.presentCommentableSelection":
+        case .composerPresentCommentableSelection:
             let a = try args(ExtensionPayload.Selection.self)
             try await session(call).composer.presentCommentableSelection(sourceLabel: a.sourceLabel, excerpt: a.excerpt)
             return empty
-        case "composer.clearCommentableSelection":
+        case .composerClearCommentableSelection:
             try await session(call).composer.clearCommentableSelection()
             return empty
 
         // shell, intents
-        case "shell.run":
+        case .shellRun:
             let a = try args(ExtensionPayload.Command.self)
-            try await authorizeShell?(call)
             let service = try shell(call)
             if let seconds = a.timeoutSeconds {
                 return try .success(try await service.run(command: a.command, timeout: .seconds(seconds)))
             }
             return try .success(try await service.run(command: a.command))
-        case "shell.start":
+        case .shellStart:
             // The stream carries the command's lines and ends after `.exited`; a refusal throws here, to the caller.
             let sub = try args(ExtensionSubscription<ExtensionPayload.Command>.self)
-            try await authorizeShell?(call)
             let process = try await shell(call).start(command: sub.arguments.command)
             shellProcesses[sub.streamId] = process
-            open(sub.streamId, scope: scope(call)) { yield in
+            open(sub.streamId, scope: scope(call), recheck: recheck) { yield in
                 await withTaskCancellationHandler {
                     for await line in process.output { yield(try? ExtensionJSON.encode(line)) }
                 } onCancel: {
@@ -236,99 +266,98 @@ public final class ExtensionHostServer {
                 }
             }
             return empty
-        case "shell.stop":
+        case .shellStop:
             // Ends the command; its stream still delivers `.exited` and finishes by itself.
             await shellProcesses[try args(ExtensionPayload.StreamRef.self).streamId]?.stop()
             return empty
-        case "intents.execute":
+        case .intentsExecute:
             let a = try args(ExtensionPayload.Intent.self)
             try await session(call).intents.execute(id: a.id, params: a.params)
             return empty
 
         // storage
-        case "storage.get":
+        case .storageGet:
             let a = try args(ExtensionPayload.NamespacedKey.self)
             return try .success(ExtensionPayload.OptionalValue(value: try await storage(call).get(namespace: a.namespace, key: a.key)))
-        case "storage.list":
+        case .storageList:
             return try .success(try await storage(call).list(namespace: try args(ExtensionPayload.Namespace.self).namespace))
-        case "storage.set":
+        case .storageSet:
             let a = try args(ExtensionPayload.KeyValue.self)
             try await storage(call).set(key: a.key, value: a.value)
             return empty
-        case "storage.delete":
+        case .storageDelete:
             try await storage(call).delete(key: try args(ExtensionPayload.Key.self).key)
             return empty
-        case "storage.person":
+        case .storagePerson:
             let key = try args(ExtensionPayload.Key.self).key
             return try .success(ExtensionPayload.OptionalValue(value: try await storage(call).person(key: key)))
-        case "storage.setPerson":
+        case .storageSetPerson:
             let a = try args(ExtensionPayload.KeyValue.self)
             try await storage(call).setPerson(key: a.key, value: a.value)
             return empty
-        case "storage.deletePerson":
+        case .storageDeletePerson:
             try await storage(call).deletePerson(key: try args(ExtensionPayload.Key.self).key)
             return empty
-        case "storage.people":
+        case .storagePeople:
             return try .success(try await storage(call).people(key: try args(ExtensionPayload.Key.self).key))
 
         // a widget's live state and popovers (3.4.0)
-        case "widget.state":
+        case .widgetState:
             let state = try args(ExtensionPayload.WidgetState.self)
             if let sessionId = call.sessionId, let widgetId = call.widgetId {
                 widgetEvents?(.state(widgetId: widgetId, sessionId: sessionId, agent: call.agent == true, state))
             }
             return empty
-        case "widget.dismissPopover":
+        case .widgetDismissPopover:
             let closed = try args(ExtensionPayload.PopoverClosed.self)
             if let sessionId = call.sessionId, let widgetId = call.widgetId {
                 widgetEvents?(.dismissPopover(widgetId: widgetId, sessionId: sessionId, intent: closed.intent))
             }
             return empty
-        case "tool.progress":
+        case .toolProgress:
             toolProgress?(try args(ExtensionPayload.ToolProgress.self), call.sessionId)
             return empty
 
         // pill
-        case "pill.present":
+        case .pillPresent:
             let a = try args(ExtensionPayload.Pill.self)
             try await pill(call).present(widgetId: a.widgetId, sessionId: a.sessionId ?? call.sessionId ?? "")
             return empty
-        case "pill.dismiss":
+        case .pillDismiss:
             try await pill(call).dismiss(widgetId: try args(ExtensionPayload.Pill.self).widgetId)
             return empty
-        case "pill.isPresented":
+        case .pillIsPresented:
             let a = try args(ExtensionPayload.Pill.self)
             return try .success(ExtensionPayload.Flag(value: try await pill(call).isPresented(widgetId: a.widgetId)))
 
         // tools
-        case "tools.listTools":
+        case .toolsListTools:
             return try .success(try await tools(call).listTools())
-        case "tools.call":
+        case .toolsCall:
             let a = try args(ExtensionPayload.ToolCall.self)
-            try await authorizeToolCall?(call, a.server, a.tool)
             return try .success(try await tools(call).call(server: a.server, tool: a.tool, arguments: a.arguments,
                                                            session: a.session))
 
         // files
-        case "files.read":
+        case .filesRead:
             let path = try args(ExtensionPayload.Path.self).path
             try WidgetFilePath.validate(path)
             return try .success(ExtensionPayload.Bytes(data: try await files(call).read(path)))
-        case "files.list":
+        case .filesList:
             let path = try args(ExtensionPayload.Path.self).path
             try WidgetFilePath.validate(path)
             return try .success(try await files(call).list(path))
-        case "files.write":
+        case .filesWrite:
             let a = try args(ExtensionPayload.FileWrite.self)
             try WidgetFilePath.validate(a.path)
             try await files(call).write(a.path, data: a.data)
             return empty
-        case "files.remove":
+        case .filesRemove:
             let path = try args(ExtensionPayload.Path.self).path
             try WidgetFilePath.validate(path)
             try await files(call).remove(path)
             return empty
-        case "files.watch":
+        case .filesWatch:
             let sub = try args(ExtensionSubscription<ExtensionPayload.Path>.self)
             try WidgetFilePath.validate(sub.arguments.path)
             let source = try files(call).watch(sub.arguments.path)
@@ -336,28 +365,28 @@ public final class ExtensionHostServer {
             return empty
 
         // account, collaboration, activity
-        case "account.currentUser":
+        case .accountCurrentUser:
             let user = await WidgetAccountRegistry.service?.currentUser()
             return try .success(ExtensionPayload.OptionalAccountUser(user: user.map {
                 ExtensionPayload.AccountUser(displayName: $0.displayName, email: $0.email, photoURL: $0.photoURL)
             }))
-        case "collaboration.members":
+        case .collaborationMembers:
             return try .success(try await session(call).collaboration.members())
-        case "collaboration.report":
+        case .collaborationReport:
             try await session(call).collaboration.report(try args(ExtensionPayload.CursorReport.self).cursor)
             return empty
-        case "collaboration.cursors":
+        case .collaborationCursors:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
             let source = try session(call).collaboration.cursors()
             open(sub.streamId) { yield in for await cursors in source { yield(try? ExtensionJSON.encode(cursors)) } }
             return empty
-        case "activity.ping":
+        case .activityPing:
             guard let background = background(call) else { throw unavailable(call, "a background agent") }
             await background.activity.ping()
             return empty
 
         // host streams
-        case "streams.subscribe":
+        case .streamsSubscribe:
             let sub = try args(ExtensionSubscription<ExtensionPayload.HostStream>.self)
             guard let service = WidgetStreamRegistry.service else {
                 throw WidgetServiceError(message: "host streams are not available here", suggestion: nil)
@@ -370,41 +399,41 @@ public final class ExtensionHostServer {
             return empty
 
         // browser
-        case "browser.setTabs":
+        case .browserSetTabs:
             try await session(call).browser.setTabs(try args(ExtensionPayload.Tabs.self).tabs)
             return empty
-        case "browser.selectTab":
+        case .browserSelectTab:
             try await session(call).browser.selectTab(try args(ExtensionPayload.TabId.self).id)
             return empty
-        case "browser.updateTab":
+        case .browserUpdateTab:
             let a = try args(ExtensionPayload.TabUpdate.self)
             try await session(call).browser.updateTab(a.id, title: a.title, url: a.url, icon: a.icon)
             return empty
-        case "browser.tabs":
+        case .browserTabs:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
             let source = try session(call).browser.tabs
             open(sub.streamId) { yield in for await state in source { yield(try? ExtensionJSON.encode(state)) } }
             return empty
-        case "browser.events":
+        case .browserEvents:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
             let source = try session(call).browser.events
             open(sub.streamId) { yield in for await event in source { yield(try? ExtensionJSON.encode(event)) } }
             return empty
 
         // permissions, audio, speech, calendar (3.3.0)
-        case "permissions.status":
+        case .permissionsStatus:
             let permission = try args(ExtensionPayload.PermissionArg.self).permission
             return try .success(ExtensionPayload.PermissionState(status: try await capabilities(call).permissions.status(permission)))
-        case "permissions.request":
+        case .permissionsRequest:
             let permission = try args(ExtensionPayload.PermissionArg.self).permission
             return try .success(ExtensionPayload.PermissionState(status: try await capabilities(call).permissions.request(permission)))
-        case "audio.startRecording":
+        case .audioStartRecording:
             // A refusal (not declared, not granted) throws here, to the caller; the stream then carries the levels.
             let sub = try args(ExtensionSubscription<ExtensionPayload.AudioStart>.self)
             let recording = try await capabilities(call).audio.startRecording(sub.arguments.request)
             recordings[sub.streamId] = recording
             ExtensionLog.host.info("audio-recording-started stream=\(ExtensionLog.short(sub.streamId), privacy: .public) recording=\(ExtensionLog.short(recording.id), privacy: .public)")
-            open(sub.streamId, scope: scope(call)) { yield in
+            open(sub.streamId, scope: scope(call), recheck: recheck) { yield in
                 await withTaskCancellationHandler {
                     for await levels in recording.levels { yield(try? ExtensionJSON.encode(levels)) }
                 } onCancel: {
@@ -413,17 +442,30 @@ public final class ExtensionHostServer {
                 }
             }
             return empty
-        case "audio.stop":
+        case .audioStop:
             let id = try args(ExtensionPayload.StreamRef.self).streamId
             guard let recording = recordings.removeValue(forKey: id) else {
                 throw WidgetServiceError(message: "no recording \(id.uuidString) is running", suggestion: nil)
             }
             return try .success(ExtensionPayload.AudioStopped(files: try await recording.stop()))
-        case "speech.transcribe":
+        case .audioInputDevices:
+            return try .success(ExtensionPayload.InputDevices(devices: try await capabilities(call).audio.inputDevices()))
+        case .audioInputDeviceChanges:
+            // Open (3.6.0): macOS does not protect the device list. A throw (host lacks it) ends the stream before its first list.
+            let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
+            let source = try capabilities(call).audio.inputDeviceChanges()
+            open(sub.streamId, scope: scope(call)) { yield in for try await devices in source { yield(try ExtensionJSON.encode(devices)) } }
+            return empty
+        case .microphoneActivityWatch:
+            let sub = try args(ExtensionSubscription<ExtensionPayload.MicrophoneWatch>.self)
+            let source = try capabilities(call).microphoneActivity.microphoneActivity(bundleIds: sub.arguments.bundleIds)
+            open(sub.streamId, scope: scope(call)) { yield in for try await event in source { yield(try ExtensionJSON.encode(event)) } }
+            return empty
+        case .speechTranscribe:
             let a = try args(ExtensionPayload.Transcribe.self)
             let locale = a.locale.map { Locale(identifier: $0) }
             return try .success(ExtensionPayload.Segments(segments: try await capabilities(call).speech.transcribe(file: a.file, locale: locale)))
-        case "speech.liveTranscript":
+        case .speechLiveTranscript:
             // The extension names the recording by the id it has (the levels stream's id); the host's own id is the recording's.
             let sub = try args(ExtensionSubscription<ExtensionPayload.LiveTranscript>.self)
             guard let recording = recordings[sub.arguments.recording] else {
@@ -434,49 +476,53 @@ public final class ExtensionHostServer {
             let source = sub.arguments.partialResults == true
                 ? speech.liveTranscript(of: recording.id, partialResults: true)
                 : speech.liveTranscript(of: recording.id)
-            open(sub.streamId) { yield in
+            open(sub.streamId, recheck: recheck) { yield in
                 // A throw (permission refused, no speech model, analyzer failure) ends the stream with that error.
                 for try await segment in source { yield(try ExtensionJSON.encode(segment)) }
             }
             return empty
-        case "calendar.events":
+        case .calendarEvents:
             let a = try args(ExtensionPayload.DateRange.self)
             return try .success(ExtensionPayload.Events(events: try await capabilities(call).calendar.events(from: a.from, to: a.to)))
-        case "calendar.changes":
+        case .calendarChanges:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
             let source = try capabilities(call).calendar.changes()
-            open(sub.streamId) { yield in for await _ in source { yield(try? ExtensionJSON.encode(ExtensionEmpty())) } }
+            open(sub.streamId, recheck: recheck) { yield in for await _ in source { yield(try? ExtensionJSON.encode(ExtensionEmpty())) } }
             return empty
 
         // disk read and automation (3.5.0)
-        case "diskRead.stat":
+        case .diskReadStat:
             let path = try args(ExtensionPayload.Path.self).path
             return try .success(try await capabilities(call).diskRead.stat(path: path))
-        case "diskRead.list":
+        case .diskReadList:
             let a = try args(ExtensionPayload.DiskList.self)
             return try .success(try await capabilities(call).diskRead.list(path: a.path, cursor: a.cursor, limit: a.limit))
-        case "diskRead.read":
+        case .diskReadRead:
             let a = try args(ExtensionPayload.DiskRead.self)
             return try .success(try await capabilities(call).diskRead.read(path: a.path, offset: a.offset, length: a.length))
-        case "automation.send":
+        case .automationSend:
             let request = try args(AppleEventRequest.self)
             return try .success(try await capabilities(call).automation.send(request))
 
-        case "stream.cancel":
+        case .streamCancel:
             // The consumer stopped reading: a command the stream carried is stopped too (nobody is left to read it).
             closeStream(try args(ExtensionSubscription<ExtensionEmpty>.self).streamId, notify: false)
             return empty
-
-        default:
-            return .failure(WidgetServiceError.unsupported(call))
         }
     }
 
     // MARK: Streams
 
+    /// What a stream opened by a `requires` call is re-checked against before each item: the call and what the gate checked.
+    private struct Recheck {
+        let call: ExtensionCall
+        let needs: [ExtensionCallRequirement]
+    }
+
     /// Runs `body` as stream `streamId`, pushing what it yields, then the stream's end. A `body` that throws ends the stream
-    /// with that error, which the extension's consumer receives.
-    private func open(_ streamId: UUID, scope: Scope? = nil,
+    /// with that error, which the extension's consumer receives. With `recheck`, `stillAllowed` is asked before each item;
+    /// a refusal ends the stream with it and closes the stream, which stops the command or recording it carries.
+    private func open(_ streamId: UUID, scope: Scope? = nil, recheck: Recheck? = nil,
                       _ body: @escaping @MainActor (_ yield: @MainActor (Data?) -> Void) async throws -> Void) {
         if streams[streamId] != nil { ExtensionLog.host.notice("stream-replaced stream=\(ExtensionLog.short(streamId), privacy: .public)") }
         streams[streamId]?.cancel()
@@ -487,9 +533,16 @@ public final class ExtensionHostServer {
             var items = 0
             do {
                 try await body { item in
-                    guard let item, !Task.isCancelled else { return }
+                    guard let item, !Task.isCancelled, let self else { return }
+                    if let recheck, let denial = self.stillAllowed?(recheck.call, recheck.needs) {
+                        ExtensionLog.host.error("stream-revoked stream=\(ExtensionLog.short(streamId), privacy: .public) call=\(recheck.call.name, privacy: .public) items=\(items, privacy: .public)")
+                        self.push?(ExtensionStreamEvent(streamId: streamId, error: denial))
+                        // Cancels this task: its cancellation handler stops the command or the recording (files kept).
+                        self.closeStream(streamId, notify: false)
+                        return
+                    }
                     items += 1
-                    self?.push?(ExtensionStreamEvent(streamId: streamId, item: item))
+                    self.push?(ExtensionStreamEvent(streamId: streamId, item: item))
                 }
             } catch {
                 failure = error
