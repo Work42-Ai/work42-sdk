@@ -95,6 +95,7 @@ so far; a command is stopped). This table is generated from the SDK's checked-in
 | `contacts.search`, `contacts.get`, `contacts.me`, `contacts.changes` (3.7.0) | `contacts` | reads the person's contacts |
 | `reminders.lists`, `reminders.list`, `reminders.changes` (3.7.0) | `reminders` | reads the person's reminders |
 | `reminders.add`, `reminders.update`, `reminders.complete` (3.7.0) | `reminders` | adds, edits or completes the person's reminders |
+| `reminders.delete` (3.7.0) | `reminders` | deletes one of the person's reminders, which cannot be undone |
 | `camera.capturePhoto`, `camera.scanCodes` (3.7.0) | `camera` | one still or a code scan, from a shown widget |
 | `photos.accessLevel`, `photos.albums`, `photos.assets`, `photos.thumbnail`, `photos.export` (3.7.0) | `photos` | reads the photo library, without locations or faces |
 | `location.current` (3.7.0) | `location` | the Mac's location, snapped to a city or neighbourhood grid |
@@ -172,8 +173,8 @@ containers, any write. On an iPad `search`, `contacts` and `me` are answered by 
 
 #### Reminders (`services.reminders`)
 
-For turning action items into reminders and showing today's. Reads lists and reminders, adds, edits, and marks done or
-not done: what macOS's full Reminders access allows, minus deleting.
+For turning action items into reminders and showing today's. Reads lists and reminders, adds, edits, marks done or not
+done, and deletes: what macOS's full Reminders access allows.
 
 ```yaml
 permissions:
@@ -190,9 +191,16 @@ Limits: pages sorted by due date (none last), 100 by default, at most 500; a due
 date. A title is 1…500 characters (trimmed), notes at most 2,000 (longer notes read back cut, with `notesTruncated`), a
 priority 0 (none) or 1 (high) … 9 (low), a link `http`, `https`, `mailto` or `tel`. `listId` nil adds to the default list;
 an unknown list or one the person cannot change is refused. In `ReminderUpdate` a nil field stays, `clearDue` removes the
-due date, and an empty `notes` or `url` clears it. `add`, `update` and `complete` carry a request id and never run twice.
-`reminderChanges()` yields once per burst of changes to reminders (calendar-only changes are left out). Never: delete,
-alarms, locations (geofences reveal places), attachments. On an iPad everything but `reminderChanges` is answered by the
+due date, and an empty `notes` or `url` clears it. `add`, `update`, `complete` and `delete` carry a request id and never
+run twice.
+
+**`delete(id:)` is destructive and cannot be undone.** It removes exactly that reminder from Reminders, on every device the
+list syncs to; there is no trash and no undo. An unknown id, or a reminder in a list the person cannot change, is refused
+and nothing is deleted. It returns a `ReminderDeletion` (the id, list and title of what is gone), so the widget can tell
+the person. Ask the person before deleting, and prefer `complete` when "done" is what they mean.
+
+`reminderChanges()` yields once per burst of changes to reminders (calendar-only changes are left out). Never: alarms,
+locations (geofences reveal places), attachments. On an iPad everything but `reminderChanges` is answered by the
 Mac (Always allow only).
 
 #### Media library (`services.mediaLibrary`)

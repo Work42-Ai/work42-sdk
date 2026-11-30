@@ -313,10 +313,10 @@ struct ExtensionCallPolicyTests {
 
     // MARK: The table
 
-    @Test("one ExtensionCallName per wire call the host answers: 53 of 3.5.1, three 3.6.0 audio calls, 43 3.7.0 native calls")
+    @Test("one ExtensionCallName per wire call the host answers: 53 of 3.5.1, three 3.6.0 audio calls, 44 3.7.0 native calls")
     func everyCallHasAName() {
-        #expect(ExtensionCallName.allCases.count == 99)
-        #expect(nativeCallNames.count == 43)
+        #expect(ExtensionCallName.allCases.count == 100)
+        #expect(nativeCallNames.count == 44)
         for name in ExtensionCallName.allCases {
             #expect("\(name.service).\(name.method)" == name.rawValue)
             #expect(!name.ruleReason.isEmpty)
@@ -349,7 +349,7 @@ struct ExtensionCallPolicyTests {
                               "shell.run", "shell.start", "tools.call"]).union(native))
         // Every gated call has a denied and an allowed test: below, and the native ones in ExtensionNativeGateTests.
         #expect(Set(gatedCases.map { $0.label.components(separatedBy: " ")[0] }) == gated.subtracting(native))
-        #expect(native.count == 34)
+        #expect(native.count == 35)
     }
 
     @Test("AC39/AC45: the documentation's permission table names every gated call and the open audio calls")

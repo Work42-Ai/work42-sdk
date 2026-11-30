@@ -73,6 +73,7 @@ presence.state | open | idle time and lock state, which macOS does not protect
 reminders.add | requires reminders | adds, edits or completes the person's reminders
 reminders.changes | requires reminders | reads the person's reminders
 reminders.complete | requires reminders | adds, edits or completes the person's reminders
+reminders.delete | requires reminders | deletes one of the person's reminders, which cannot be undone
 reminders.list | requires reminders | reads the person's reminders
 reminders.lists | requires reminders | reads the person's reminders
 reminders.update | requires reminders | adds, edits or completes the person's reminders

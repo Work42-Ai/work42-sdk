@@ -3,8 +3,9 @@
 // Wire: `reminders.lists` takes `ExtensionEmpty` and answers `ExtensionPayload.ReminderLists`; `reminders.list` takes a
 // `ReminderQuery` and answers a `ReminderPage`; `reminders.add` a `ReminderDraft`, `reminders.update` an
 // `ExtensionPayload.ReminderChange` and `reminders.complete` an `ExtensionPayload.ReminderCompletion`, each answering the
-// `Reminder` as it now is; `reminders.changes` is a host stream of `ExtensionEmpty`, opened with `recheck`. The three that
-// change a reminder carry a request id and never run twice (`ExtensionCall.nonIdempotentMethods`). The gate checks
+// `Reminder` as it now is; `reminders.delete` takes an `ExtensionPayload.ReminderRef` and answers the `ReminderDeletion`
+// (destructive, cannot be undone); `reminders.changes` is a host stream of `ExtensionEmpty`, opened with `recheck`. The four
+// that change a reminder carry a request id and never run twice (`ExtensionCall.nonIdempotentMethods`). The gate checks
 // `reminders` before any of them runs. A host with no reminders service, or a 3.6.0 host, answers 'host lacks'.
 
 import Foundation
@@ -27,6 +28,12 @@ extension ExtensionPayload {
             self.id = id
             self.completed = completed
         }
+    }
+
+    /// The reminder `reminders.delete` deletes.
+    nonisolated public struct ReminderRef: Codable, Sendable, Equatable {
+        public var id: String
+        public init(id: String) { self.id = id }
     }
 
     /// The answer of `reminders.lists`.
@@ -60,6 +67,11 @@ nonisolated extension ExtensionNativeProxy: WidgetRemindersService {
                                     what: "reminders.complete(id:completed:)", as: Reminder.self)
     }
 
+    public func delete(id: String) async throws -> ReminderDeletion {
+        try await callNativeService(.remindersDelete, ExtensionPayload.ReminderRef(id: id), what: "reminders.delete(id:)",
+                                    as: ReminderDeletion.self)
+    }
+
     public func reminderChanges() -> AsyncThrowingStream<Void, any Error> {
         changeSignals(hostItems(scope, .remindersChanges, ExtensionEmpty(), what: "reminders.reminderChanges()",
                                 as: ExtensionEmpty.self))
@@ -87,6 +99,8 @@ extension ExtensionHostServer {
         case .remindersComplete:
             let a = try args(ExtensionPayload.ReminderCompletion.self)
             return try .success(try await service.complete(id: a.id, completed: a.completed))
+        case .remindersDelete:
+            return try .success(try await service.delete(id: try args(ExtensionPayload.ReminderRef.self).id))
         case .remindersChanges:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
             let source = service.reminderChanges()

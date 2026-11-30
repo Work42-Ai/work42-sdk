@@ -94,6 +94,7 @@ nonisolated public enum ExtensionCallName: String, CaseIterable, Sendable {
     case remindersAdd = "reminders.add"
     case remindersUpdate = "reminders.update"
     case remindersComplete = "reminders.complete"
+    case remindersDelete = "reminders.delete"
     case remindersChanges = "reminders.changes"
     // camera
     case cameraDevices = "camera.devices"
@@ -215,7 +216,8 @@ nonisolated extension ExtensionCallName {
             return .requires([.permissionForTarget(.automation, target: request.target)])
         case .contactsSearch, .contactsGet, .contactsMe, .contactsChanges:
             return .requires([.permission(.contacts)])
-        case .remindersLists, .remindersList, .remindersAdd, .remindersUpdate, .remindersComplete, .remindersChanges:
+        case .remindersLists, .remindersList, .remindersAdd, .remindersUpdate, .remindersComplete, .remindersDelete,
+             .remindersChanges:
             return .requires([.permission(.reminders)])
         case .cameraCapturePhoto, .cameraScanCodes:
             return .requires([.permission(.camera)])
@@ -331,6 +333,8 @@ nonisolated extension ExtensionCallName {
             "reads the person's reminders"
         case .remindersAdd, .remindersUpdate, .remindersComplete:
             "adds, edits or completes the person's reminders"
+        case .remindersDelete:
+            "deletes one of the person's reminders, which cannot be undone"
         case .cameraDevices:
             "the camera list, which macOS does not protect"
         case .cameraCapturePhoto, .cameraScanCodes:
