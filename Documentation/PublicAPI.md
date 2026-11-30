@@ -37,6 +37,12 @@ Supported contracts include:
   `AppleEventInsertionLocation`, `AppleEventComparison`, `AppleEventLogical`, the helpers
   `AppleEventValue.property(_:of:)`, `.every(_:of:)` and `AppleEventObjectSpecifier.whose(_:in:_:)`, and
   `AppleEventLimits.refusedTargets`, `refusedEvents` and `refusal(for:)`
+- capture (3.7.0): `services.camera` (`WidgetCameraService`, `CameraDevice`, `CameraPhotoRequest`, `CameraPhoto`,
+  `CodeScanResult`, `CameraLimits`), `services.screenCapture` (`WidgetScreenCaptureService`, `ScreenWindow`,
+  `ScreenCaptureTarget`, `ScreenCaptureRequest`, `CapturedImage`, `ScreenCaptureLimits`, `NativeRect`),
+  `services.photos` (`WidgetPhotosService`, `PhotoAccessLevel`, `PhotoAlbum`, `PhotoAsset`, `PhotoQuery`, `PhotoPage`,
+  `PhotoExportRequest`, `PhotoLimits`) and `services.picker` (`WidgetPickerService`); the errors
+  `WidgetServiceError.needsShownWidget(what:)`, `.rateLimited(what:retryAfter:)` and `.captureCancelled(what:)`
 
 ## Work42UI
 
