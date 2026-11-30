@@ -3,13 +3,15 @@
 // What plugins want from "input monitoring" without the keylogger: how long the person has been away, whether the screen is
 // locked or asleep, whether this login session is the active one. Idle time is in whole seconds, no finer than 5 s steps, so
 // keystroke timing cannot be inferred. No key or modifier state. Work42 offers no service behind `input-monitoring`.
-// Reached as `services.presence`; a host without it answers 'host lacks'. (Scaffold: the shapes; WP-C implements them.)
+// Reached as `services.presence`; a host without it answers 'host lacks'.
 
 import Foundation
 
 nonisolated public enum PresenceLimits {
-    /// The smallest idle threshold `changes(idleThresholdSeconds:)` takes.
+    /// The smallest idle threshold `changes(idleThresholdSeconds:)` takes; a smaller one is raised to it.
     public static let minIdleThresholdSeconds = 60
+    /// The largest idle threshold; a larger one is lowered to it.
+    public static let maxIdleThresholdSeconds = 86_400
     /// Idle time is reported in steps of this many seconds.
     public static let idleStepSeconds = 5
 }
@@ -31,7 +33,12 @@ nonisolated public struct PresenceState: Codable, Sendable, Equatable {
 
 /// One change of presence: the state when the stream opens, then each change.
 nonisolated public struct PresenceEvent: Codable, Sendable, Equatable {
-    /// `snapshot`, `locked`, `unlocked`, `displaySlept`, `displayWoke`, `becameIdle` or `becameActive`.
+    public static let snapshot = "snapshot", locked = "locked", unlocked = "unlocked", displaySlept = "displaySlept",
+                      displayWoke = "displayWoke", becameIdle = "becameIdle", becameActive = "becameActive"
+
+    /// `snapshot`, `locked`, `unlocked`, `displaySlept`, `displayWoke`, `becameIdle` or `becameActive`. A later host may
+    /// send a kind this SDK does not name; treat it like a `snapshot` you cannot read. A switch to or from another login
+    /// session (fast user switching) arrives as a `snapshot` with the new state.
     public var kind: String
     /// The whole state, on `snapshot`.
     public var state: PresenceState?
