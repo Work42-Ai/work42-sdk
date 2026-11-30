@@ -83,6 +83,61 @@ nonisolated public enum ExtensionCallName: String, CaseIterable, Sendable {
     case diskReadList = "diskRead.list"
     case diskReadRead = "diskRead.read"
     case automationSend = "automation.send"
+    // native macOS services (3.7.0, WOR-903): contacts
+    case contactsSearch = "contacts.search"
+    case contactsGet = "contacts.get"
+    case contactsMe = "contacts.me"
+    case contactsChanges = "contacts.changes"
+    // reminders
+    case remindersLists = "reminders.lists"
+    case remindersList = "reminders.list"
+    case remindersAdd = "reminders.add"
+    case remindersUpdate = "reminders.update"
+    case remindersComplete = "reminders.complete"
+    case remindersChanges = "reminders.changes"
+    // camera
+    case cameraDevices = "camera.devices"
+    case cameraCapturePhoto = "camera.capturePhoto"
+    case cameraScanCodes = "camera.scanCodes"
+    // photos, and the picker (the person's pick is the consent)
+    case photosAccessLevel = "photos.accessLevel"
+    case photosAlbums = "photos.albums"
+    case photosAssets = "photos.assets"
+    case photosThumbnail = "photos.thumbnail"
+    case photosExport = "photos.export"
+    case pickerPickPhotos = "picker.pickPhotos"
+    case pickerPickFiles = "picker.pickFiles"
+    // location
+    case locationCurrent = "location.current"
+    // bluetooth
+    case bluetoothState = "bluetooth.state"
+    case bluetoothScan = "bluetooth.scan"
+    // media library
+    case mediaLibraryPlaylists = "mediaLibrary.playlists"
+    case mediaLibraryTracks = "mediaLibrary.tracks"
+    // notifications
+    case notificationsPost = "notifications.post"
+    case notificationsRemove = "notifications.remove"
+    case notificationsPending = "notifications.pending"
+    case notificationsSettings = "notifications.settings"
+    case notificationsResponses = "notifications.responses"
+    // files and folders, per declared target
+    case foldersStat = "folders.stat"
+    case foldersList = "folders.list"
+    case foldersRead = "folders.read"
+    case foldersCreate = "folders.create"
+    case foldersWatch = "folders.watch"
+    // screen capture
+    case screenCaptureWindows = "screenCapture.windows"
+    case screenCaptureCapture = "screenCapture.capture"
+    case screenCapturePick = "screenCapture.pick"
+    // accessibility, read-only
+    case accessibilityFocused = "accessibility.focused"
+    case accessibilityTree = "accessibility.tree"
+    case accessibilityFocusChanges = "accessibility.focusChanges"
+    // presence: idle time and lock state
+    case presenceState = "presence.state"
+    case presenceChanges = "presence.changes"
     // the consumer of a stream stopped reading
     case streamCancel = "stream.cancel"
 
@@ -104,6 +159,11 @@ nonisolated public enum ExtensionCallRequirement: Sendable, Equatable {
     /// `full-disk-access`, but only when `path` is outside the session folder and the plugin's declared readable folders,
     /// which only the host knows: the host's gate resolves it.
     case fullDiskAccessOutsideSession(path: String)
+    /// `files-and-folders` for the declared target that contains `path` (3.7.0). Only the host knows the plugin's declared
+    /// targets and their `access`, so the host's gate resolves it to `.permissionForTarget(.filesAndFolders, target:)`, or
+    /// refuses it when no declared target with enough access contains the path. `write` is true for a call that creates a
+    /// file. A host that does not resolve it must refuse it (an older broker meets it as an unknown requirement).
+    case folderAccess(path: String, write: Bool)
 }
 
 /// What a call needs before it runs.
@@ -149,8 +209,39 @@ nonisolated extension ExtensionCallName {
         case .diskReadStat, .diskReadList, .diskReadRead:
             return .requires([.permission(.fullDiskAccess)])
         case .automationSend:
-            let target = try ExtensionJSON.decode(AppleEventRequest.self, from: payload).target
-            return .requires([.permissionForTarget(.automation, target: target)])
+            let request = try ExtensionJSON.decode(AppleEventRequest.self, from: payload)
+            // A target or event that would get around every other permission is refused here, before the broker (3.7.0).
+            if let refusal = AppleEventLimits.refusal(for: request) { throw WidgetServiceError.notPermitted(refusal) }
+            return .requires([.permissionForTarget(.automation, target: request.target)])
+        case .contactsSearch, .contactsGet, .contactsMe, .contactsChanges:
+            return .requires([.permission(.contacts)])
+        case .remindersLists, .remindersList, .remindersAdd, .remindersUpdate, .remindersComplete, .remindersChanges:
+            return .requires([.permission(.reminders)])
+        case .cameraCapturePhoto, .cameraScanCodes:
+            return .requires([.permission(.camera)])
+        case .photosAccessLevel, .photosAlbums, .photosAssets, .photosThumbnail, .photosExport:
+            return .requires([.permission(.photos)])
+        case .locationCurrent:
+            return .requires([.permission(.location)])
+        case .bluetoothState, .bluetoothScan:
+            return .requires([.permission(.bluetooth)])
+        case .mediaLibraryPlaylists, .mediaLibraryTracks:
+            return .requires([.permission(.mediaLibrary)])
+        case .notificationsPost, .notificationsResponses:
+            return .requires([.permission(.notifications)])
+        case .foldersStat, .foldersList, .foldersRead:
+            let path = try ExtensionJSON.decode(ExtensionPayload.Path.self, from: payload).path
+            return .requires([.folderAccess(path: path, write: false)])
+        case .foldersWatch:
+            let path = try ExtensionJSON.decode(ExtensionSubscription<ExtensionPayload.Path>.self, from: payload).arguments.path
+            return .requires([.folderAccess(path: path, write: false)])
+        case .foldersCreate:
+            let folder = try ExtensionJSON.decode(FolderCreateRequest.self, from: payload).folder
+            return .requires([.folderAccess(path: folder, write: true)])
+        case .screenCaptureWindows, .screenCaptureCapture:
+            return .requires([.permission(.screenRecording)])
+        case .accessibilityFocused, .accessibilityTree, .accessibilityFocusChanges:
+            return .requires([.permission(.accessibility)])
         case .shellRun, .shellStart:
             return .requires([.permission(.runCommands)])
         case .toolsCall:
@@ -169,6 +260,9 @@ nonisolated extension ExtensionCallName {
              .browserSetTabs, .browserSelectTab, .browserUpdateTab, .browserTabs, .browserEvents,
              .permissionsStatus, .permissionsRequest,
              .audioStop, .audioInputDevices, .audioInputDeviceChanges, .microphoneActivityWatch,
+             .cameraDevices, .pickerPickPhotos, .pickerPickFiles, .screenCapturePick,
+             .notificationsRemove, .notificationsPending, .notificationsSettings,
+             .presenceState, .presenceChanges,
              .streamCancel:
             return .open
         }
@@ -231,6 +325,42 @@ nonisolated extension ExtensionCallName {
             "reads any path on the Mac"
         case .automationSend:
             "sends an Apple Event to the request's target app"
+        case .contactsSearch, .contactsGet, .contactsMe, .contactsChanges:
+            "reads the person's contacts"
+        case .remindersLists, .remindersList, .remindersChanges:
+            "reads the person's reminders"
+        case .remindersAdd, .remindersUpdate, .remindersComplete:
+            "adds, edits or completes the person's reminders"
+        case .cameraDevices:
+            "the camera list, which macOS does not protect"
+        case .cameraCapturePhoto, .cameraScanCodes:
+            "takes one still or reads codes from a camera, from a shown widget"
+        case .photosAccessLevel, .photosAlbums, .photosAssets, .photosThumbnail, .photosExport:
+            "reads the person's photo library, without locations or faces"
+        case .pickerPickPhotos, .pickerPickFiles:
+            "the person picks what to share; the pick is the consent"
+        case .locationCurrent:
+            "the Mac's location, snapped to a city or neighbourhood grid"
+        case .bluetoothState, .bluetoothScan:
+            "scans for nearby Bluetooth devices of named services"
+        case .mediaLibraryPlaylists, .mediaLibraryTracks:
+            "reads the names in the person's music library"
+        case .notificationsPost, .notificationsResponses:
+            "posts Mac notifications under the plugin's name, and reads taps on them"
+        case .notificationsRemove, .notificationsPending, .notificationsSettings:
+            "the plugin's own notifications"
+        case .foldersStat, .foldersList, .foldersRead, .foldersWatch:
+            "reads a folder the plugin declared under files-and-folders"
+        case .foldersCreate:
+            "creates a file in a folder the plugin declared under files-and-folders for writing"
+        case .screenCaptureWindows, .screenCaptureCapture:
+            "lists windows and captures a still of a window or display"
+        case .screenCapturePick:
+            "the person picks the window to capture; the pick is the consent"
+        case .accessibilityFocused, .accessibilityTree, .accessibilityFocusChanges:
+            "reads the focused app, window and selected text; never acts"
+        case .presenceState, .presenceChanges:
+            "idle time and lock state, which macOS does not protect"
         case .streamCancel:
             "stops a stream the plugin opened"
         }

@@ -1,5 +1,41 @@
 # Changelog
 
+## 3.7.0 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 3.6.0). Native macOS services for plugins (WOR-903): Work42
+holds the permission and does the work, and every call goes through the one gate (`ExtensionCallName.rule(payload:)`). A plugin
+built with 3.6.x runs unchanged; no existing call changes its rule. A 3.7.0 plugin is refused at load by an older host, and a
+host that does not implement a service answers its calls with 'host lacks' (the protocol defaults, the host's
+`notImplementedYet`, or an older host's "unknown call", which the proxies now map to it).
+
+- **Scaffold (WP0).** `WidgetCapabilities.native` (one carrier for every native service, set by a new initializer overload;
+  the old ones keep their signatures and leave it 'host lacks'), `ExtensionNativeProxy`, 43 new `ExtensionCallName` cases with
+  their rules and reasons, `ExtensionCallRequirement.folderAccess(path:write:)` (resolved by the host's gate; a host that does
+  not resolve it refuses it), the non-idempotent native calls, `PluginPermissionRefusal` (a refusal of any permission id),
+  `WidgetServiceError.rateLimited(what:retryAfter:)` and `.needsShownWidget(what:)`, `NativeRect`, and
+  `AppleEventLimits.refusedTargets`/`refusedEvents`/`refusal(for:)`, which `automation.send`'s rule checks before the broker.
+  Each service below has its protocol, value types and limits; until its package lands, every call answers 'host lacks'.
+- **Contacts (WP-A).** `services.contacts`: `contacts.search`, `.get`, `.me`, `.changes` (`contacts`).
+- **Reminders (WP-A).** `services.reminders`: `reminders.lists`, `.list`, `.changes`; `.add`, `.update`, `.complete`
+  (non-idempotent) (`reminders`).
+- **Media library (WP-A).** `services.mediaLibrary`: `mediaLibrary.playlists`, `.tracks` (`media-library`).
+- **Camera (WP-B).** `services.camera`: `camera.devices` (open), `.capturePhoto` (non-idempotent), `.scanCodes` (`camera`).
+- **Photos and the picker (WP-B).** `services.photos`: `photos.accessLevel`, `.albums`, `.assets`, `.thumbnail`, `.export`
+  (non-idempotent) (`photos`); `services.picker`: `picker.pickPhotos`, `.pickFiles` (open, non-idempotent).
+- **Screen capture (WP-B).** `services.screenCapture`: `screenCapture.windows`, `.capture` (non-idempotent)
+  (`screen-recording`); `.pick` (open, non-idempotent).
+- **Location (WP-C).** `services.location`: `location.current` (`location`).
+- **Accessibility (WP-C).** `services.accessibility`: `accessibility.focused`, `.tree`, `.focusChanges` (`accessibility`).
+- **Presence (WP-C).** `services.presence`: `presence.state`, `.changes` (open).
+- **Bluetooth (WP-C).** `services.bluetooth`: `bluetooth.state`, `.scan` (`bluetooth`).
+- **Notifications (WP-D).** `services.notifications`: `notifications.post` (non-idempotent), `.responses` (`notifications`);
+  `.remove`, `.pending`, `.settings` (open).
+- **Files and folders (WP-D).** `services.folders`: `folders.stat`, `.list`, `.read`, `.watch`, `.create` (non-idempotent)
+  (`files-and-folders`, per declared target, through `folderAccess`).
+- **Apple Event additions (WP-D).** Insertion locations, comparisons and logical terms; the refused targets and events.
+- **Migration.** A `switch` over `ExtensionCallRequirement` (and, after WP-D, `AppleEventValue`) outside the SDK needs
+  `@unknown default`.
+
 ## 3.6.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 3.5.1). A plugin built with 3.5.x runs unchanged on a 3.6.0 host. A

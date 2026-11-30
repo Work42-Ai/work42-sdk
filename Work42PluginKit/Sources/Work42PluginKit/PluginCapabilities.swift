@@ -555,6 +555,11 @@ nonisolated public struct WidgetCapabilities: Sendable {
     public let automation: any WidgetAutomationService
     /// Runs this plugin's own tools on the paired Mac (an iPad's widget; a Mac's calls its controller directly).
     public let pluginTools: any WidgetPluginToolService
+    /// The host's object for the native macOS services (SDK 3.7.0): contacts, reminders, notifications, folders, camera, photos,
+    /// the picker, screen capture, accessibility, location, bluetooth, the media library and presence. Each service is this
+    /// object when it conforms to the service's protocol, else `UnsupportedWidgetCapability`, which answers 'host lacks'
+    /// (`WidgetCapabilities.contacts` and the others, one per service file).
+    public let native: any Sendable
 
     public init(permissions: any WidgetPermissionService = UnsupportedWidgetCapability(),
                 audio: any WidgetAudioService = UnsupportedWidgetCapability(),
@@ -569,6 +574,14 @@ nonisolated public struct WidgetCapabilities: Sendable {
                 calendar: any WidgetCalendarService, diskRead: any WidgetDiskReadService = UnsupportedWidgetCapability(),
                 automation: any WidgetAutomationService = UnsupportedWidgetCapability(),
                 pluginTools: any WidgetPluginToolService = UnsupportedWidgetCapability()) {
+        self.init(permissions: permissions, audio: audio, speech: speech, calendar: calendar, diskRead: diskRead,
+                  automation: automation, pluginTools: pluginTools, native: UnsupportedWidgetCapability())
+    }
+
+    /// The same, with the 3.7.0 native services object (a separate initializer, so the two above keep their exact signatures).
+    public init(permissions: any WidgetPermissionService, audio: any WidgetAudioService, speech: any WidgetSpeechService,
+                calendar: any WidgetCalendarService, diskRead: any WidgetDiskReadService,
+                automation: any WidgetAutomationService, pluginTools: any WidgetPluginToolService, native: any Sendable) {
         self.permissions = permissions
         self.audio = audio
         self.speech = speech
@@ -576,6 +589,7 @@ nonisolated public struct WidgetCapabilities: Sendable {
         self.diskRead = diskRead
         self.automation = automation
         self.pluginTools = pluginTools
+        self.native = native
     }
 }
 
@@ -615,7 +629,8 @@ public enum WidgetCapabilityRegistry {
 }
 
 extension SessionServices {
-    @MainActor private var capabilities: WidgetCapabilities {
+    /// Internal (3.7.0) so each native service's file adds its own `SessionServices.<name>` accessor.
+    @MainActor var capabilities: WidgetCapabilities {
         WidgetCapabilityRegistry.provider?.capabilities(for: self) ?? WidgetCapabilities()
     }
 
@@ -648,7 +663,7 @@ extension SessionServices {
 /// The same four services for a background agent (SDK 3.3.0). A recording started here ends when the agent stops, so work that
 /// has to outlive a tile (a meeting being recorded) belongs to an agent.
 extension WidgetBackgroundServices {
-    @MainActor private var capabilities: WidgetCapabilities {
+    @MainActor var capabilities: WidgetCapabilities {
         WidgetCapabilityRegistry.provider?.capabilities(forBackground: self) ?? WidgetCapabilities()
     }
 

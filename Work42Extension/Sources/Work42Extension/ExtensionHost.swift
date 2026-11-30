@@ -16,7 +16,8 @@ public final class ExtensionHostServer {
 
     /// A widget in a session, as its tile (`agent` false) or as its background agent (`agent` true). They are separate scopes:
     /// what the agent starts (a recording, a command) must outlive the tile leaving the screen.
-    private struct Scope: Hashable { let sessionId: String; let widgetId: String; var agent = false }
+    /// Internal (3.7.0), with `open(_:scope:recheck:_:)`, `scope(_:)` and `capabilities(_:)`, for the per-service files.
+    struct Scope: Hashable { let sessionId: String; let widgetId: String; var agent = false }
 
     public let ledger: ExtensionRequestLedger
     /// Sends a stream item (or a stream's end) to the extension.
@@ -504,6 +505,33 @@ public final class ExtensionHostServer {
             let request = try args(AppleEventRequest.self)
             return try .success(try await capabilities(call).automation.send(request))
 
+        // native macOS services (3.7.0): each service's calls are answered in its own file (Extension<Name>.swift)
+        case .contactsSearch, .contactsGet, .contactsMe, .contactsChanges:
+            return try await dispatchContacts(name, call, recheck: recheck)
+        case .remindersLists, .remindersList, .remindersAdd, .remindersUpdate, .remindersComplete, .remindersChanges:
+            return try await dispatchReminders(name, call, recheck: recheck)
+        case .cameraDevices, .cameraCapturePhoto, .cameraScanCodes:
+            return try await dispatchCamera(name, call, recheck: recheck)
+        case .photosAccessLevel, .photosAlbums, .photosAssets, .photosThumbnail, .photosExport,
+             .pickerPickPhotos, .pickerPickFiles:
+            return try await dispatchPhotos(name, call, recheck: recheck)
+        case .locationCurrent:
+            return try await dispatchLocation(name, call, recheck: recheck)
+        case .bluetoothState, .bluetoothScan:
+            return try await dispatchBluetooth(name, call, recheck: recheck)
+        case .mediaLibraryPlaylists, .mediaLibraryTracks:
+            return try await dispatchMediaLibrary(name, call, recheck: recheck)
+        case .notificationsPost, .notificationsRemove, .notificationsPending, .notificationsSettings, .notificationsResponses:
+            return try await dispatchNotifications(name, call, recheck: recheck)
+        case .foldersStat, .foldersList, .foldersRead, .foldersCreate, .foldersWatch:
+            return try await dispatchFolders(name, call, recheck: recheck)
+        case .screenCaptureWindows, .screenCaptureCapture, .screenCapturePick:
+            return try await dispatchScreenCapture(name, call, recheck: recheck)
+        case .accessibilityFocused, .accessibilityTree, .accessibilityFocusChanges:
+            return try await dispatchAccessibility(name, call, recheck: recheck)
+        case .presenceState, .presenceChanges:
+            return try await dispatchPresence(name, call, recheck: recheck)
+
         case .streamCancel:
             // The consumer stopped reading: a command the stream carried is stopped too (nobody is left to read it).
             closeStream(try args(ExtensionSubscription<ExtensionEmpty>.self).streamId, notify: false)
@@ -514,7 +542,8 @@ public final class ExtensionHostServer {
     // MARK: Streams
 
     /// What a stream opened by a `requires` call is re-checked against before each item: the call and what the gate checked.
-    private struct Recheck {
+    /// Internal (3.7.0) so each native service's `dispatch<Name>` file can open its streams with it.
+    struct Recheck {
         let call: ExtensionCall
         let needs: [ExtensionCallRequirement]
     }
@@ -522,7 +551,7 @@ public final class ExtensionHostServer {
     /// Runs `body` as stream `streamId`, pushing what it yields, then the stream's end. A `body` that throws ends the stream
     /// with that error, which the extension's consumer receives. With `recheck`, `stillAllowed` is asked before each item;
     /// a refusal ends the stream with it and closes the stream, which stops the command or recording it carries.
-    private func open(_ streamId: UUID, scope: Scope? = nil, recheck: Recheck? = nil,
+    func open(_ streamId: UUID, scope: Scope? = nil, recheck: Recheck? = nil,
                       _ body: @escaping @MainActor (_ yield: @MainActor (Data?) -> Void) async throws -> Void) {
         if streams[streamId] != nil { ExtensionLog.host.notice("stream-replaced stream=\(ExtensionLog.short(streamId), privacy: .public)") }
         streams[streamId]?.cancel()
@@ -577,7 +606,7 @@ public final class ExtensionHostServer {
     // MARK: Service lookup
 
     /// The scope a call belongs to, and so the one that owns what it starts: the agent's when it says so, the tile's otherwise.
-    private func scope(_ call: ExtensionCall) -> Scope? {
+    func scope(_ call: ExtensionCall) -> Scope? {
         guard let sessionId = call.sessionId, let widgetId = call.widgetId else { return nil }
         return Scope(sessionId: sessionId, widgetId: widgetId, agent: call.agent == true)
     }
@@ -607,7 +636,7 @@ public final class ExtensionHostServer {
     }
 
     /// The services for the plugin on this link, which answer `permissions`, `audio`, `speech` and `calendar`.
-    private func capabilities(_ call: ExtensionCall) throws -> WidgetCapabilities {
+    func capabilities(_ call: ExtensionCall) throws -> WidgetCapabilities {
         guard let provider = capabilityProvider else {
             throw unavailable(call, "the permission, audio, speech and calendar services")
         }

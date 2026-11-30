@@ -259,7 +259,8 @@ nonisolated public struct ExtensionShellProxy: WidgetShellService {
 // MARK: - Capability proxies (3.3.0)
 
 /// A permission refusal comes back as a `WidgetServiceError` with a prefix; the widget gets it as `PluginPermissionError`.
-nonisolated private func typedFailure<T>(_ body: () async throws -> T) async throws -> T {
+/// Internal (3.7.0) so each native service's proxy file uses it.
+nonisolated func typedFailure<T>(_ body: () async throws -> T) async throws -> T {
     do { return try await body() } catch { throw PluginPermissionError.typed(error) }
 }
 
@@ -283,9 +284,11 @@ nonisolated public struct ExtensionPermissionProxy: WidgetPermissionService {
 }
 
 /// A host that predates a method answers its call with `unsupported`; the widget gets the same 'host lacks' error a service's
-/// default throws, so one `catch` covers both an old host and a host with no such service.
+/// default throws, so one `catch` covers both an old host and a host with no such service. A 3.6.0 host refuses a name it has
+/// no `ExtensionCallName` for with "unknown call <name>" before anything runs, which reads as 'host lacks' too (3.7.0).
 nonisolated func lackingHost(_ error: any Error, call: ExtensionCallName, what: String) -> any Error {
-    if let failure = error as? WidgetServiceError, failure.message.hasPrefix("\(call.rawValue) is not supported by this side") {
+    if let failure = error as? WidgetServiceError,
+       failure.message.hasPrefix("\(call.rawValue) is not supported by this side") || failure.message == "unknown call \(call.rawValue)" {
         return WidgetServiceError.hostLacks(what)
     }
     return error
@@ -492,7 +495,8 @@ nonisolated public struct ExtensionCapabilityProvider: WidgetCapabilityProvider 
         WidgetCapabilities(
             permissions: ExtensionPermissionProxy(scope: scope), audio: ExtensionAudioProxy(scope: scope),
             speech: ExtensionSpeechProxy(scope: scope), calendar: ExtensionCalendarProxy(scope: scope),
-            diskRead: ExtensionDiskReadProxy(scope: scope), automation: ExtensionAutomationProxy(scope: scope))
+            diskRead: ExtensionDiskReadProxy(scope: scope), automation: ExtensionAutomationProxy(scope: scope),
+            pluginTools: UnsupportedWidgetCapability(), native: ExtensionNativeProxy(scope: scope))
     }
 }
 

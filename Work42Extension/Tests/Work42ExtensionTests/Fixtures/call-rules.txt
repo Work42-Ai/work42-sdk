@@ -1,3 +1,6 @@
+accessibility.focusChanges | requires accessibility | reads the focused app, window and selected text; never acts
+accessibility.focused | requires accessibility | reads the focused app, window and selected text; never acts
+accessibility.tree | requires accessibility | reads the focused app, window and selected text; never acts
 account.currentUser | open | the signed-in Work42 account's name
 activity.ping | open | keeps the plugin's background agent alive
 audio.inputDeviceChanges | open | the input-device list, which macOS does not protect
@@ -7,6 +10,8 @@ audio.startRecording [microphone] | requires microphone | records the microphone
 audio.startRecording [system-audio] | requires system-audio | records the microphone and/or system audio, per requested source
 audio.stop | open | stops a recording the plugin started
 automation.send [target] | requires automation(<target>) | sends an Apple Event to the request's target app
+bluetooth.scan | requires bluetooth | scans for nearby Bluetooth devices of named services
+bluetooth.state | requires bluetooth | scans for nearby Bluetooth devices of named services
 browser.events | open | the widget's own browser tabs
 browser.selectTab | open | the widget's own browser tabs
 browser.setTabs | open | the widget's own browser tabs
@@ -14,6 +19,9 @@ browser.tabs | open | the widget's own browser tabs
 browser.updateTab | open | the widget's own browser tabs
 calendar.changes | requires calendars | reads the person's calendars
 calendar.events | requires calendars | reads the person's calendars
+camera.capturePhoto | requires camera | takes one still or reads codes from a camera, from a shown widget
+camera.devices | open | the camera list, which macOS does not protect
+camera.scanCodes | requires camera | takes one still or reads codes from a camera, from a shown widget
 collaboration.cursors | open | the session's own collaborators
 collaboration.members | open | the session's own collaborators
 collaboration.report | open | the session's own collaborators
@@ -21,6 +29,10 @@ composer.attach | open | writes into the session's own composer
 composer.clearCommentableSelection | open | writes into the session's own composer
 composer.insert | open | writes into the session's own composer
 composer.presentCommentableSelection | open | writes into the session's own composer
+contacts.changes | requires contacts | reads the person's contacts
+contacts.get | requires contacts | reads the person's contacts
+contacts.me | requires contacts | reads the person's contacts
+contacts.search | requires contacts | reads the person's contacts
 diskRead.list | requires full-disk-access | reads any path on the Mac
 diskRead.read | requires full-disk-access | reads any path on the Mac
 diskRead.stat | requires full-disk-access | reads any path on the Mac
@@ -29,13 +41,44 @@ files.read | open | files inside the session folder only
 files.remove | open | files inside the session folder only
 files.watch | open | files inside the session folder only
 files.write | open | files inside the session folder only
+folders.create [path] | requires files-and-folders for the declared target containing <path> (write) | creates a file in a folder the plugin declared under files-and-folders for writing
+folders.list [path] | requires files-and-folders for the declared target containing <path> (read) | reads a folder the plugin declared under files-and-folders
+folders.read [path] | requires files-and-folders for the declared target containing <path> (read) | reads a folder the plugin declared under files-and-folders
+folders.stat [path] | requires files-and-folders for the declared target containing <path> (read) | reads a folder the plugin declared under files-and-folders
+folders.watch [path] | requires files-and-folders for the declared target containing <path> (read) | reads a folder the plugin declared under files-and-folders
 intents.execute | open | runs one of the session's widget intents
+location.current | requires location | the Mac's location, snapped to a city or neighbourhood grid
+mediaLibrary.playlists | requires media-library | reads the names in the person's music library
+mediaLibrary.tracks | requires media-library | reads the names in the person's music library
 microphoneActivity.watch | open | which apps use the microphone, which macOS does not protect
+notifications.pending | open | the plugin's own notifications
+notifications.post | requires notifications | posts Mac notifications under the plugin's name, and reads taps on them
+notifications.remove | open | the plugin's own notifications
+notifications.responses | requires notifications | posts Mac notifications under the plugin's name, and reads taps on them
+notifications.settings | open | the plugin's own notifications
 permissions.request | open | reads or asks through the same broker; grants nothing by itself
 permissions.status | open | reads or asks through the same broker; grants nothing by itself
+photos.accessLevel | requires photos | reads the person's photo library, without locations or faces
+photos.albums | requires photos | reads the person's photo library, without locations or faces
+photos.assets | requires photos | reads the person's photo library, without locations or faces
+photos.export | requires photos | reads the person's photo library, without locations or faces
+photos.thumbnail | requires photos | reads the person's photo library, without locations or faces
+picker.pickFiles | open | the person picks what to share; the pick is the consent
+picker.pickPhotos | open | the person picks what to share; the pick is the consent
 pill.dismiss | open | the widget's own pill
 pill.isPresented | open | the widget's own pill
 pill.present | open | the widget's own pill
+presence.changes | open | idle time and lock state, which macOS does not protect
+presence.state | open | idle time and lock state, which macOS does not protect
+reminders.add | requires reminders | adds, edits or completes the person's reminders
+reminders.changes | requires reminders | reads the person's reminders
+reminders.complete | requires reminders | adds, edits or completes the person's reminders
+reminders.list | requires reminders | reads the person's reminders
+reminders.lists | requires reminders | reads the person's reminders
+reminders.update | requires reminders | adds, edits or completes the person's reminders
+screenCapture.capture | requires screen-recording | lists windows and captures a still of a window or display
+screenCapture.pick | open | the person picks the window to capture; the pick is the consent
+screenCapture.windows | requires screen-recording | lists windows and captures a still of a window or display
 shell.run | requires run-commands | runs a command as Work42, outside the plugin's sandbox
 shell.start | requires run-commands | runs a command as Work42, outside the plugin's sandbox
 shell.stop | open | stops a command the plugin started
