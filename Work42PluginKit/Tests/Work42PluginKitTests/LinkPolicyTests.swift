@@ -146,25 +146,38 @@ struct LinkPolicyTests {
         }
         #expect(rig.webView.canGoBack)
 
-        // Each history move settles (the page is committed and idle) before the next one starts.
-        func settle() async {
-            _ = await rig.eventually { !rig.webView.isLoading }
-            try? await Task.sleep(for: .milliseconds(250))
+        // Each history move finishes before the next one starts. `webView.url` names the target as soon as a move is
+        // asked for, and under load (the full suite runs in parallel) WebKit has started a history load seconds later
+        // (WOR-918): a move issued before then runs against the old back/forward list and lands on the wrong page.
+        // So each move waits for its own didFinish, with a generous bound.
+        let finished = FinishedPages()
+        rig.webView.navigationDelegate = finished
+        func move(to page: String, _ start: () async -> Void) async -> Bool {
+            let before = finished.pages.count
+            await start()
+            let deadline = ContinuousClock.now + .seconds(30)
+            while ContinuousClock.now < deadline {
+                if finished.pages.count > before { return finished.pages.last == page }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            return false
         }
-        rig.webView.goBack()
-        #expect(await rig.eventually { rig.webView.url?.lastPathComponent == "b.html" })
-        await settle()
-        rig.webView.goBack()
-        #expect(await rig.eventually { rig.webView.url?.lastPathComponent == "a.html" })
-        await settle()
-        rig.webView.goForward()
-        #expect(await rig.eventually { rig.webView.url?.lastPathComponent == "b.html" })
-        await settle()
-        await rig.run("history.forward()")
-        #expect(await rig.eventually { rig.webView.url?.lastPathComponent == "c.html" })
+        try #require(await move(to: "b.html") { rig.webView.goBack() })
+        try #require(await move(to: "a.html") { rig.webView.goBack() })
+        try #require(await move(to: "b.html") { rig.webView.goForward() })
+        try #require(await move(to: "c.html") { await rig.run("history.forward()") })
 
-        try? await Task.sleep(for: .milliseconds(300))
+        // A move offered to the host would have been asked (and cancelled) before it could finish.
         #expect(rig.requests.isEmpty)
+    }
+
+    /// The pages whose navigations finished, in order.
+    @MainActor
+    private final class FinishedPages: NSObject, WKNavigationDelegate {
+        var pages: [String] = []
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            pages.append(webView.url?.lastPathComponent ?? "")
+        }
     }
 
     @Test("a taken click is not replayed")
