@@ -105,6 +105,13 @@ private final class PopupSink {
     }
 }
 
+/// The windows open right now. Other suites open and close windows of their own in parallel, so "no window was
+/// created" is checked as "no window is open that was not open before", never as an unchanged count (WOR-918).
+@MainActor
+private func openWindows() -> Set<ObjectIdentifier> {
+    Set(NSApp.windows.map(ObjectIdentifier.init))
+}
+
 @Suite("Work42WebView link policy", .serialized)
 @MainActor
 struct LinkPolicyTests {
@@ -146,25 +153,38 @@ struct LinkPolicyTests {
         }
         #expect(rig.webView.canGoBack)
 
-        // Each history move settles (the page is committed and idle) before the next one starts.
-        func settle() async {
-            _ = await rig.eventually { !rig.webView.isLoading }
-            try? await Task.sleep(for: .milliseconds(250))
+        // Each history move finishes before the next one starts. `webView.url` names the target as soon as a move is
+        // asked for, and under load (the full suite runs in parallel) WebKit has started a history load seconds later
+        // (WOR-918): a move issued before then runs against the old back/forward list and lands on the wrong page.
+        // So each move waits for its own didFinish, with a generous bound.
+        let finished = FinishedPages()
+        rig.webView.navigationDelegate = finished
+        func move(to page: String, _ start: () async -> Void) async -> Bool {
+            let before = finished.pages.count
+            await start()
+            let deadline = ContinuousClock.now + .seconds(30)
+            while ContinuousClock.now < deadline {
+                if finished.pages.count > before { return finished.pages.last == page }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            return false
         }
-        rig.webView.goBack()
-        #expect(await rig.eventually { rig.webView.url?.lastPathComponent == "b.html" })
-        await settle()
-        rig.webView.goBack()
-        #expect(await rig.eventually { rig.webView.url?.lastPathComponent == "a.html" })
-        await settle()
-        rig.webView.goForward()
-        #expect(await rig.eventually { rig.webView.url?.lastPathComponent == "b.html" })
-        await settle()
-        await rig.run("history.forward()")
-        #expect(await rig.eventually { rig.webView.url?.lastPathComponent == "c.html" })
+        try #require(await move(to: "b.html") { rig.webView.goBack() })
+        try #require(await move(to: "a.html") { rig.webView.goBack() })
+        try #require(await move(to: "b.html") { rig.webView.goForward() })
+        try #require(await move(to: "c.html") { await rig.run("history.forward()") })
 
-        try? await Task.sleep(for: .milliseconds(300))
+        // A move offered to the host would have been asked (and cancelled) before it could finish.
         #expect(rig.requests.isEmpty)
+    }
+
+    /// The pages whose navigations finished, in order.
+    @MainActor
+    private final class FinishedPages: NSObject, WKNavigationDelegate {
+        var pages: [String] = []
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            pages.append(webView.url?.lastPathComponent ?? "")
+        }
     }
 
     @Test("a taken click is not replayed")
@@ -266,10 +286,10 @@ struct LinkPolicyTests {
         let sink = PopupSink()
         rig.webView.popupHandler = sink.adopt
         await rig.load("<div>page</div>")
-        let before = NSApp.windows.count
+        let before = openWindows()
         await rig.run("window.popup = window.open('about:blank'); 1")
         #expect(await rig.eventually { sink.popups.count == 1 })
-        #expect(NSApp.windows.count == before)
+        #expect(openWindows().subtracting(before).isEmpty)
         #expect(rig.requests.isEmpty)
         #expect((await rig.run("window.popup && !window.popup.closed") as? Bool) == true)
         #expect((await rig.run("window.popup.opener === window") as? Bool) == true)
@@ -282,25 +302,25 @@ struct LinkPolicyTests {
     func httpPopupWithoutHostIsOffered() async {
         let rig = Rig()
         await rig.load("<div>page</div>")
-        let before = NSApp.windows.count
+        let before = openWindows()
         await rig.run("window.popup = window.open('https://other.test/p'); 1")
         #expect(await rig.eventually { rig.requests.count == 1 })
         #expect(rig.requests.first?.kind == .popup)
         #expect(rig.requests.first?.url.absoluteString == "https://other.test/p")
         #expect((await rig.run("window.popup === null") as? Bool) == true)
-        #expect(NSApp.windows.count == before)
+        #expect(openWindows().subtracting(before).isEmpty)
     }
 
     @Test("with no popupHandler a blank popup is refused")
     func blankPopupWithoutHostIsRefused() async {
         let rig = Rig()
         await rig.load("<div>page</div>")
-        let before = NSApp.windows.count
+        let before = openWindows()
         await rig.run("window.popup = window.open('about:blank'); 1")
         try? await Task.sleep(for: .milliseconds(400))
         #expect((await rig.run("window.popup === null") as? Bool) == true)
         #expect(rig.requests.isEmpty)
-        #expect(NSApp.windows.count == before)
+        #expect(openWindows().subtracting(before).isEmpty)
     }
 
     @Test("an offscreen web view has no link handler and a plain type")
@@ -400,12 +420,12 @@ struct LinkPolicyTests {
         rig.webView.policy.customizeMenu(linkMenu(), source: "issue")
         #expect(rig.webView.policy.openSeparatelyLink?.absoluteString == "https://x.test/a")
 
-        let before = NSApp.windows.count
+        let before = openWindows()
         await rig.run("window.open('https://x.test/a')")
         #expect(await rig.eventually { rig.requests.count == 1 })
         #expect(rig.requests.first?.kind == .popup)
         #expect(rig.requests.first?.url.absoluteString == "https://x.test/a")
-        #expect(NSApp.windows.count == before)
+        #expect(openWindows().subtracting(before).isEmpty)
         #expect(rig.webView.policy.openSeparatelyLink == nil)   // one-shot
     }
 
