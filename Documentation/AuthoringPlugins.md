@@ -134,6 +134,84 @@ nothing the person allows changes it: `services.speech` throws a `WidgetServiceE
 available: ` (macOS has no model for that language, or the Mac cannot run one). Neither starts with
 `PluginPermissionError.deniedPrefix` (`plugin permission denied: `), so do not show them as a refusal.
 
+### Native services (3.7.0)
+
+Work42 holds the Mac's privacy permissions and does the work; a plugin declares the permission and calls the service. Every
+call goes through the gate above. A refusal of any permission reads back with `PluginPermissionRefusal(error)` (its `id`
+and `kind`). A host without the service, and Work42 before 3.7.0, answers `WidgetServiceError.hostLacks`: catch it and
+hide the feature.
+
+#### Contacts (`services.contacts`)
+
+For "who is this attendee or sender", recipient autocomplete, "email this person". Read-only and minimal: a call names the
+`ContactField`s it shows (`name`, `organization`, `jobTitle`, `emails`, `phones`, `postalAddresses`, `birthday`; default
+`[.name, .emails]`), and only those are read from Contacts and returned.
+
+```yaml
+permissions:
+  - name: contacts
+    reason: Shows who the people in your meetings are.
+```
+```swift
+let page = try await services.contacts.search(ContactQuery(email: sender, fields: [.name, .organization]))
+if let person = page.contacts.first { title = [person.givenName, person.familyName].compactMap { $0 }.joined(separator: " ") }
+// Whole book, a page at a time (stable order); `page.limited` is true when the person shared only some contacts.
+var cursor: String?
+repeat {
+    let page = try await services.contacts.search(ContactQuery(fields: [.name, .emails], cursor: cursor, limit: 100))
+    index(page.contacts); cursor = page.nextCursor
+} while cursor != nil
+```
+Limits: a query matches one of `text` (name), `email` or `phone` (none pages the whole book); 25 a page by default, at most
+100; `contacts(ids:fields:)` takes at most 100 ids and leaves out the ones that are gone; at most 20 emails and 20 phones a
+contact. `me(fields:)` is the person's own card (`isMe`). `contactChanges()` yields once per burst of changes (2 s) and
+ends with the refusal when the permission is turned off. Never: notes, images, relations, social profiles, groups or
+containers, any write. On an iPad `search`, `contacts` and `me` are answered by the Mac (Always allow only);
+`contactChanges` is not, so poll.
+
+#### Reminders (`services.reminders`)
+
+For turning action items into reminders and showing today's. Reads lists and reminders, adds, edits, and marks done or
+not done: what macOS's full Reminders access allows, minus deleting.
+
+```yaml
+permissions:
+  - name: reminders
+    reason: Turns the meeting's action items into reminders.
+```
+```swift
+let added = try await services.reminders.add(ReminderDraft(title: "Send the notes", due: DateComponents(year: 2026, month: 12, day: 1, hour: 9)))
+let today = try await services.reminders.reminders(ReminderQuery(completed: false, dueFrom: startOfDay, dueTo: endOfDay))
+_ = try await services.reminders.complete(id: added.id, completed: true)
+_ = try await services.reminders.update(id: added.id, ReminderUpdate(title: "Send the notes to Ada", clearDue: true))
+```
+Limits: pages sorted by due date (none last), 100 by default, at most 500; a due range leaves out reminders with no due
+date. A title is 1…500 characters (trimmed), notes at most 2,000 (longer notes read back cut, with `notesTruncated`), a
+priority 0 (none) or 1 (high) … 9 (low), a link `http`, `https`, `mailto` or `tel`. `listId` nil adds to the default list;
+an unknown list or one the person cannot change is refused. In `ReminderUpdate` a nil field stays, `clearDue` removes the
+due date, and an empty `notes` or `url` clears it. `add`, `update` and `complete` carry a request id and never run twice.
+`reminderChanges()` yields once per burst of changes to reminders (calendar-only changes are left out). Never: delete,
+alarms, locations (geofences reveal places), attachments. On an iPad everything but `reminderChanges` is answered by the
+Mac (Always allow only).
+
+#### Media library (`services.mediaLibrary`)
+
+Song and playlist names from the Music library, for a music widget. Playback control is `automation` to `com.apple.Music`.
+
+```yaml
+permissions:
+  - name: media-library
+    reason: Shows your playlists.
+```
+```swift
+let playlists = try await services.mediaLibrary.playlists()
+let page = try await services.mediaLibrary.tracks(MediaTrackQuery(text: "debussy", playlistId: playlists.first?.id, limit: 50))
+```
+Limits: at most 1,000 playlists (the person's own, by name); tracks by title (or in the playlist's order), 100 a page,
+at most 500; `text` matches title, artist or album ignoring case and accents. Work42 reads the library at most once every
+10 minutes, so a change can take that long to show. Never: file locations, play counts, ratings, skip counts or
+last-played dates (listening behaviour), artwork, writes, what is playing. Mac only.
+
 - **`## Prerequisites`** in a skill is for configuration, not installation: exact, checkable steps the agent can
   verify; the skill is composed into every session that uses the plugin.
 - **Removal** deregisters first: the plugin's sessions become plain chat sessions (transcript, artifacts,

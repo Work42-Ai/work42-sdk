@@ -23,6 +23,11 @@ Supported contracts include:
 - item kinds (2.15.0): the optional `Work42ItemWidget`, the session-scoped form of
   `WidgetItemProvider`, with `WidgetItemKind`, `WidgetItemRef`, `WidgetItemPhase`,
   `WidgetItemInfo` and `WidgetItemSurface` from `Work42UI`
+- people data (3.7.0): `services.contacts` (`WidgetContactsService`, `ContactField`, `ContactQuery`, `Contact`,
+  `ContactLabeledValue`, `ContactPage`, `ContactLimits`), `services.reminders` (`WidgetRemindersService`, `ReminderList`,
+  `Reminder`, `ReminderQuery`, `ReminderPage`, `ReminderDraft`, `ReminderUpdate`, `ReminderLimits`) and
+  `services.mediaLibrary` (`WidgetMediaLibraryService`, `MediaTrack`, `MediaPlaylist`, `MediaTrackQuery`,
+  `MediaTrackPage`, `MediaLibraryLimits`)
 
 ## Work42UI
 

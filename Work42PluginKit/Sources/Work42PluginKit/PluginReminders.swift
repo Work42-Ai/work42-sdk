@@ -2,8 +2,9 @@
 //
 // Reads lists and reminders, adds a reminder, edits one and marks one done or not done: what macOS's full Reminders access
 // allows, minus deleting. Every call that changes a reminder carries a request id and never runs twice. Never alarms,
-// locations of reminders (geofences reveal places) or attachments. Reached as `services.reminders`; a host without it answers
-// every call with the 'host lacks' error. (Scaffold: the shapes; WP-A implements them.)
+// locations of reminders (geofences reveal places) or attachments. Reached as `services.reminders`; a host without it (or
+// Work42 before 3.7.0) answers every call with the 'host lacks' error. On an iPad every call but `reminderChanges` is
+// answered by the Mac with its Always allow decision.
 
 import Foundation
 

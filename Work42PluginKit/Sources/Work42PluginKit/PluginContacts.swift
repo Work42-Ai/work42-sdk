@@ -1,8 +1,10 @@
 // PluginContacts.swift — the person's contacts, read through Work42 (SDK 3.7.0, WOR-903), behind the `contacts` permission.
 //
 // Read-only and minimal: a call names the fields it wants and gets only those. Never notes, images, relations, social
-// profiles, groups or any write. Paged, at most `ContactLimits.maxPageSize` a call. Reached as `services.contacts`; a host
-// without it answers every call with the 'host lacks' error. (Scaffold: the shapes; WP-A implements them.)
+// profiles, groups or any write. Paged, at most `ContactLimits.maxPageSize` a call, in a stable order. Reached as
+// `services.contacts`; a host without it (or Work42 before 3.7.0) answers every call with the 'host lacks' error. On an iPad,
+// `search`, `contacts(ids:fields:)` and `me` are answered by the Mac with its Always allow decision; `contactChanges` is not
+// (poll instead).
 
 import Foundation
 
