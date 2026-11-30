@@ -107,11 +107,13 @@ nonisolated private func oldHostChannel() -> ExtensionChannel {
 
 // MARK: - Over the wire
 
-@Suite("SDK 3.7.0 context services over the extension wire (WP-C)", .serialized)
-@MainActor
-struct ExtensionContextServicesTests {
+// Part of `ExtensionCapabilityTests`, like the audio, disk, people, capture and output tests, so these run serialized with
+// every other test that sets the global `WidgetCapabilityRegistry.provider`. As a suite of their own they ran in parallel
+// with those: a test there that cleared or replaced the provider while one of these waited on the wire made `services.*`
+// resolve to no provider and answer 'host lacks'.
+extension ExtensionCapabilityTests {
 
-    private func connect(_ fake: FakeContext, gate: (@MainActor (ExtensionCall, [ExtensionCallRequirement]) async throws -> Void)? = nil)
+    private func connectContext(_ fake: FakeContext, gate: (@MainActor (ExtensionCall, [ExtensionCallRequirement]) async throws -> Void)? = nil)
         throws -> (pair: Pair, services: SessionServices) {
         let pair = Pair(widgets: [])
         pair.link.server.capabilityProvider = { _ in fake.capabilities }
@@ -121,33 +123,33 @@ struct ExtensionContextServicesTests {
         return (pair, ExtensionServices.session(channel: channel, sessionId: "s1", widgetId: "rec", worktreePath: nil))
     }
 
-    private func cleanUp() { WidgetCapabilityRegistry.provider = nil }
+    private func contextCleanUp() { WidgetCapabilityRegistry.provider = nil }
 
     @Test("location.current carries the request and returns the host's fix with its place")
-    func location() async throws {
-        defer { cleanUp() }
+    func contextLocation() async throws {
+        defer { contextCleanUp() }
         let fake = FakeContext()
-        let (pair, services) = try connect(fake); withExtendedLifetime(pair) {}
+        let (pair, services) = try connectContext(fake); withExtendedLifetime(pair) {}
         let fix = try await services.location.current(LocationRequest(precision: .neighbourhood, maxAgeSeconds: 60, includePlace: true))
         #expect(fix == FakeContext.fix)
         #expect(fake.lastLocation == LocationRequest(precision: .neighbourhood, maxAgeSeconds: 60, includePlace: true))
     }
 
     @Test("bluetooth.state and bluetooth.scan return what the host found, and the scan carries its filter")
-    func bluetooth() async throws {
-        defer { cleanUp() }
+    func contextBluetooth() async throws {
+        defer { contextCleanUp() }
         let fake = FakeContext()
-        let (pair, services) = try connect(fake); withExtendedLifetime(pair) {}
+        let (pair, services) = try connectContext(fake); withExtendedLifetime(pair) {}
         #expect(try await services.bluetooth.state() == "poweredOn")
         #expect(try await services.bluetooth.scan(BluetoothScanRequest(serviceUUIDs: ["180D"], durationSeconds: 3)) == [FakeContext.strap])
         #expect(fake.lastScan == BluetoothScanRequest(serviceUUIDs: ["180D"], durationSeconds: 3))
     }
 
     @Test("accessibility.focused and the tree return the host's snapshot and nodes; the tree carries its bounds")
-    func accessibility() async throws {
-        defer { cleanUp() }
+    func contextAccessibility() async throws {
+        defer { contextCleanUp() }
         let fake = FakeContext()
-        let (pair, services) = try connect(fake); withExtendedLifetime(pair) {}
+        let (pair, services) = try connectContext(fake); withExtendedLifetime(pair) {}
         #expect(try await services.accessibility.focused() == FakeContext.mail)
         let tree = try await services.accessibility.focusedWindowTree(AXTreeRequest(maxDepth: 2, maxNodes: 10, includeValues: true))
         #expect(tree.children.map(\.title) == ["Send"])
@@ -155,10 +157,10 @@ struct ExtensionContextServicesTests {
     }
 
     @Test("focusChanges yields the current snapshot, then each change; a consumer that stops reading closes the host's stream")
-    func focusChanges() async throws {
-        defer { cleanUp() }
+    func contextFocusChanges() async throws {
+        defer { contextCleanUp() }
         let fake = FakeContext()
-        let (pair, services) = try connect(fake); withExtendedLifetime(pair) {}
+        let (pair, services) = try connectContext(fake); withExtendedLifetime(pair) {}
         var seen: [AXSnapshot] = []
         for try await snapshot in services.accessibility.focusChanges() {
             seen.append(snapshot)
@@ -170,11 +172,11 @@ struct ExtensionContextServicesTests {
     }
 
     @Test("presence.state and presence.changes need no gate: the snapshot comes first, and the threshold reaches the host")
-    func presence() async throws {
-        defer { cleanUp() }
+    func contextPresence() async throws {
+        defer { contextCleanUp() }
         let fake = FakeContext()
         var asked = 0
-        let (pair, services) = try connect(fake, gate: { _, _ in asked += 1 }); withExtendedLifetime(pair) {}
+        let (pair, services) = try connectContext(fake, gate: { _, _ in asked += 1 }); withExtendedLifetime(pair) {}
         #expect(try await services.presence.state() == FakeContext.state)
         var kinds: [String] = []
         for try await event in services.presence.changes(idleThresholdSeconds: 300) { kinds.append(event.kind) }
@@ -184,10 +186,10 @@ struct ExtensionContextServicesTests {
     }
 
     @Test("a refusal by the gate reaches the plugin as a PluginPermissionRefusal of the call's id, and nothing runs")
-    func refusalIsTyped() async throws {
-        defer { cleanUp() }
+    func contextRefusalIsTyped() async throws {
+        defer { contextCleanUp() }
         let fake = FakeContext()
-        let (pair, services) = try connect(fake, gate: { _, needs in
+        let (pair, services) = try connectContext(fake, gate: { _, needs in
             guard case .permission(let id)? = needs.first else { return }
             throw PluginPermissionError.deniedServiceError(permission: id, message: "Don't allow is set")
         }); withExtendedLifetime(pair) {}
@@ -203,11 +205,11 @@ struct ExtensionContextServicesTests {
     }
 
     @Test("a stream whose service fails before its first item fails the call itself, so the plugin gets the error at once")
-    func streamFailsBeforeFirstItem() async throws {
-        defer { cleanUp() }
+    func contextStreamFailsBeforeFirstItem() async throws {
+        defer { contextCleanUp() }
         let fake = FakeContext()
         fake.fail = WidgetServiceError(message: "the focused app did not answer in time")
-        let (pair, services) = try connect(fake); withExtendedLifetime(pair) {}
+        let (pair, services) = try connectContext(fake); withExtendedLifetime(pair) {}
         await #expect(throws: WidgetServiceError(message: "the focused app did not answer in time")) {
             for try await _ in services.accessibility.focusChanges() {}
         }
@@ -215,7 +217,7 @@ struct ExtensionContextServicesTests {
     }
 
     @Test("a 3.6.0 host answers every context call with 'host lacks', named by the method")
-    func oldHost() async throws {
+    func contextOldHost() async throws {
         let native = ExtensionNativeProxy(scope: ExtensionServiceScope(channel: oldHostChannel(), sessionId: "s1", widgetId: "rec"))
         await #expect(throws: WidgetServiceError.hostLacks("location.current(_:)")) { _ = try await native.current(LocationRequest()) }
         await #expect(throws: WidgetServiceError.hostLacks("bluetooth.state()")) { _ = try await (native as any WidgetBluetoothService).state() }
@@ -234,7 +236,7 @@ struct ExtensionContextServicesTests {
     }
 
     @Test("a focus stream whose accessibility permission is revoked ends with the refusal and stops the host's observer")
-    func focusChangesRevoked() async throws {
+    func contextFocusChangesRevoked() async throws {
         let fake = FakeContext()
         let server = ExtensionHostServer(ledger: ExtensionRequestLedger())
         var events: [ExtensionStreamEvent] = []

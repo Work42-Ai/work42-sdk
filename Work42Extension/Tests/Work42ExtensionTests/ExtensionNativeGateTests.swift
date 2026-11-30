@@ -194,7 +194,7 @@ struct ExtensionNativeGateTests {
         } catch {
             #expect((error as? WidgetServiceError)?.message.hasPrefix("interrupted") == true, "\(error)")
         }
-        // presence (WP-C) is filled in: its 'host lacks' over a 3.6.0 host is ExtensionContextServicesTests.oldHost.
+        // presence (WP-C) is filled in: its 'host lacks' over a 3.6.0 host is ExtensionCapabilityTests.contextOldHost.
         // The old initializers leave native unset: every native service answers 'host lacks'.
         #expect(WidgetCapabilities().native is UnsupportedWidgetCapability)
     }
