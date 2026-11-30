@@ -18,6 +18,9 @@
 // Tests use `@testable import Work42PluginKit` to reach the internal
 // `existingModel(forKey:)` and `model(forKey:building:)` helpers.
 //
+// Each test works on a cache of its own, never `BrowserSurfaceCache.shared`: suites run in parallel, and
+// `teardownAll(withPrefix: "")` on the shared cache wiped models other suites had just built (WOR-914).
+//
 // No WKWebView is created in any test — purely exercising the cache dictionaries.
 
 import Foundation
@@ -30,8 +33,10 @@ struct BrowserSurfaceCacheTests {
 
     // MARK: - Helpers
 
-    /// A unique key for each test run so tests don't share state via the
-    /// process-wide shared cache.
+    /// This test's own cache, so nothing here reaches the process-wide one.
+    private let cache = BrowserSurfaceCache()
+
+    /// A unique key for each test run.
     private func uniqueKey(_ label: String = "") -> String {
         "test.\(label.isEmpty ? "" : "\(label).")\(UUID().uuidString)"
     }
@@ -43,37 +48,31 @@ struct BrowserSurfaceCacheTests {
         let key = uniqueKey("identity")
         var buildCount = 0
 
-        let m1 = BrowserSurfaceCache.shared.model(forKey: key) {
+        let m1 = cache.model(forKey: key) {
             buildCount += 1
             return BrowserWidgetModel()
         }
-        let m2 = BrowserSurfaceCache.shared.model(forKey: key) {
+        let m2 = cache.model(forKey: key) {
             buildCount += 1
             return BrowserWidgetModel()
         }
 
         #expect(m1 === m2, "second call must return the cached instance, not a new one")
         #expect(buildCount == 1, "builder must be called exactly once")
-
-        // Clean up.
-        BrowserSurfaceCache.shared.teardown(key: key)
     }
 
     @Test("existingModel(forKey:) returns nil before any model is built")
     func existingModelNilBeforeBuild() {
         let key = uniqueKey("pre-build")
-        #expect(BrowserSurfaceCache.shared.existingModel(forKey: key) == nil)
+        #expect(cache.existingModel(forKey: key) == nil)
     }
 
     @Test("existingModel(forKey:) returns the model after model(forKey:building:)")
     func existingModelNonNilAfterBuild() {
         let key = uniqueKey("post-build")
 
-        _ = BrowserSurfaceCache.shared.model(forKey: key) { BrowserWidgetModel() }
-        #expect(BrowserSurfaceCache.shared.existingModel(forKey: key) != nil)
-
-        // Clean up.
-        BrowserSurfaceCache.shared.teardown(key: key)
+        _ = cache.model(forKey: key) { BrowserWidgetModel() }
+        #expect(cache.existingModel(forKey: key) != nil)
     }
 
     // MARK: - Teardown releases the model
@@ -82,13 +81,13 @@ struct BrowserSurfaceCacheTests {
     func teardownRemovesModel() {
         let key = uniqueKey("teardown")
 
-        _ = BrowserSurfaceCache.shared.model(forKey: key) { BrowserWidgetModel() }
-        #expect(BrowserSurfaceCache.shared.existingModel(forKey: key) != nil)
+        _ = cache.model(forKey: key) { BrowserWidgetModel() }
+        #expect(cache.existingModel(forKey: key) != nil)
 
-        BrowserSurfaceCache.shared.teardown(key: key)
+        cache.teardown(key: key)
 
         #expect(
-            BrowserSurfaceCache.shared.existingModel(forKey: key) == nil,
+            cache.existingModel(forKey: key) == nil,
             "model must be nil after teardown"
         )
     }
@@ -98,21 +97,18 @@ struct BrowserSurfaceCacheTests {
         let key = uniqueKey("fresh-build")
         var buildCount = 0
 
-        let m1 = BrowserSurfaceCache.shared.model(forKey: key) {
+        let m1 = cache.model(forKey: key) {
             buildCount += 1
             return BrowserWidgetModel()
         }
-        BrowserSurfaceCache.shared.teardown(key: key)
-        let m2 = BrowserSurfaceCache.shared.model(forKey: key) {
+        cache.teardown(key: key)
+        let m2 = cache.model(forKey: key) {
             buildCount += 1
             return BrowserWidgetModel()
         }
 
         #expect(buildCount == 2, "builder must be called again after teardown")
         #expect(m1 !== m2, "second build must produce a distinct instance")
-
-        // Clean up.
-        BrowserSurfaceCache.shared.teardown(key: key)
     }
 
     // MARK: - teardownAll prefix scoping
@@ -124,27 +120,24 @@ struct BrowserSurfaceCacheTests {
         let keyB = "\(prefix)widget-b"
         let keyOther = "other-\(UUID().uuidString)"
 
-        _ = BrowserSurfaceCache.shared.model(forKey: keyA) { BrowserWidgetModel() }
-        _ = BrowserSurfaceCache.shared.model(forKey: keyB) { BrowserWidgetModel() }
-        _ = BrowserSurfaceCache.shared.model(forKey: keyOther) { BrowserWidgetModel() }
+        _ = cache.model(forKey: keyA) { BrowserWidgetModel() }
+        _ = cache.model(forKey: keyB) { BrowserWidgetModel() }
+        _ = cache.model(forKey: keyOther) { BrowserWidgetModel() }
 
-        BrowserSurfaceCache.shared.teardownAll(withPrefix: prefix)
+        cache.teardownAll(withPrefix: prefix)
 
         #expect(
-            BrowserSurfaceCache.shared.existingModel(forKey: keyA) == nil,
+            cache.existingModel(forKey: keyA) == nil,
             "keyA (matching prefix) must be torn down"
         )
         #expect(
-            BrowserSurfaceCache.shared.existingModel(forKey: keyB) == nil,
+            cache.existingModel(forKey: keyB) == nil,
             "keyB (matching prefix) must be torn down"
         )
         #expect(
-            BrowserSurfaceCache.shared.existingModel(forKey: keyOther) != nil,
+            cache.existingModel(forKey: keyOther) != nil,
             "keyOther (non-matching prefix) must survive"
         )
-
-        // Clean up remaining.
-        BrowserSurfaceCache.shared.teardown(key: keyOther)
     }
 
     @Test("teardownAll(withPrefix: \"\") tears down every surface")
@@ -152,16 +145,21 @@ struct BrowserSurfaceCacheTests {
         let key1 = uniqueKey("all-1")
         let key2 = uniqueKey("all-2")
 
-        _ = BrowserSurfaceCache.shared.model(forKey: key1) { BrowserWidgetModel() }
-        _ = BrowserSurfaceCache.shared.model(forKey: key2) { BrowserWidgetModel() }
+        _ = cache.model(forKey: key1) { BrowserWidgetModel() }
+        _ = cache.model(forKey: key2) { BrowserWidgetModel() }
 
-        BrowserSurfaceCache.shared.teardownAll(withPrefix: "")
+        cache.teardownAll(withPrefix: "")
 
-        // The cache may have pre-existing entries from other tests (serial suite
-        // guards against races, but not against genuine pre-test state). Only
-        // assert on the keys we added.
-        #expect(BrowserSurfaceCache.shared.existingModel(forKey: key1) == nil)
-        #expect(BrowserSurfaceCache.shared.existingModel(forKey: key2) == nil)
+        #expect(cache.existingModel(forKey: key1) == nil)
+        #expect(cache.existingModel(forKey: key2) == nil)
+    }
+
+    @Test("a cache of a test's own is not the shared one")
+    func ownCacheIsIsolated() {
+        let key = uniqueKey("isolated")
+        _ = cache.model(forKey: key) { BrowserWidgetModel() }
+        #expect(cache !== BrowserSurfaceCache.shared)
+        #expect(BrowserSurfaceCache.shared.existingModel(forKey: key) == nil)
     }
 
     // MARK: - Per-tab live-view key convention

@@ -276,7 +276,9 @@ public final class BrowserSurfaceCache {
     /// Callers pass the full per-tab key when building or retrieving a live view.
     private var liveViews: [String: WebSectionLiveView] = [:]
 
-    private init() {}
+    /// The app uses `shared`. Internal so tests that wipe a whole cache (`teardownAll(withPrefix: "")`) wipe one of their own,
+    /// never the process-wide one another suite is reading at the same time (WOR-914).
+    init() {}
 
     // MARK: - Headless models (WOR-644)
 
