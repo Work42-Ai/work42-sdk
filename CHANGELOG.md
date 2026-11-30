@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.7.0 (unreleased)
+## 3.7.0 (2026-11-30)
 
 Additions only (`scripts/api-baseline.sh check` passes against 3.6.0). Native macOS services for plugins (WOR-903): Work42
 holds the permission and does the work, and every call goes through the one gate (`ExtensionCallName.rule(payload:)`). A plugin
@@ -76,6 +76,10 @@ host that does not implement a service answers its calls with 'host lacks' (the 
   the case does not arise.
 - **Migration.** A `switch` over `ExtensionCallRequirement` (and, after WP-D, `AppleEventValue`) outside the SDK needs
   `@unknown default`.
+- **Freeze.** `api-baselines/3.7.0` and `Fixtures/compat/3.7.0`. The frozen extension wire now records every call a plugin
+  can make, not only the `SessionServices` ones: the 3.3.0–3.6.0 capability calls (permissions, audio including
+  `audio.startRecording`, speech, calendar, disk read, automation; WOR-909) and every 3.7.0 native call. A test fails when a
+  plugin-facing `ExtensionCallName` is not driven, and the replay fails when the host can no longer read a frozen payload.
 
 ## 3.6.0 (unreleased)
 

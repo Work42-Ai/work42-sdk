@@ -596,7 +596,9 @@ struct ExtensionCallPolicyTests {
                 // running in parallel points back at its own host.)
                 guard case .requires(let needs) = try name.rule(payload: frozen.payload) else { continue }
                 let message = await host.server.handle(frozen).error?.message ?? ""
-                #expect(!message.hasPrefix("unknown call") && !message.contains("no permission gate"),
+                // ... and its payload still decodes on the host (WOR-909: a changed request encoding fails here).
+                #expect(!message.hasPrefix("unknown call") && !message.contains("no permission gate")
+                        && !message.contains("could not be read"),
                         "\(dir.lastPathComponent): \(frozen.name) → \(message)")
                 #expect(host.asked.last?.name == frozen.name && host.asked.last?.needs == needs, "\(frozen.name)")
             }
