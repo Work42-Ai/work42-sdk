@@ -44,10 +44,23 @@ host that does not implement a service answers its calls with 'host lacks' (the 
 - **Local network and input monitoring (WP-C).** No service, by design: see "Permissions with no service" in
   `Documentation/AuthoringPlugins.md`.
 - **Notifications (WP-D).** `services.notifications`: `notifications.post` (non-idempotent), `.responses` (`notifications`);
-  `.remove`, `.pending`, `.settings` (open).
+  `.remove`, `.pending`, `.settings` (open). The extension proxy and `dispatchNotifications` are implemented; wire payloads
+  `ExtensionPayload.NotificationId` and `.NotificationIds`. `NotificationLimits.duplicateWindowSeconds` and `.maxIdLength`.
+  The subtitle is always the plugin's name, ids are the plugin's own, a tap opens only the plugin's session (never a URL).
 - **Files and folders (WP-D).** `services.folders`: `folders.stat`, `.list`, `.read`, `.watch`, `.create` (non-idempotent)
-  (`files-and-folders`, per declared target, through `folderAccess`).
-- **Apple Event additions (WP-D).** Insertion locations, comparisons and logical terms; the refused targets and events.
+  (`files-and-folders`, per declared target, through `folderAccess`). The extension proxy and `dispatchFolders` are
+  implemented; `folders.create` answers `ExtensionPayload.FolderCreated`. `FolderLimits.maxCreatesPerMinute` and
+  `.watchDebounceSeconds`. A target declared `access: write` is create-only; `create` never overwrites and is followed by an
+  unsuppressable "Saved <name> to <folder> · Show in Finder" line on the plugin's pill. This is how mail42 saves attachments
+  to Downloads (WOR-900).
+- **Apple Event additions (WP-D).** `AppleEventValue.insertionLocation`, `.examined`, `.comparison` and `.logical`
+  (`AppleEventInsertionLocation`, `AppleEventComparison`, `AppleEventLogical`), with `.property(_:of:)`, `.every(_:of:)` and
+  `AppleEventObjectSpecifier.whose(_:in:_:)`, for Mail recipients on a new draft and a Message-ID lookup (WOR-900).
+  `AppleEventLimits.refusedTargets` (System Events, Terminal, iTerm, Script Editor, Automator, Shortcuts, Finder, System
+  Settings, Keychain Access, Passwords, SecurityAgent, loginwindow, Xcode) and `refusedEvents` (`syso/*`, `ascr/*`,
+  `misc/dosc`, `core/dosc`) are filled in: `automation.send` refuses them in its rule, before the broker. Neither meet42 nor
+  mail42 sends to a refused target. A 3.6.0 host cannot decode the new values, but it refuses a 3.7.0 plugin at load, so
+  the case does not arise.
 - **Migration.** A `switch` over `ExtensionCallRequirement` (and, after WP-D, `AppleEventValue`) outside the SDK needs
   `@unknown default`.
 

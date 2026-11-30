@@ -174,6 +174,8 @@ nonisolated public struct AppleEventObjectSpecifier: Codable, Sendable, Equatabl
 }
 
 /// A value in an Apple Event, as typed data. No script text is ever accepted or run.
+///
+/// A `switch` over it outside the SDK needs `@unknown default`: 3.7.0 added the last four cases.
 nonisolated public indirect enum AppleEventValue: Codable, Sendable, Equatable {
     case null
     case string(String)
@@ -188,6 +190,90 @@ nonisolated public indirect enum AppleEventValue: Codable, Sendable, Equatable {
     /// A class name as a value (`'long'`, `'mbxp'`).
     case type(AppleEventCode)
     case object(AppleEventObjectSpecifier)
+    /// Where a new object goes: "at end of to recipients of message 1" (3.7.0).
+    case insertionLocation(AppleEventInsertionLocation)
+    /// "it": the object a `whose` test is looking at (3.7.0).
+    case examined
+    /// A test that compares two values, for a `whose` clause (3.7.0).
+    case comparison(AppleEventComparison)
+    /// Tests joined with and, or or not, for a `whose` clause (3.7.0).
+    case logical(AppleEventLogical)
+}
+
+/// Where `make` puts a new object (SDK 3.7.0): a position relative to an object or to every object of a class.
+nonisolated public struct AppleEventInsertionLocation: Codable, Sendable, Equatable {
+    /// Usually `.every(<class>, of: <container>)`, so the position is the end or beginning of those elements.
+    public var object: AppleEventValue
+    /// `'end '`, `'bgng'`, `'befo'` or `'afte'`.
+    public var position: AppleEventCode
+
+    public init(object: AppleEventValue, position: AppleEventCode) {
+        self.object = object
+        self.position = position
+    }
+
+    public static let end: AppleEventCode = "end "
+    public static let beginning: AppleEventCode = "bgng"
+    public static let before: AppleEventCode = "befo"
+    public static let after: AppleEventCode = "afte"
+}
+
+/// `lhs <op> rhs`, the test of a `whose` clause (SDK 3.7.0): `.property(<message id>, of: .examined) = "<id>"`.
+nonisolated public struct AppleEventComparison: Codable, Sendable, Equatable {
+    public var op: AppleEventCode
+    public var lhs: AppleEventValue
+    public var rhs: AppleEventValue
+
+    public init(op: AppleEventCode, lhs: AppleEventValue, rhs: AppleEventValue) {
+        self.op = op
+        self.lhs = lhs
+        self.rhs = rhs
+    }
+
+    public static let equals: AppleEventCode = "=   "
+    public static let greaterThan: AppleEventCode = ">   "
+    public static let lessThan: AppleEventCode = "<   "
+    public static let greaterThanOrEqual: AppleEventCode = ">=  "
+    public static let lessThanOrEqual: AppleEventCode = "<=  "
+    public static let beginsWith: AppleEventCode = "bgwt"
+    public static let endsWith: AppleEventCode = "ends"
+    public static let contains: AppleEventCode = "cont"
+}
+
+/// Tests joined with and, or (two or more terms) or not (one term), for a `whose` clause (SDK 3.7.0).
+nonisolated public struct AppleEventLogical: Codable, Sendable, Equatable {
+    public var op: AppleEventCode
+    public var terms: [AppleEventValue]
+
+    public init(op: AppleEventCode, terms: [AppleEventValue]) {
+        self.op = op
+        self.terms = terms
+    }
+
+    public static let and: AppleEventCode = "AND "
+    public static let or: AppleEventCode = "OR  "
+    public static let not: AppleEventCode = "NOT "
+}
+
+nonisolated public extension AppleEventValue {
+    /// "<property> of <container>": an object specifier of form `'prop'` (SDK 3.7.0).
+    static func property(_ code: AppleEventCode, of container: AppleEventValue) -> AppleEventValue {
+        .object(AppleEventObjectSpecifier(desiredClass: "prop", container: container, form: "prop", data: .type(code)))
+    }
+
+    /// "every <class> of <container>": form `'indx'` with the ordinal `'all '` (SDK 3.7.0). Work42 sends the ordinal as an
+    /// absolute ordinal (`typeAbsoluteOrdinal`), which is what an index form with `'all '`, `'firs'`, `'last'`, `'midd'` or
+    /// `'any '` means.
+    static func every(_ cls: AppleEventCode, of container: AppleEventValue) -> AppleEventValue {
+        .object(AppleEventObjectSpecifier(desiredClass: cls, container: container, form: "indx", data: .enumerator("all ")))
+    }
+}
+
+nonisolated public extension AppleEventObjectSpecifier {
+    /// "<class> of <container> whose <test>": form `'test'`, where `test` is a `.comparison` or `.logical` (SDK 3.7.0).
+    static func whose(_ cls: AppleEventCode, in container: AppleEventValue, _ test: AppleEventValue) -> AppleEventObjectSpecifier {
+        AppleEventObjectSpecifier(desiredClass: cls, container: container, form: "test", data: test)
+    }
 }
 
 /// One Apple Event for Work42 to send.

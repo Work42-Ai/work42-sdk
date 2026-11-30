@@ -301,6 +301,102 @@ A plugin may declare these ids, and `services.permissions` reads and requests th
 - **`input-monitoring`.** Input Monitoring lets a process read every key and mouse event; any service over it is a
   keylogger, so Work42 offers none. For "is the person at the Mac", use `services.presence`.
 
+#### Files and folders (`services.folders`)
+
+For a folder the person approved, at or under `~/Desktop`, `~/Documents` or `~/Downloads` (never `~` itself or `~/Library`):
+a notes plugin reading `~/Documents/Notes`, mail42 saving an attachment to Downloads. Declare each folder as a target:
+
+```yaml
+permissions:
+  - name: files-and-folders
+    target: ~/Downloads
+    access: write          # read (the default) | write (create new files only) | read-write
+    reason: Saves the attachments you choose to Downloads.
+```
+
+`item(at:)`, `list(folder:cursor:limit:)`, `read(file:offset:length:)` and `watch(folder:)` need `access: read` or
+`read-write`; `create(_:)` needs `write` or `read-write`. A `write` target is create-only: nothing already in it can be
+listed, read or watched. Each call needs the permission for the most specific declared target that contains its path
+(Work42's pill asks per target, then macOS asks Work42 for the folder once); a path no target covers is refused as not
+declared. The shapes and limits are `diskRead`'s (`DiskEntry`, `DiskListing`, `DiskChunk`, `DiskReadLimits`).
+
+```swift
+// Save a file the plugin already has (in its session folder or a declared file_access folder) to Downloads.
+let saved = try await services.folders.create(FolderCreateRequest(
+    folder: "~/Downloads", name: "Invoice.pdf",
+    source: .copy(path: "~/.work42/mail42/attachments/Invoice.pdf"), reveal: true))
+// saved is ~/Downloads/Invoice.pdf, or ~/Downloads/Invoice (2).pdf when that name was taken.
+```
+
+What Work42 does and never does:
+- Every path stays inside its target: each name is opened with `O_NOFOLLOW` from the target's folder, so a symbolic link in
+  the target is described (`item`) but never followed, and `..` is refused.
+- `create` never overwrites, renames, moves or deletes: it writes `.<uuid>.work42-partial` next to the final name, marks it
+  `com.apple.quarantine` (so Gatekeeper checks an app or script before it runs), then renames it without replacing anything,
+  to "name (2).ext" and so on on a clash. A failed write leaves nothing. The name loses `/`, `:`, control characters and a
+  leading dot, and is cut to 255 bytes with its extension kept. `.data` carries at most 16 MiB (`FolderLimits.maxDataBytes`);
+  `.copy` copies up to 2 GiB from the session folder or a declared `file_access` folder only. 30 creates a minute per plugin
+  (`WidgetServiceError.rateLimited`).
+- After every save Work42 shows "Saved Invoice.pdf to Downloads · Show in Finder" on the plugin's pill. The plugin cannot
+  word or suppress it.
+- `watch` sends the names that were added, removed or changed, at most once a second; it ends with the refusal when the
+  person turns the permission off.
+- From an iPad, a built-in widget can `item`, `list` and `read` (Always allow only, never asking); `create` and `watch` are
+  Mac-only. A host without the service, or older than 3.7.0, answers 'host lacks' (`folders.create(_:)` and so on): keep
+  your old path for that case (mail42 saves to its own attachments folder and reveals it).
+
+#### Notifications (`services.notifications`)
+
+Mac notifications from the plugin: "Meeting starts in 2 minutes · Join", "New mail from a VIP". Declare `notifications`.
+
+```swift
+let id = try await services.notifications.post(PluginNotificationRequest(
+    id: "standup", title: "Meeting in 2 min", body: "Standup with the team",
+    actions: [PluginNotificationAction(id: "join", title: "Join")], openSession: services.sessionId))
+for try await tap in services.notifications.responses() where tap.notificationId == "standup" {
+    if tap.actionId == "join" { await join() }
+}
+```
+
+- The subtitle is always the plugin's name ("Work 42 · Mail42"); a plugin cannot set it, so it can never pose as Work42 or
+  another plugin. Ids are the plugin's own: `remove(ids:)` and `pending()` never see another plugin's.
+- A tap opens the session the plugin is in (`openSession` must be that session's id, or nil to bring Work42 forward); a
+  notification never opens a URL. No time-sensitive or critical alerts, no badge.
+- Title 1 to 120 characters, body up to 1,000, at most 2 buttons (titles up to 30), `deliverAt` at most 7 days ahead
+  (`NotificationLimits`). 10 a minute and 100 a day per plugin; the same title and body within a minute is not posted again
+  and answers the earlier id.
+- `post` and `responses` need `notifications`; `remove`, `pending` and `settings` are open (the plugin's own data). A tap
+  that launched Work42 waits for the plugin's first `responses()` listener. Not available from an iPad.
+
+#### Apple Events: insertion locations, `whose` clauses, refused targets
+
+`AppleEventValue` gains `.insertionLocation`, `.examined` ("it"), `.comparison` and `.logical`, with the helpers
+`.property(_:of:)`, `.every(_:of:)` and `AppleEventObjectSpecifier.whose(_:in:_:)`. Work42 builds them as the Apple Event
+Manager expects (`'insl'`, `'exmn'`, `'cmpd'`, `'logi'`; `every` is an index form with the absolute ordinal `'all '`). Take
+the class and property codes from the target's scripting dictionary (`sdef /System/Applications/Mail.app`). A `switch` over
+`AppleEventValue` outside the SDK needs `@unknown default`.
+
+```swift
+// "make new to recipient at end of to recipients of <message> with properties {address: …}" (codes from Mail's sdef)
+let add = AppleEventRequest(target: "com.apple.mail", eventClass: "core", eventID: "crel", parameters: [
+    AppleEventField("kocl", .type(toRecipient)),
+    AppleEventField("insh", .insertionLocation(AppleEventInsertionLocation(object: .every(toRecipient, of: message),
+                                                                           position: AppleEventInsertionLocation.end))),
+    AppleEventField("prdt", .record([AppleEventField(address, .string("ada@example.com"))])),
+])
+// "messages of <mailbox> whose message id is <id>"
+let find = AppleEventValue.object(.whose(messageClass, in: mailbox, .comparison(AppleEventComparison(
+    op: AppleEventComparison.equals, lhs: .property(messageIdProperty, of: .examined), rhs: .string(messageId)))))
+```
+
+Some targets would get around every other permission, so `automation.send` refuses them before anything is asked, and
+`work42 plugin package` refuses a `plugin.yaml` that declares one (`AppleEventLimits.refusedTargets`, compared
+case-insensitively): System Events, Terminal, iTerm, Script Editor, Automator, Shortcuts, Finder, System Settings, Keychain
+Access, Passwords, SecurityAgent, loginwindow, Xcode, and Work42 itself. Refused to every target: Standard Additions
+(`'syso'`, including `do shell script`), the scripting component's events (`'ascr'`) and `do script` (`'misc'/'dosc'`,
+`'core'/'dosc'`) (`AppleEventLimits.refusedEvents`). Reveal a file you saved with `folders.create(reveal: true)` instead of
+driving Finder.
+
 - **`## Prerequisites`** in a skill is for configuration, not installation: exact, checkable steps the agent can
   verify; the skill is composed into every session that uses the plugin.
 - **Removal** deregisters first: the plugin's sessions become plain chat sessions (transcript, artifacts,

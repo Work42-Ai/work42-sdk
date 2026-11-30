@@ -185,7 +185,14 @@ struct ExtensionNativeGateTests {
         } catch {
             #expect((error as? WidgetServiceError)?.message.hasPrefix("interrupted") == true, "\(error)")
         }
-        await #expect(throws: WidgetServiceError.hostLacks("folders.item(at:)")) { _ = try await capabilities.folders.item(at: "~/Downloads") }
+        // Filled in (WP-D): the folders proxy sends its call too; its 'host lacks' over a 3.6.0 host is
+        // ExtensionFilesAndOutputTests.oldHostLacks.
+        do {
+            _ = try await capabilities.folders.item(at: "~/Downloads")
+            Issue.record("a stat over a dead transport answered")
+        } catch {
+            #expect((error as? WidgetServiceError)?.message.hasPrefix("interrupted") == true, "\(error)")
+        }
         // presence (WP-C) is filled in: its 'host lacks' over a 3.6.0 host is ExtensionContextServicesTests.oldHost.
         // The old initializers leave native unset: every native service answers 'host lacks'.
         #expect(WidgetCapabilities().native is UnsupportedWidgetCapability)

@@ -6,7 +6,10 @@
 // rename, move, overwrite or change attributes; a created file gets a new name on a clash and is quarantined. The shapes and
 // limits are the diskRead ones (`DiskEntry`, `DiskListing`, `DiskChunk`, `DiskReadLimits`); the method labels differ from
 // diskRead's so one object can serve both. Reached as `services.folders`; a host without it answers 'host lacks'.
-// (Scaffold: the shapes; WP-D implements them.)
+//
+// A target declared `access: write` is create-only: `create` works, `item`, `list`, `read` and `watch` are refused, so a
+// permission to save into ~/Downloads never reads what else is there. After every `create` Work42 shows "Saved <name> to
+// <folder> · Show in Finder" on the plugin's pill, which the plugin cannot suppress.
 
 import Foundation
 
@@ -16,6 +19,10 @@ nonisolated public enum FolderLimits {
     /// The largest file `FolderCreateSource.copy` copies.
     public static let maxCopyBytes: Int64 = 2 * 1024 * 1024 * 1024
     public static let maxNameBytes = 255
+    /// How many files one plugin may create in a minute.
+    public static let maxCreatesPerMinute = 30
+    /// The fewest seconds between two batches of `watch` changes.
+    public static let watchDebounceSeconds = 1.0
 }
 
 /// What a created file holds: bytes, or a copy of a file in the session folder or a declared `file_access` folder.
