@@ -105,6 +105,13 @@ private final class PopupSink {
     }
 }
 
+/// The windows open right now. Other suites open and close windows of their own in parallel, so "no window was
+/// created" is checked as "no window is open that was not open before", never as an unchanged count (WOR-918).
+@MainActor
+private func openWindows() -> Set<ObjectIdentifier> {
+    Set(NSApp.windows.map(ObjectIdentifier.init))
+}
+
 @Suite("Work42WebView link policy", .serialized)
 @MainActor
 struct LinkPolicyTests {
@@ -279,10 +286,10 @@ struct LinkPolicyTests {
         let sink = PopupSink()
         rig.webView.popupHandler = sink.adopt
         await rig.load("<div>page</div>")
-        let before = NSApp.windows.count
+        let before = openWindows()
         await rig.run("window.popup = window.open('about:blank'); 1")
         #expect(await rig.eventually { sink.popups.count == 1 })
-        #expect(NSApp.windows.count == before)
+        #expect(openWindows().subtracting(before).isEmpty)
         #expect(rig.requests.isEmpty)
         #expect((await rig.run("window.popup && !window.popup.closed") as? Bool) == true)
         #expect((await rig.run("window.popup.opener === window") as? Bool) == true)
@@ -295,25 +302,25 @@ struct LinkPolicyTests {
     func httpPopupWithoutHostIsOffered() async {
         let rig = Rig()
         await rig.load("<div>page</div>")
-        let before = NSApp.windows.count
+        let before = openWindows()
         await rig.run("window.popup = window.open('https://other.test/p'); 1")
         #expect(await rig.eventually { rig.requests.count == 1 })
         #expect(rig.requests.first?.kind == .popup)
         #expect(rig.requests.first?.url.absoluteString == "https://other.test/p")
         #expect((await rig.run("window.popup === null") as? Bool) == true)
-        #expect(NSApp.windows.count == before)
+        #expect(openWindows().subtracting(before).isEmpty)
     }
 
     @Test("with no popupHandler a blank popup is refused")
     func blankPopupWithoutHostIsRefused() async {
         let rig = Rig()
         await rig.load("<div>page</div>")
-        let before = NSApp.windows.count
+        let before = openWindows()
         await rig.run("window.popup = window.open('about:blank'); 1")
         try? await Task.sleep(for: .milliseconds(400))
         #expect((await rig.run("window.popup === null") as? Bool) == true)
         #expect(rig.requests.isEmpty)
-        #expect(NSApp.windows.count == before)
+        #expect(openWindows().subtracting(before).isEmpty)
     }
 
     @Test("an offscreen web view has no link handler and a plain type")
@@ -413,12 +420,12 @@ struct LinkPolicyTests {
         rig.webView.policy.customizeMenu(linkMenu(), source: "issue")
         #expect(rig.webView.policy.openSeparatelyLink?.absoluteString == "https://x.test/a")
 
-        let before = NSApp.windows.count
+        let before = openWindows()
         await rig.run("window.open('https://x.test/a')")
         #expect(await rig.eventually { rig.requests.count == 1 })
         #expect(rig.requests.first?.kind == .popup)
         #expect(rig.requests.first?.url.absoluteString == "https://x.test/a")
-        #expect(NSApp.windows.count == before)
+        #expect(openWindows().subtracting(before).isEmpty)
         #expect(rig.webView.policy.openSeparatelyLink == nil)   // one-shot
     }
 
