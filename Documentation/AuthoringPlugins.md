@@ -92,6 +92,20 @@ so far; a command is stopped). This table is generated from the SDK's checked-in
 | `shell.run`, `shell.start` | `run-commands` | runs a command as Work42, outside the plugin's sandbox |
 | `tools.call` to the `work42-terminal` server | `run-commands` | its tools run commands as Work42; every other server is open |
 | `audio.inputDevices`, `audio.inputDeviceChanges`, `microphoneActivity.watch` | nothing | macOS does not protect this information |
+| `contacts.search`, `contacts.get`, `contacts.me`, `contacts.changes` (3.7.0) | `contacts` | reads the person's contacts |
+| `reminders.lists`, `reminders.list`, `reminders.changes` (3.7.0) | `reminders` | reads the person's reminders |
+| `reminders.add`, `reminders.update`, `reminders.complete` (3.7.0) | `reminders` | adds, edits or completes the person's reminders |
+| `camera.capturePhoto`, `camera.scanCodes` (3.7.0) | `camera` | one still or a code scan, from a shown widget |
+| `photos.accessLevel`, `photos.albums`, `photos.assets`, `photos.thumbnail`, `photos.export` (3.7.0) | `photos` | reads the photo library, without locations or faces |
+| `location.current` (3.7.0) | `location` | the Mac's location, snapped to a city or neighbourhood grid |
+| `bluetooth.state`, `bluetooth.scan` (3.7.0) | `bluetooth` | scans for nearby devices of named services |
+| `mediaLibrary.playlists`, `mediaLibrary.tracks` (3.7.0) | `media-library` | reads the names in the music library |
+| `notifications.post`, `notifications.responses` (3.7.0) | `notifications` | posts notifications under the plugin's name, reads taps on them |
+| `folders.stat`, `folders.list`, `folders.read`, `folders.watch` (3.7.0) | `files-and-folders` for the declared target that contains the path | reads a folder the plugin declared |
+| `folders.create` (3.7.0) | `files-and-folders` for a declared target with `access: write` or `read-write` | creates a file there |
+| `screenCapture.windows`, `screenCapture.capture` (3.7.0) | `screen-recording` | lists windows, captures a still |
+| `accessibility.focused`, `accessibility.tree`, `accessibility.focusChanges` (3.7.0) | `accessibility` | reads the focused app, window and selected text; never acts |
+| `camera.devices`, `picker.pickPhotos`, `picker.pickFiles`, `screenCapture.pick`, `notifications.remove`, `notifications.pending`, `notifications.settings`, `presence.state`, `presence.changes` (3.7.0) | nothing | not protected by macOS, the person's own pick, or the plugin's own notifications |
 | everything else (`files.*`, `storage.*`, `composer.*`, `browser.*`, `shell.stop`, `audio.stop`, `permissions.*`, ...) | nothing | the plugin's own session, widget and storage |
 
 **The person's decisions.** The first gated call shows Work42's pill, "<Plugin> wants to <what>" with the `reason` from

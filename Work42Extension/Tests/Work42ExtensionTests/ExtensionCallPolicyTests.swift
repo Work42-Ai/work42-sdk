@@ -231,6 +231,8 @@ private func snapshotPayloads(_ name: ExtensionCallName) throws -> [(label: Stri
         return try ["work42-terminal", "<other server>"].map { server in
             (server, try encoded(ExtensionPayload.ToolCall(server: server, tool: "t", arguments: [:], session: nil)))
         }
+    case .foldersStat, .foldersList, .foldersRead, .foldersWatch, .foldersCreate:
+        return [("path", try nativePayload(name, path: "<path>"))]
     default:
         return [(nil, Data("{}".utf8))]
     }
@@ -241,6 +243,7 @@ private func describe(_ requirement: ExtensionCallRequirement) -> String {
     case .permission(let id): id.rawValue
     case .permissionForTarget(let id, let target): "\(id.rawValue)(\(target))"
     case .fullDiskAccessOutsideSession(let path): "full-disk-access if outside the session folder (\(path))"
+    case .folderAccess(let path, let write): "files-and-folders for the declared target containing \(path) (\(write ? "write" : "read"))"
     }
 }
 
@@ -310,9 +313,10 @@ struct ExtensionCallPolicyTests {
 
     // MARK: The table
 
-    @Test("one ExtensionCallName per wire call the host answers: 53 of 3.5.1 and the three 3.6.0 audio calls")
+    @Test("one ExtensionCallName per wire call the host answers: 53 of 3.5.1, three 3.6.0 audio calls, 43 3.7.0 native calls")
     func everyCallHasAName() {
-        #expect(ExtensionCallName.allCases.count == 56)
+        #expect(ExtensionCallName.allCases.count == 99)
+        #expect(nativeCallNames.count == 43)
         for name in ExtensionCallName.allCases {
             #expect("\(name.service).\(name.method)" == name.rawValue)
             #expect(!name.ruleReason.isEmpty)
@@ -339,11 +343,13 @@ struct ExtensionCallPolicyTests {
                 if case .requires = try name.rule(payload: sample.payload) { gated.insert(name.rawValue) }
             }
         }
-        #expect(gated == ["audio.startRecording", "speech.transcribe", "speech.liveTranscript", "calendar.events",
-                          "calendar.changes", "diskRead.stat", "diskRead.list", "diskRead.read", "automation.send",
-                          "shell.run", "shell.start", "tools.call"])
-        // Every gated call has a denied and an allowed test below.
-        #expect(Set(gatedCases.map { $0.label.components(separatedBy: " ")[0] }) == gated)
+        let native = Set(nativeGatedCases.map(\.name.rawValue))
+        #expect(gated == Set(["audio.startRecording", "speech.transcribe", "speech.liveTranscript", "calendar.events",
+                              "calendar.changes", "diskRead.stat", "diskRead.list", "diskRead.read", "automation.send",
+                              "shell.run", "shell.start", "tools.call"]).union(native))
+        // Every gated call has a denied and an allowed test: below, and the native ones in ExtensionNativeGateTests.
+        #expect(Set(gatedCases.map { $0.label.components(separatedBy: " ")[0] }) == gated.subtracting(native))
+        #expect(native.count == 34)
     }
 
     @Test("AC39/AC45: the documentation's permission table names every gated call and the open audio calls")
