@@ -76,6 +76,23 @@ extension ExtensionPayload {
     }
 }
 
+/// A call Work42 sends an extension, by its wire name (`extension.<method>`). The runtime answers them in one exhaustive
+/// switch, so a new one does not compile without a handler, and the frozen-wire test fails until a freeze sends it (WOR-916).
+/// Internal: the names are the wire's, not API.
+nonisolated enum ExtensionHostCallName: String, CaseIterable, Sendable {
+    case handshake = "extension.handshake"
+    case callTool = "extension.callTool"
+    case cancelTool = "extension.cancelTool"
+    case performIntent = "extension.performIntent"
+    case selectMenuOption = "extension.selectMenuOption"
+    case openLink = "extension.openLink"
+    case resolveStartURL = "extension.resolveStartURL"
+    case backgroundStart = "extension.backgroundStart"
+    case backgroundStop = "extension.backgroundStop"
+    case hook = "extension.hook"
+    case releaseSession = "extension.releaseSession"
+}
+
 @MainActor
 public final class Work42ExtensionRuntime {
 
@@ -146,9 +163,12 @@ public final class Work42ExtensionRuntime {
 
     /// Answers one call from the host.
     public func handle(_ call: ExtensionCall) async -> ExtensionReply {
+        guard let name = ExtensionHostCallName(rawValue: call.name) else {
+            return .failure(WidgetServiceError.unsupported(call))
+        }
         do {
-            switch call.name {
-            case "extension.handshake":
+            switch name {
+            case .handshake:
                 // A template instance per widget, only read for its metadata (never activated), as the in-process
                 // loader reads its template.
                 return try .success(ExtensionPayload.Handshake(
@@ -159,45 +179,43 @@ public final class Work42ExtensionRuntime {
                         ExtensionSessionTypeDescription(id: factory.id,
                                                         mcps: factory.make().mcpTools.map(PluginMCPDescription.init(describing:)))
                     }))
-            case "extension.callTool":
+            case .callTool:
                 let args = try ExtensionJSON.decode(ExtensionPayload.CallTool.self, from: call.payload)
                 return try .success(await callTool(call, args))
-            case "extension.cancelTool":
+            case .cancelTool:
                 let args = try ExtensionJSON.decode(ExtensionPayload.CancelTool.self, from: call.payload)
                 runningTools[args.invocationId]?.cancel()
                 return try .success(ExtensionEmpty())
-            case "extension.performIntent":
+            case .performIntent:
                 let args = try ExtensionJSON.decode(ExtensionPayload.PerformIntent.self, from: call.payload)
                 try await performIntent(call, args)
                 return try .success(ExtensionEmpty())
-            case "extension.selectMenuOption":
+            case .selectMenuOption:
                 let args = try ExtensionJSON.decode(ExtensionPayload.MenuSelect.self, from: call.payload)
                 try await selectMenuOption(call, args)
                 return try .success(ExtensionEmpty())
-            case "extension.openLink":
+            case .openLink:
                 let args = try ExtensionJSON.decode(ExtensionPayload.OpenLink.self, from: call.payload)
                 try await openLink(call, args)
                 return try .success(ExtensionEmpty())
-            case "extension.resolveStartURL":
+            case .resolveStartURL:
                 return try .success(ExtensionPayload.OptionalBrowserStart(start: try await resolveStartURL(call)))
-            case "extension.backgroundStart":
+            case .backgroundStart:
                 let args = try ExtensionJSON.decode(ExtensionPayload.BackgroundStart.self, from: call.payload)
                 try backgroundStart(call, taskId: args.taskId)
                 return try .success(ExtensionEmpty())
-            case "extension.backgroundStop":
+            case .backgroundStop:
                 let key = try instanceKey(call)
                 agentPushers.removeValue(forKey: key)?.cancel()
                 agents.removeValue(forKey: key)?.stop()
                 return try .success(ExtensionEmpty())
-            case "extension.hook":
+            case .hook:
                 let args = try ExtensionJSON.decode(ExtensionPayload.Hook.self, from: call.payload)
                 try await runHook(call, args)
                 return try .success(ExtensionEmpty())
-            case "extension.releaseSession":
+            case .releaseSession:
                 releaseSession(try required(call.sessionId, "sessionId", call))
                 return try .success(ExtensionEmpty())
-            default:
-                return .failure(WidgetServiceError.unsupported(call))
             }
         } catch {
             return .failure(error)

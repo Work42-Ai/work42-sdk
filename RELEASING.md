@@ -34,6 +34,13 @@ host's major version through the real loaders, renders the view, runs the intent
 them stops working. `scripts/release.sh` runs it before it builds the release, so a host change that strands plugins built by
 an earlier 3.x SDK never ships.
 
+The script then records the extension wire into `Fixtures/compat/<version>/extension/` (`WORK42_FREEZE_WIRE=1 swift test
+--no-parallel --filter FrozenWire` in `Work42Extension`): every call a plugin's proxies send and, from 3.7.1, the host's reply
+to each and the items each stream pushes (`extension-replies.json`); every call the host sends an extension, with the
+extension's reply (`host-calls.json`). `FrozenWireTests` replays every frozen version against the SDK and fails when a request
+or a reply no longer says what it said (a renamed, removed or retyped key; added keys pass), when a frozen reply no longer
+decodes, or when a call, a stream or a host call is left out of the freeze.
+
 Freeze a release of a new major version the same way; the older major's directories stay, and the host skips them because it
 does not accept them.
 

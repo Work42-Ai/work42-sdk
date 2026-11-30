@@ -3,8 +3,11 @@
 #
 # Builds Fixtures/compat/Sources against the SDK frameworks embedded in <app> (a Work42.app built from this SDK, the
 # same inputs `work42 plugin build` uses on a user's Mac) and commits the signed dylibs and manifests to
-# Fixtures/compat/<version>/. Run it once per 3.x release, right after the version bump and the app build, and commit the
-# result. A frozen directory is never rebuilt: Work42CompatibilityLoadTests loads every one of them with the current host.
+# Fixtures/compat/<version>/. Then it records the extension wire into Fixtures/compat/<version>/extension/ with the
+# frozen-wire test (every call a plugin makes and the host's reply to each, every call the host makes and the extension's
+# reply: WOR-909, WOR-916). Run it once per 3.x release, right after the version bump and the app build, and commit the
+# result. A frozen directory is never rebuilt: Work42CompatibilityLoadTests loads every one of them with the current host,
+# and FrozenWireTests replays every one against this SDK.
 #
 #   scripts/freeze-compat-fixture.sh /path/to/Work42.app
 
@@ -36,7 +39,13 @@ OUT="$FIXTURE/$version"
 
 SDK_PATH="$(xcrun --sdk macosx --show-sdk-path)"
 CACHE="$(mktemp -d)"
-trap 'rm -rf "$CACHE"' EXIT
+# A freeze that fails part way leaves nothing behind, so it can be run again.
+frozen=0
+cleanup() {
+  rm -rf "$CACHE"
+  if [[ "$frozen" != 1 ]]; then rm -rf "$OUT"; fi
+}
+trap cleanup EXIT
 
 # The flags `PluginSwiftCompiler.arguments` passes, so the fixture is built exactly as a user's plugin is.
 compile() {
@@ -72,5 +81,14 @@ sdk_version: $version
 requires: []
 YAML
 
+# The extension half: the frozen-wire test writes $OUT/extension/ when WORK42_FREEZE_WIRE=1, and its coverage tests fail
+# when a call, a stream or a reply is left out of it.
+(cd "$SDK_ROOT/Work42Extension" && WORK42_FREEZE_WIRE=1 swift test --no-parallel --filter FrozenWire) \
+  || die "the extension wire freeze failed (swift test --filter FrozenWire)"
+for wire in extension-calls.json extension-replies.json host-calls.json scene-calls.json; do
+  [[ -s "$OUT/extension/$wire" ]] || die "the wire freeze did not write $OUT/extension/$wire"
+done
+
+frozen=1
 echo "froze $OUT"
 echo "commit it: git add Fixtures/compat/$version"
