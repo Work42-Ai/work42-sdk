@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.7.1 (2026-11-30)
+
+No API change (`scripts/api-baseline.sh check` passes against 3.7.0) and no wire change: a plugin built with 3.7.0 runs
+unchanged. This release freezes more of the extension wire (WOR-909, WOR-916).
+
+- **Replies are frozen.** `Fixtures/compat/3.7.1/extension/extension-replies.json` records what the host answers each call a
+  plugin makes, and the items each stream pushes (audio levels, input devices, microphone activity, transcripts, every native
+  stream). `FrozenWireTests` fails when a frozen request or reply no longer says what it said (a renamed, removed or retyped
+  key), when a frozen reply no longer decodes in the proxies, or when a call, a stream or a reply is left out of a freeze.
+- **Every host call is frozen.** `host-calls.json` now also records `extension.callTool`, `extension.cancelTool` and
+  `extension.selectMenuOption` with the extension's reply. The runtime answers host calls through an internal
+  `ExtensionHostCallName`, so a new one cannot be left out of the next freeze.
+- **One freeze command.** `scripts/freeze-compat-fixture.sh` records the extension wire after the native fixture, and removes
+  a half-written directory when a step fails.
+
 ## 3.7.0 (2026-11-30)
 
 Additions only (`scripts/api-baseline.sh check` passes against 3.6.0). Native macOS services for plugins (WOR-903): Work42

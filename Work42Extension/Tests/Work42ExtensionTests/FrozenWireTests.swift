@@ -104,7 +104,8 @@ private final class FrozenToolsWidget: Work42Widget, Work42WidgetMCPs {
         [PluginMCPTools(id: "notes") {
             PluginTool(id: "search", description: "Searches the notes.",
                        input: .object(["query": .string("What to search for")])) { args, _ in
-                try .structured(["query": try args.string("query"), "hits": "1"])
+                // One key: the result's text is the structured value as JSON, and a dictionary's keys come in no fixed order.
+                try .structured(["query": try args.string("query")])
             }
         }]
     }
