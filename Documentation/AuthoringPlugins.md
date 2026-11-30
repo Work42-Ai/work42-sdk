@@ -128,6 +128,12 @@ requested, but only the calls in the table above use one. Since 3.7.0 every id h
 `input-monitoring`: no call needs those two (use `services.presence` for idle time). macOS has no way to read Local Network access: it shows its own dialog the first time Work42 reaches a device,
 so for `local-network` Work42's decision is the whole answer.
 
+In an extension (3.7.1), `services.permissions` carries only the four permissions of 3.3.0 (`microphone`,
+`system-audio`, `speech-recognition`, `calendars`) over XPC: `status(id:target:)` and `request(id:target:)` for any
+other id throw "host lacks permissions.status(id:)" (or `request(id:)`). The capability call itself is still checked and
+refused as `notDeclared` or with a denied message, so an extension learns where another permission stands from the call
+that needs it. A built-in widget on an iPad reads every id, with its target, from the paired Mac.
+
 **Speech: a permission, and a model.** `speech-recognition` is the permission (Work42's decision and macOS's Speech
 Recognition authorization). Whether the on-device speech model for the language is on the Mac is not a permission, and
 nothing the person allows changes it: `services.speech` throws a `WidgetServiceError` whose message starts with
@@ -295,7 +301,8 @@ arrives as a new `snapshot`. Never: key, mouse or modifier state, or anything fi
 
 #### Permissions with no service: local network and input monitoring
 
-A plugin may declare these ids, and `services.permissions` reads and requests them, but no Work42 call uses either, and
+A plugin may declare these ids (a widget Work42 runs reads and requests them with `services.permissions`; an extension
+cannot, see "Reading where a permission stands"), but no Work42 call uses either, and
 `work42 plugin package` warns when one is declared.
 
 - **`local-network`.** macOS has no API that reads Local Network access: it is learnt only by trying (a connection to a LAN

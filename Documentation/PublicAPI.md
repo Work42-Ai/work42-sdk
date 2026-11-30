@@ -43,6 +43,11 @@ Supported contracts include:
   `services.photos` (`WidgetPhotosService`, `PhotoAccessLevel`, `PhotoAlbum`, `PhotoAsset`, `PhotoQuery`, `PhotoPage`,
   `PhotoExportRequest`, `PhotoLimits`) and `services.picker` (`WidgetPickerService`); the errors
   `WidgetServiceError.needsShownWidget(what:)`, `.rateLimited(what:retryAfter:)` and `.captureCancelled(what:)`
+- context (3.7.0): `services.location` (`WidgetLocationService`, `LocationRequest`, `LocationPrecision`, `LocationFix`,
+  `LocationPlace`, `LocationLimits`), `services.bluetooth` (`WidgetBluetoothService`, `BluetoothScanRequest`,
+  `BluetoothPeripheral`, `BluetoothLimits`), `services.accessibility` (`WidgetAccessibilityService`, `AXSnapshot`,
+  `AXNode`, `AXTreeRequest`, `AccessibilityLimits`) and `services.presence` (`WidgetPresenceService`, `PresenceState`,
+  `PresenceEvent`, `PresenceLimits`)
 
 ## Work42UI
 
