@@ -20,7 +20,9 @@ host that does not implement a service answers its calls with 'host lacks' (the 
   `ExtensionPayload.OptionalContact`. Only the requested `ContactField`s are returned, paged in a stable order.
 - **Reminders (WP-A).** `services.reminders`: `reminders.lists`, `.list`, `.changes`; `.add`, `.update`, `.complete`
   (non-idempotent) (`reminders`). Implemented: the proxy and the host dispatch; `reminders.lists` answers
-  `ExtensionPayload.ReminderLists`. No delete.
+  `ExtensionPayload.ReminderLists`. Added: `reminders.delete` (`delete(id:)` → `ReminderDeletion`, payload
+  `ExtensionPayload.ReminderRef`; non-idempotent, gated by `reminders`): destructive and cannot be undone; an unknown id
+  or a read-only list is refused.
 - **Media library (WP-A).** `services.mediaLibrary`: `mediaLibrary.playlists`, `.tracks` (`media-library`). Implemented:
   the proxy and the host dispatch; `mediaLibrary.playlists` answers `ExtensionPayload.MediaPlaylists`.
 - **Camera (WP-B).** `services.camera`: `camera.devices` (open), `.capturePhoto` (non-idempotent), `.scanCodes` (`camera`).

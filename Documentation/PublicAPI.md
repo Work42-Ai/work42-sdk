@@ -25,7 +25,7 @@ Supported contracts include:
   `WidgetItemInfo` and `WidgetItemSurface` from `Work42UI`
 - people data (3.7.0): `services.contacts` (`WidgetContactsService`, `ContactField`, `ContactQuery`, `Contact`,
   `ContactLabeledValue`, `ContactPage`, `ContactLimits`), `services.reminders` (`WidgetRemindersService`, `ReminderList`,
-  `Reminder`, `ReminderQuery`, `ReminderPage`, `ReminderDraft`, `ReminderUpdate`, `ReminderLimits`) and
+  `Reminder`, `ReminderQuery`, `ReminderPage`, `ReminderDraft`, `ReminderUpdate`, `ReminderDeletion`, `ReminderLimits`) and
   `services.mediaLibrary` (`WidgetMediaLibraryService`, `MediaTrack`, `MediaPlaylist`, `MediaTrackQuery`,
   `MediaTrackPage`, `MediaLibraryLimits`)
 - files and folders (3.7.0): `WidgetFolderService` (`SessionServices.folders`), `FolderCreateRequest`,

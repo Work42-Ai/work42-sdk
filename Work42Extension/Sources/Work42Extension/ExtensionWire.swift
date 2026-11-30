@@ -71,7 +71,7 @@ nonisolated public struct ExtensionCall: Codable, Sendable, Equatable {
         // An Apple Event can send, move or delete in another app (3.5.0).
         "automation.send",
         // Native services that write or change something (3.7.0): a reminder, a file, a notification, a picked copy.
-        "reminders.add", "reminders.update", "reminders.complete", "photos.export", "picker.pickPhotos", "picker.pickFiles",
+        "reminders.add", "reminders.update", "reminders.complete", "reminders.delete", "photos.export", "picker.pickPhotos", "picker.pickFiles",
         "notifications.post", "folders.create", "camera.capturePhoto", "screenCapture.capture", "screenCapture.pick",
     ]
 

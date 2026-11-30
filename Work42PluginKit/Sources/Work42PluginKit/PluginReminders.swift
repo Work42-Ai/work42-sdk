@@ -1,7 +1,8 @@
 // PluginReminders.swift — the person's reminders through Work42 (SDK 3.7.0, WOR-903), behind the `reminders` permission.
 //
-// Reads lists and reminders, adds a reminder, edits one and marks one done or not done: what macOS's full Reminders access
-// allows, minus deleting. Every call that changes a reminder carries a request id and never runs twice. Never alarms,
+// Reads lists and reminders, adds a reminder, edits one, marks one done or not done, and deletes one: what macOS's full
+// Reminders access allows. `delete` is destructive and cannot be undone. Every call that changes a reminder carries a
+// request id and never runs twice. Never alarms,
 // locations of reminders (geofences reveal places) or attachments. Reached as `services.reminders`; a host without it (or
 // Work42 before 3.7.0) answers every call with the 'host lacks' error. On an iPad every call but `reminderChanges` is
 // answered by the Mac with its Always allow decision.
@@ -136,7 +137,20 @@ nonisolated public struct ReminderUpdate: Codable, Sendable, Equatable {
     }
 }
 
-/// Reads, adds, edits and completes the person's reminders. Needs the `reminders` permission on every call.
+/// What `delete(id:)` removed: the reminder as it was just before, so a widget can say what is gone.
+nonisolated public struct ReminderDeletion: Codable, Sendable, Equatable {
+    public var id: String
+    public var listId: String
+    public var title: String
+
+    public init(id: String, listId: String, title: String) {
+        self.id = id
+        self.listId = listId
+        self.title = title
+    }
+}
+
+/// Reads, adds, edits, completes and deletes the person's reminders. Needs the `reminders` permission on every call.
 nonisolated public protocol WidgetRemindersService: Sendable {
     func lists() async throws -> [ReminderList]
     func reminders(_ query: ReminderQuery) async throws -> ReminderPage
@@ -144,6 +158,10 @@ nonisolated public protocol WidgetRemindersService: Sendable {
     func update(id: String, _ changes: ReminderUpdate) async throws -> Reminder
     /// Marks the reminder done (`completed` true) or not done.
     func complete(id: String, completed: Bool) async throws -> Reminder
+    /// Deletes exactly the reminder `id` from Reminders. Destructive and cannot be undone: it leaves Reminders on every
+    /// device the list syncs to. An unknown id, or a reminder in a list the person cannot change, is refused and nothing
+    /// is deleted. Carries a request id, so it never runs twice.
+    func delete(id: String) async throws -> ReminderDeletion
     /// Yields when reminders change (debounced; calendar-only changes are left out).
     func reminderChanges() -> AsyncThrowingStream<Void, any Error>
 }
@@ -167,6 +185,10 @@ nonisolated public extension WidgetRemindersService {
 
     func complete(id: String, completed: Bool) async throws -> Reminder {
         throw WidgetServiceError.hostLacks("reminders.complete(id:completed:)")
+    }
+
+    func delete(id: String) async throws -> ReminderDeletion {
+        throw WidgetServiceError.hostLacks("reminders.delete(id:)")
     }
 
     func reminderChanges() -> AsyncThrowingStream<Void, any Error> {

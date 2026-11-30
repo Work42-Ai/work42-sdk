@@ -111,6 +111,11 @@ nonisolated final class FakePeopleServices: WidgetContactsService, WidgetReminde
                         completedAt: completed ? Date(timeIntervalSince1970: 1_000) : nil)
     }
 
+    func delete(id: String) async throws -> ReminderDeletion {
+        try note("delete:" + id)
+        return ReminderDeletion(id: id, listId: "l1", title: "Call Ada")
+    }
+
     func reminderChanges() -> AsyncThrowingStream<Void, any Error> {
         AsyncThrowingStream { continuation in
             lock.withLock { remindersSink = continuation }
@@ -196,14 +201,16 @@ extension ExtensionCapabilityTests {
         #expect(updated.title == "Send the notes")
         let done = try await services.reminders.complete(id: "r2", completed: true)
         #expect(done.isCompleted && done.completedAt == Date(timeIntervalSince1970: 1_000))
-        #expect(fake.calls == ["lists", "list:l1:false", "add", "update", "complete"])
+        let gone = try await services.reminders.delete(id: "r2")
+        #expect(gone == ReminderDeletion(id: "r2", listId: "l1", title: "Call Ada"))
+        #expect(fake.calls == ["lists", "list:l1:false", "add", "update", "complete", "delete:r2"])
         #expect(fake.updated.first?.1 == ReminderUpdate(title: "Send the notes", clearDue: true))
         #expect(fake.completed.first?.0 == "r2" && fake.completed.first?.1 == true)
     }
 
-    @Test("a reminder change is never run twice: add, update and complete carry a request id, and a replay is refused")
+    @Test("a reminder change is never run twice: add, update, complete and delete carry a request id, and a replay is refused")
     func reminderChangesAreTracked() async throws {
-        for name in ["reminders.add", "reminders.update", "reminders.complete"] {
+        for name in ["reminders.add", "reminders.update", "reminders.complete", "reminders.delete"] {
             #expect(ExtensionCall.nonIdempotentMethods.contains(name))
         }
         for name in ["reminders.lists", "reminders.list", "contacts.search", "mediaLibrary.tracks"] {
@@ -219,6 +226,15 @@ extension ExtensionCapabilityTests {
         let replay = await server.handle(call)
         #expect(replay.error?.message.contains("is never run twice") == true)
         #expect(fake.added.map(\.title) == ["Once"])
+
+        // A delete without a request id is refused before anything runs; a replayed one is refused and deletes nothing more.
+        var delete = ExtensionCall(service: "reminders", method: "delete", sessionId: "s1", widgetId: "people", requestId: nil,
+                                   payload: try ExtensionJSON.encode(ExtensionPayload.ReminderRef(id: "r1")))
+        #expect(await server.handle(delete).error?.message == "reminders.delete needs a requestId")
+        delete.requestId = UUID()
+        #expect(await server.handle(delete).error == nil)
+        #expect(await server.handle(delete).error?.message.contains("is never run twice") == true)
+        #expect(fake.calls.filter { $0.hasPrefix("delete:") } == ["delete:r1"])
     }
 
     @Test("media library: playlists and tracks reach the host's service and their answers come back")
@@ -293,6 +309,7 @@ extension ExtensionCapabilityTests {
         await #expect(throws: WidgetServiceError.hostLacks("reminders.add(_:)")) { _ = try await proxy.add(ReminderDraft(title: "x")) }
         await #expect(throws: WidgetServiceError.hostLacks("reminders.update(id:_:)")) { _ = try await proxy.update(id: "r", ReminderUpdate()) }
         await #expect(throws: WidgetServiceError.hostLacks("reminders.complete(id:completed:)")) { _ = try await proxy.complete(id: "r", completed: true) }
+        await #expect(throws: WidgetServiceError.hostLacks("reminders.delete(id:)")) { _ = try await proxy.delete(id: "r") }
         await #expect(throws: WidgetServiceError.hostLacks("mediaLibrary.playlists()")) { _ = try await proxy.playlists() }
         await #expect(throws: WidgetServiceError.hostLacks("mediaLibrary.tracks(_:)")) { _ = try await proxy.tracks(MediaTrackQuery()) }
         for stream in [proxy.contactChanges(), proxy.reminderChanges()] {

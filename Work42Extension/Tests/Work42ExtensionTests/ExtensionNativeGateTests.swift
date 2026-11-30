@@ -13,7 +13,7 @@ import Work42PluginKit
 
 nonisolated private let nativeSession = "s1", nativeWidget = "rec"
 
-/// The 43 wire calls SDK 3.7.0 adds.
+/// The 44 wire calls SDK 3.7.0 adds.
 nonisolated let nativeCallNames: [ExtensionCallName] = Array(ExtensionCallName.allCases.drop { $0 != .contactsSearch }.prefix { $0 != .streamCancel })
 
 /// A payload each native rule resolves: the path-reading folder calls get `path`; every other rule reads nothing.
@@ -46,7 +46,8 @@ nonisolated private func gated(_ names: [ExtensionCallName], _ id: PluginPermiss
 /// Every gated native call and what the gate must be asked for.
 nonisolated let nativeGatedCases: [NativeGatedCase] =
     gated([.contactsSearch, .contactsGet, .contactsMe, .contactsChanges], .contacts)
-    + gated([.remindersLists, .remindersList, .remindersAdd, .remindersUpdate, .remindersComplete, .remindersChanges], .reminders)
+    + gated([.remindersLists, .remindersList, .remindersAdd, .remindersUpdate, .remindersComplete, .remindersDelete,
+             .remindersChanges], .reminders)
     + gated([.cameraCapturePhoto, .cameraScanCodes], .camera)
     + gated([.photosAccessLevel, .photosAlbums, .photosAssets, .photosThumbnail, .photosExport], .photos)
     + gated([.locationCurrent], .location)
@@ -68,7 +69,7 @@ nonisolated let nativeOpenNames: Set<ExtensionCallName> = [
 
 /// The native calls that change something and so carry a request id and never run twice.
 nonisolated let nativeMutatingNames: Set<ExtensionCallName> = [
-    .remindersAdd, .remindersUpdate, .remindersComplete, .photosExport, .pickerPickPhotos, .pickerPickFiles,
+    .remindersAdd, .remindersUpdate, .remindersComplete, .remindersDelete, .photosExport, .pickerPickPhotos, .pickerPickFiles,
     .notificationsPost, .foldersCreate, .cameraCapturePhoto, .screenCaptureCapture, .screenCapturePick,
 ]
 

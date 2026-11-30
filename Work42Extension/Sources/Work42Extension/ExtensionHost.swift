@@ -508,7 +508,8 @@ public final class ExtensionHostServer {
         // native macOS services (3.7.0): each service's calls are answered in its own file (Extension<Name>.swift)
         case .contactsSearch, .contactsGet, .contactsMe, .contactsChanges:
             return try await dispatchContacts(name, call, recheck: recheck)
-        case .remindersLists, .remindersList, .remindersAdd, .remindersUpdate, .remindersComplete, .remindersChanges:
+        case .remindersLists, .remindersList, .remindersAdd, .remindersUpdate, .remindersComplete, .remindersDelete,
+             .remindersChanges:
             return try await dispatchReminders(name, call, recheck: recheck)
         case .cameraDevices, .cameraCapturePhoto, .cameraScanCodes:
             return try await dispatchCamera(name, call, recheck: recheck)
