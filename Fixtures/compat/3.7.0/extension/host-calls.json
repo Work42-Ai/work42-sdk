@@ -1,0 +1,109 @@
+[
+  {
+    "call" : {
+      "method" : "handshake",
+      "payload" : "e30=",
+      "sdkVersion" : "3.7.0",
+      "service" : "extension"
+    },
+    "reply" : {
+      "payload" : "eyJ3aWRnZXRzIjpbeyJoYXNCYWNrZ3JvdW5kQWdlbnQiOmZhbHNlLCJwcmVmZXJzRGVmYXVsdFdpZGdldEhlYWRlciI6ZmFsc2UsImljb24iOiJudW1iZXIiLCJpc0Jyb3dzZXJCYWNrZWQiOmZhbHNlLCJjb2xsYWJvcmF0aW9uIjp7InNoYXJlZCI6eyJjdXJzb3JzIjp7Im5vbmUiOnt9fSwiY29uZmxpY3QiOnsibGFzdFdyaXRlV2lucyI6e319fX0sImludGVudHMiOlt7ImFjdGlvbkFyZWFTdHlsZSI6ImxhYmVsZWQiLCJrZXl3b3JkcyI6W10sIm5hbWUiOiJydW4iLCJwbGFjZW1lbnQiOlsicGFsZXR0ZSJdLCJpY29uIjoicGxheSIsInRpdGxlIjoiUnVuIn1dLCJzY29wZXMiOlt7ImlkIjoidXNlIiwidGl0bGUiOiJVc2UifV0sImlkIjoiY291bnRlciIsIm1pblNpemUiOnsiaGVpZ2h0IjowLCJ3aWR0aCI6MH0sImxpbmtJbnRlbnRzIjpbXSwidGl0bGUiOiJDb3VudGVyIn1dLCJzZGtWZXJzaW9uIjoiMy43LjAiLCJoYXNTZXNzaW9uSG9va3MiOnRydWV9"
+    }
+  },
+  {
+    "call" : {
+      "method" : "performIntent",
+      "payload" : "eyJwYXJhbXMiOnsibiI6MX0sIm5hbWUiOiJydW4iLCJ3b3JrdHJlZVBhdGgiOiJcL3RtcFwvZnJvemVuIn0=",
+      "requestId" : "C1496C91-B051-4322-8EF5-B0465A505C78",
+      "sdkVersion" : "3.7.0",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "openLink",
+      "payload" : "eyJ1cmwiOiJodHRwczpcL1wvZXhhbXBsZS5jb21cL2EiLCJpbmRleCI6MCwid29ya3RyZWVQYXRoIjoiXC90bXBcL2Zyb3plbiJ9",
+      "sdkVersion" : "3.7.0",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "error" : {
+        "message" : "widget 'counter' has no link intent 0",
+        "suggestion" : "the host must use an index from the widget's description"
+      }
+    }
+  },
+  {
+    "call" : {
+      "method" : "resolveStartURL",
+      "payload" : "e30=",
+      "sdkVersion" : "3.7.0",
+      "service" : "extension",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "backgroundStart",
+      "payload" : "eyJ0YXNrSWQiOiJ0LWZyb3plbiJ9",
+      "sdkVersion" : "3.7.0",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "error" : {
+        "message" : "widget 'counter' has no background agent",
+        "suggestion" : "conform the widget to Work42WidgetBackground, or stop asking for one"
+      }
+    }
+  },
+  {
+    "call" : {
+      "method" : "backgroundStop",
+      "payload" : "e30=",
+      "sdkVersion" : "3.7.0",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "hook",
+      "payload" : "eyJwYXJhbXMiOnt9LCJuYW1lIjoiZnJvemVuIiwiZXZlbnQiOiJvbkNyZWF0ZSIsIndvcmt0cmVlUGF0aCI6IlwvdG1wXC9mcm96ZW4ifQ==",
+      "requestId" : "42AFF7F7-E601-4E98-BE1A-59BEAAC6259E",
+      "sdkVersion" : "3.7.0",
+      "service" : "extension",
+      "sessionId" : "s-frozen"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "releaseSession",
+      "payload" : "e30=",
+      "sdkVersion" : "3.7.0",
+      "service" : "extension",
+      "sessionId" : "s-frozen"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  }
+]
