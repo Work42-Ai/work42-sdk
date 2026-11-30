@@ -611,6 +611,14 @@ public final class ExtensionHostServer {
         return Scope(sessionId: sessionId, widgetId: widgetId, agent: call.agent == true)
     }
 
+    /// Whether `call` comes from a widget's tile that is attached right now (3.7.0): false for a background agent, a tool
+    /// call answered from a lease while no tile is shown, and a call that names no widget. For the "shown widget only" scope
+    /// rule of the capture services.
+    func hasShownWidget(_ call: ExtensionCall) -> Bool {
+        guard call.agent != true, let scope = scope(call) else { return false }
+        return sessionServices[scope] != nil
+    }
+
     private func background(_ call: ExtensionCall) -> WidgetBackgroundServices? {
         guard let sessionId = call.sessionId, let widgetId = call.widgetId else { return nil }
         return backgroundServices[Scope(sessionId: sessionId, widgetId: widgetId, agent: true)]

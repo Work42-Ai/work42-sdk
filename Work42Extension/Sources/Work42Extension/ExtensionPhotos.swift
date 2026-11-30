@@ -90,7 +90,7 @@ extension ExtensionHostServer {
     /// Answers the `photos.*` and `picker.*` calls. The gate has already checked them.
     func dispatchPhotos(_ name: ExtensionCallName, _ call: ExtensionCall, recheck: Recheck?) async throws -> ExtensionReply {
         func args<T: Decodable>(_ type: T.Type) throws -> T { try ExtensionJSON.decode(type, from: call.payload) }
-        if name == .pickerPickPhotos || name == .pickerPickFiles { try Self.requireShownWidget(call) }
+        if name == .pickerPickPhotos || name == .pickerPickFiles { try requireShownWidget(call) }
         let capabilities = try captureCapabilities(call, what: name.rawValue)
         switch name {
         case .photosAccessLevel:

@@ -30,7 +30,7 @@ extension ExtensionHostServer {
     /// Answers the `screenCapture.*` calls. The gate has already checked them.
     func dispatchScreenCapture(_ name: ExtensionCallName, _ call: ExtensionCall, recheck: Recheck?) async throws -> ExtensionReply {
         func args<T: Decodable>(_ type: T.Type) throws -> T { try ExtensionJSON.decode(type, from: call.payload) }
-        try Self.requireShownWidget(call)
+        try requireShownWidget(call)
         let screen = try captureCapabilities(call, what: name.rawValue).screenCapture
         switch name {
         case .screenCaptureWindows:

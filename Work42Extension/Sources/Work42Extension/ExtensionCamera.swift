@@ -58,7 +58,7 @@ extension ExtensionHostServer {
     /// Answers the `camera.*` calls. The gate has already checked them.
     func dispatchCamera(_ name: ExtensionCallName, _ call: ExtensionCall, recheck: Recheck?) async throws -> ExtensionReply {
         func args<T: Decodable>(_ type: T.Type) throws -> T { try ExtensionJSON.decode(type, from: call.payload) }
-        if name != .cameraDevices { try Self.requireShownWidget(call) }
+        if name != .cameraDevices { try requireShownWidget(call) }
         let camera = try captureCapabilities(call, what: name.rawValue).camera
         switch name {
         case .cameraDevices:
@@ -74,10 +74,10 @@ extension ExtensionHostServer {
         }
     }
 
-    /// A capture or a picker runs only for a widget's tile, never for its background agent (SDK 3.7.0): a scope rule, not a
-    /// permission check.
-    nonisolated static func requireShownWidget(_ call: ExtensionCall) throws {
-        if call.agent == true { throw WidgetServiceError.needsShownWidget(what: call.name) }
+    /// A capture or a picker runs only for a widget's tile shown right now, never for its background agent or a tool call
+    /// answered while no tile is shown (SDK 3.7.0): a scope rule, not a permission check.
+    func requireShownWidget(_ call: ExtensionCall) throws {
+        if !hasShownWidget(call) { throw WidgetServiceError.needsShownWidget(what: call.name) }
     }
 
     /// The plugin's services for a capture call. A host with no native services answers 'host lacks' before the payload is

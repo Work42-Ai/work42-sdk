@@ -71,6 +71,23 @@ nonisolated final class FakeCapture: WidgetCameraService, WidgetScreenCaptureSer
     }
 }
 
+/// The services of a tile shown in session `s1`, for a host that must see a shown widget.
+nonisolated private func captureTile() -> SessionServices {
+    let shell = GateFake()
+    return SessionServices(composer: NullComposer(), shell: shell, intents: NullIntents(), storage: MemoryStore(),
+                           pill: NullPill(), tools: shell, sessionId: "s1", worktreePath: "/tmp/s1")
+}
+
+/// A host server for the capture calls, with the widget's tile attached unless `tile` is false.
+@MainActor
+private func captureServer(_ fake: FakeCapture, tile: Bool = true) -> ExtensionHostServer {
+    let server = ExtensionHostServer(ledger: ExtensionRequestLedger())
+    if tile { server.attach(captureTile(), widgetId: "rec", sessionId: "s1") }
+    server.capabilityProvider = { _ in fake.capabilities }
+    server.authorizeCall = { _, _ in }
+    return server
+}
+
 @MainActor
 private final class CaptureGate {
     var asked: [String] = []
@@ -83,6 +100,8 @@ extension ExtensionCapabilityTests {
         -> (pair: Pair, services: SessionServices, gate: CaptureGate) {
         let pair = Pair(widgets: [])
         let gate = CaptureGate()
+        // The widget's tile is on screen: captures and pickers run only for a shown tile.
+        pair.link.server.attach(captureTile(), widgetId: "rec", sessionId: "s1")
         pair.link.server.capabilityProvider = { _ in fake.capabilities }
         pair.link.server.authorizeCall = { call, needs in
             gate.asked.append(call.name)
@@ -201,9 +220,8 @@ extension ExtensionCapabilityTests {
     @Test("a background agent's capture and picker calls are refused by name before any service runs; its camera list works")
     func agentIsRefused() async throws {
         let fake = FakeCapture()
-        let server = ExtensionHostServer(ledger: ExtensionRequestLedger())
-        server.capabilityProvider = { _ in fake.capabilities }
-        server.authorizeCall = { _, _ in }
+        // The tile is attached too: an agent's call is refused even while its widget's tile is on screen.
+        let server = captureServer(fake)
         let refused: [(ExtensionCallName, any Encodable & Sendable)] = [
             (.cameraCapturePhoto, CameraPhotoRequest()),
             (.cameraScanCodes, ExtensionPayload.CameraScan(device: nil, timeoutSeconds: 2)),
@@ -226,12 +244,70 @@ extension ExtensionCapabilityTests {
         #expect(fake.invoked == ["camera.devices"])
     }
 
+    @Test("a tool call answered while no tile is shown (a lease, no agent flag) is refused by name for every capture and picker call")
+    func toolCallWithNoTileIsRefused() async throws {
+        let fake = FakeCapture()
+        let server = captureServer(fake, tile: false)
+        // What an agent's MCP tool call of the widget runs with when the widget is not on screen.
+        server.attachToolLease(captureTile(), sessionId: "s1", widgetId: "rec")
+        defer { server.detachToolLease(sessionId: "s1", widgetId: "rec") }
+        let refused: [(ExtensionCallName, any Encodable & Sendable)] = [
+            (.cameraCapturePhoto, CameraPhotoRequest()),
+            (.cameraScanCodes, ExtensionPayload.CameraScan(device: nil, timeoutSeconds: 2)),
+            (.screenCaptureWindows, ExtensionEmpty()),
+            (.screenCaptureCapture, ScreenCaptureRequest(target: .display(1))),
+            (.screenCapturePick, ScreenCaptureRequest(target: .picker)),
+            (.pickerPickPhotos, ExtensionPayload.PickPhotos(limit: 1, directory: "x")),
+            (.pickerPickFiles, ExtensionPayload.PickFiles(types: [], limit: 1, directory: "x")),
+        ]
+        for (name, payload) in refused {
+            let call = try ExtensionCall.make(service: name.service, method: name.method, sessionId: "s1", widgetId: "rec",
+                                              payload: payload)
+            #expect(call.agent == nil)
+            let error = try #require(await server.handle(call).error, "\(name.rawValue)")
+            #expect(error.needsShownWidget && error.message.contains(name.rawValue), "\(name.rawValue): \(error.message)")
+        }
+        // A call that names no widget at all is refused the same way.
+        let anonymous = try ExtensionCall.make(service: "camera", method: "capturePhoto", sessionId: "s1", widgetId: nil,
+                                               payload: CameraPhotoRequest())
+        #expect(await server.handle(anonymous).error?.needsShownWidget == true)
+        #expect(fake.invoked.isEmpty)
+        // The camera list is not a capture: it still answers.
+        let list = try ExtensionCall.make(service: "camera", method: "devices", sessionId: "s1", widgetId: "rec", payload: ExtensionEmpty())
+        #expect(await server.handle(list).error == nil)
+        #expect(fake.invoked == ["camera.devices"])
+    }
+
+    @Test("with the widget's tile attached, the same capture and picker calls pass and reach the host's service once each")
+    func shownTilePasses() async throws {
+        let fake = FakeCapture()
+        let server = captureServer(fake)
+        let calls: [(ExtensionCallName, any Encodable & Sendable)] = [
+            (.cameraCapturePhoto, CameraPhotoRequest()),
+            (.cameraScanCodes, ExtensionPayload.CameraScan(device: nil, timeoutSeconds: 2)),
+            (.screenCaptureWindows, ExtensionEmpty()),
+            (.screenCaptureCapture, ScreenCaptureRequest(target: .display(1))),
+            (.screenCapturePick, ScreenCaptureRequest(target: .picker)),
+            (.pickerPickPhotos, ExtensionPayload.PickPhotos(limit: 1, directory: "x")),
+            (.pickerPickFiles, ExtensionPayload.PickFiles(types: [], limit: 1, directory: "x")),
+        ]
+        for (name, payload) in calls {
+            let call = try ExtensionCall.make(service: name.service, method: name.method, sessionId: "s1", widgetId: "rec",
+                                              payload: payload)
+            #expect(await server.handle(call).error == nil, "\(name.rawValue)")
+        }
+        #expect(fake.invoked == ["camera.capturePhoto - 0", "camera.scanCodes 2", "screenCapture.windows", "screenCapture.capture display",
+                                 "screenCapture.capture picker", "picker.pickPhotos 1", "picker.pickFiles "])
+        // Another widget's tile does not count for this one.
+        let other = try ExtensionCall.make(service: "camera", method: "capturePhoto", sessionId: "s1", widgetId: "other",
+                                           payload: CameraPhotoRequest())
+        #expect(await server.handle(other).error?.needsShownWidget == true)
+    }
+
     @Test("the gated screenCapture.capture refuses a picker target; screenCapture.pick only ever shows the picker")
     func pickerTargetStaysOnTheOpenCall() async throws {
         let fake = FakeCapture()
-        let server = ExtensionHostServer(ledger: ExtensionRequestLedger())
-        server.capabilityProvider = { _ in fake.capabilities }
-        server.authorizeCall = { _, _ in }
+        let server = captureServer(fake)
         let sneaky = try ExtensionCall.make(service: "screenCapture", method: "capture", sessionId: "s1", widgetId: "rec",
                                             payload: ScreenCaptureRequest(target: .picker))
         #expect(await server.handle(sneaky).error?.message.contains("cannot take the picker target") == true)
@@ -244,9 +320,7 @@ extension ExtensionCapabilityTests {
     @Test("a malformed capture payload is refused with a decode error, after the gate, and no service runs")
     func malformedPayload() async throws {
         let fake = FakeCapture()
-        let server = ExtensionHostServer(ledger: ExtensionRequestLedger())
-        server.capabilityProvider = { _ in fake.capabilities }
-        server.authorizeCall = { _, _ in }
+        let server = captureServer(fake)
         for name in [ExtensionCallName.photosExport, .photosThumbnail, .pickerPickFiles, .screenCaptureCapture, .cameraScanCodes] {
             let call = ExtensionCall(service: name.service, method: name.method, sessionId: "s1", widgetId: "rec",
                                      requestId: UUID(), payload: Data("{}".utf8))
