@@ -472,6 +472,19 @@ private struct BrowserSurfaceScopeReader<Content: View>: View {
     var body: some View { build(scope) }
 }
 
+// MARK: - State reader
+
+/// Holds the surface's `BrowserSurfaceState` (a `@State`) and hands it to `build`. It lives in a view of its own, at the root of the
+/// surface's body, so it has the surface's lifetime without being a stored property of the public `BrowserSurface`.
+private struct BrowserSurfaceStateReader<Content: View>: View {
+    @State private var state = BrowserSurfaceState()
+    let build: (BrowserSurfaceState) -> Content
+
+    init(@ViewBuilder build: @escaping (BrowserSurfaceState) -> Content) { self.build = build }
+
+    var body: some View { build(state) }
+}
+
 // MARK: - ResolveID
 
 /// Identity of a resolution run: a new value restarts `resolveIfNeeded`.
@@ -616,8 +629,6 @@ public struct BrowserSurface: View {
     /// typed and dictated paths. Nil → the SDK's plain page-title / host label.
     public let selectionResolver: WebSelectionResolver?
 
-    @State private var state = BrowserSurfaceState()
-
     /// A browser surface (SDK 3.1.0). Drive its tabs with `services.browser`; there is nothing to configure.
     public init(
         spec: BrowserSurfaceSpec,
@@ -663,36 +674,39 @@ public struct BrowserSurface: View {
     }
 
     public var body: some View {
-        // The scope is read in a nested view: a stored `@Environment` here would change this struct's size.
-        BrowserSurfaceScopeReader { environmentScope in
-            // Every instance is its session's own (WOR-794). A surface the host gave no scope is a bug in the host: debug builds say so,
-            // and every build keeps this surface's pages to itself instead of sharing a bare key with another surface.
-            let resolved = BrowserSurfaceCache.effectiveScope(environment: environmentScope, isolationID: state.isolationID)
-            let _ = { if resolved.isolated { assertionFailure("BrowserSurface '\(cacheKey)' was rendered without a session scope (widgetCacheScope); it gets an isolated instance, but the host must set the scope.") } }()
-            let key = BrowserSurfaceCache.scopedKey(cacheKey, scope: resolved.scope)
-            content(cacheKey: key)
-                // Counted while on screen, so the host lets go of a headless model only when no view shows it (WOR-644).
-                .onAppear { BrowserSurfaceCache.shared.mounted(key) }
-                .onDisappear {
-                    BrowserSurfaceCache.shared.unmounted(key)
-                    // An isolated surface has no owner to tear it down, so it goes with its view.
-                    if resolved.isolated { BrowserSurfaceCache.shared.tearDown(scopedKey: key) }
-                }
-                // Re-runs when Retry is pressed AND when the cached model disappears while this surface is on
-                // screen (its widget was deactivated around a session visit): the surface rebuilds its model and
-                // views instead of showing a spinner with nothing behind it. Reading the cache here is what
-                // makes the body observe it.
-                .task(id: ResolveID(
-                    retry: state.retryNonce,
-                    hasModel: BrowserSurfaceCache.shared.existingModel(forKey: key) != nil
-                )) {
-                    await resolveIfNeeded(cacheKey: key)
-                }
+        // The state and the scope are held by nested views: a stored `@State` or `@Environment` here would make this struct's
+        // size depend on SwiftUI's storage for them (`@State` grew it by 16 bytes between the Xcode 26.4 and 27.2 SDKs).
+        BrowserSurfaceStateReader { state in
+            BrowserSurfaceScopeReader { environmentScope in
+                // Every instance is its session's own (WOR-794). A surface the host gave no scope is a bug in the host: debug builds say so,
+                // and every build keeps this surface's pages to itself instead of sharing a bare key with another surface.
+                let resolved = BrowserSurfaceCache.effectiveScope(environment: environmentScope, isolationID: state.isolationID)
+                let _ = { if resolved.isolated { assertionFailure("BrowserSurface '\(cacheKey)' was rendered without a session scope (widgetCacheScope); it gets an isolated instance, but the host must set the scope.") } }()
+                let key = BrowserSurfaceCache.scopedKey(cacheKey, scope: resolved.scope)
+                content(cacheKey: key, state: state)
+                    // Counted while on screen, so the host lets go of a headless model only when no view shows it (WOR-644).
+                    .onAppear { BrowserSurfaceCache.shared.mounted(key) }
+                    .onDisappear {
+                        BrowserSurfaceCache.shared.unmounted(key)
+                        // An isolated surface has no owner to tear it down, so it goes with its view.
+                        if resolved.isolated { BrowserSurfaceCache.shared.tearDown(scopedKey: key) }
+                    }
+                    // Re-runs when Retry is pressed AND when the cached model disappears while this surface is on
+                    // screen (its widget was deactivated around a session visit): the surface rebuilds its model and
+                    // views instead of showing a spinner with nothing behind it. Reading the cache here is what
+                    // makes the body observe it.
+                    .task(id: ResolveID(
+                        retry: state.retryNonce,
+                        hasModel: BrowserSurfaceCache.shared.existingModel(forKey: key) != nil
+                    )) {
+                        await resolveIfNeeded(cacheKey: key, state: state)
+                    }
+            }
         }
     }
 
     @ViewBuilder
-    private func content(cacheKey: String) -> some View {
+    private func content(cacheKey: String, state: BrowserSurfaceState) -> some View {
         // A cached model means this surface already resolved once — render it
         // immediately. Remounts must never re-run the provider or flash a
         // spinner (AC4: cache hit short-circuits resolution).
@@ -708,9 +722,9 @@ public struct BrowserSurface: View {
             case .resolving:
                 BrowserSurfaceOpening(title: displayTitle)
             case .failed(let message):
-                errorCard(heading: "\(displayTitle) failed to resolve its URL", message: message)
+                errorCard(heading: "\(displayTitle) failed to resolve its URL", message: message, state: state)
             case .timedOut:
-                errorCard(heading: "Couldn't open \(displayTitle)", message: BrowserSurface.timedOutMessage)
+                errorCard(heading: "Couldn't open \(displayTitle)", message: BrowserSurface.timedOutMessage, state: state)
             case .ready:
                 // `.ready` with no cached model can't happen in normal use
                 // (resolution populates the cache before flipping state) —
@@ -844,7 +858,7 @@ public struct BrowserSurface: View {
     /// On CACHE HIT (model already exists, new BrowserSurface value mounting):
     /// calls `wireHooks` once on the first `.task` execution; subsequent
     /// `.task` executions (re-renders) are guarded by `state.configureInvoked`.
-    private func resolveIfNeeded(cacheKey: String) async {
+    private func resolveIfNeeded(cacheKey: String, state: BrowserSurfaceState) async {
         await Self.resolve(
             spec: spec, cacheKey: cacheKey, state: state, configure: configure, services: services,
             timeout: Self.openingTimeout)
@@ -1010,7 +1024,7 @@ public struct BrowserSurface: View {
     // MARK: - Fail-loud error card
 
     /// Fail-loud error state for a URL provider that threw or took too long, with Retry.
-    private func errorCard(heading: String, message: String) -> some View {
+    private func errorCard(heading: String, message: String, state: BrowserSurfaceState) -> some View {
         BrowserSurfaceOpenError(heading: heading, message: message) {
             state.retryNonce += 1
         }

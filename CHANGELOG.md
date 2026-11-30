@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+No API change and no wire change; building with Xcode 27.2 (Swift 6.4.2) is supported (WOR-922).
+
+- **`BrowserSurface` no longer stores a `@State`.** The surface's state lives in an internal view at the root of its body, so the
+  struct holds only its five own fields and measures 760 bytes on every toolchain (on the Xcode 27.2 SDK the `@State` made it
+  792; 776 had been measured earlier). Behaviour is unchanged, and a plugin built against `Work42PluginKit.swiftinterface` reads
+  the struct's size at run time, so it runs unchanged against either layout. `PublicLayoutStabilityTests` pins 760.
+- **`scripts/api-baseline.sh check` passes on Xcode 27.2.** It skips three findings the toolchain causes, each matched exactly
+  (`TOOLCHAIN_FINDINGS`): SwiftUI's `EnvironmentValues` losing `Sendable` and `SendableMetatype`, and Swift 6.4 emitting the
+  synthesized `ViewerContext.$frontURL` as `nonisolated`. Any other finding, including one about our own types, still fails.
+
 ## 3.7.1 (2026-11-30)
 
 No API change (`scripts/api-baseline.sh check` passes against 3.7.0) and no wire change: a plugin built with 3.7.0 runs

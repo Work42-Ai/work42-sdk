@@ -1,18 +1,20 @@
 // PublicLayoutStabilityTests.swift — the in-memory size of every public struct a widget embeds BY VALUE.
 //
-// Work42PluginKit is not built with library evolution, so the size and layout of a public struct are
-// compiled into every widget that uses it (the widget allocates, copies and destroys it itself). Adding or
-// removing a stored property therefore silently breaks every widget built against the old SDK, and
-// every widget built against the new one breaks in an app that ships the old: the host loads the dylib, the
-// widget releases memory at the wrong offset, and the app dies with a bad release.
+// Before SDK 2.0.0 (ABI generation 12) Work42PluginKit was not built with library evolution, so the size and layout of a
+// public struct were compiled into every widget that used it (the widget allocated, copied and destroyed it itself). Adding or
+// removing a stored property then silently broke every widget built against the old SDK, and every widget built against the
+// new one broke in an app that shipped the old: the host loaded the dylib, the widget released memory at the wrong offset,
+// and the app died with a bad release.
 //
 // That is exactly what happened when `BrowserSurface` gained an `@Environment` stored property
 // (384 -> 624 bytes): Work42 and Work42 QA share ~/.work42/widgets but embed different SDKs, and both crashed in
 // `outlined destroy of BrowserSurface`.
 //
-// These sizes were measured at SDK 1.1.0 (ABI generation 11). If one fails, do NOT update the number: move
-// the new state somewhere widgets don't embed (an internal view, a class, the environment), or make a
-// deliberate ABI-generation bump.
+// The module is built with library evolution now and none of these structs is `@frozen`, so a plugin built against the
+// `.swiftinterface` reads each size from the type's value witness at run time. The pins stay as a tripwire for accidental
+// growth, and they are only stable when the struct holds nothing whose storage SwiftUI decides (`@State`, `@Environment`).
+// If one fails, do NOT just update the number: find what changed, and move state SwiftUI sizes somewhere widgets don't embed
+// (an internal view, a class, the environment). `BrowserSurface`'s 3.0.0 pin was reset to 760 for that reason (see below).
 
 import SwiftUI
 import Testing
@@ -29,9 +31,16 @@ struct PublicLayoutStabilityTests {
     // SDK 3.0.0: `SessionServices` had grown to 624 after that pin (WOR-825 added `stream` and the host-pushed stream
     // service), so this assertion was red; 3.0.0 is the deliberate break (every 2.x plugin is rebuilt once), so the
     // pins are reset to what 3.0.0 ships: 616 -> 776. From here on a 3.x release must not change them.
+    //
+    // Xcode 27.2: 776 -> 760. `BrowserSurface` held a `@State`; in this library-evolution module that `@State` takes 32 bytes
+    // on the Xcode 27.2 SDK (a look-alike struct without it measures 760, with it 792), where 776 was measured earlier, so the
+    // pin depended on the toolchain. The `@State` now lives in the internal `BrowserSurfaceStateReader`, so the struct holds
+    // only its five own fields (88 + 16 + 16 + 624 + 16 = 760) and measures the same on every toolchain. A widget does not
+    // read this number: it gets the size from `BrowserSurface`'s value witness at run time (the module is built with library
+    // evolution and the struct is not `@frozen`).
     @Test("BrowserSurface keeps the layout widgets built against this ABI generation expect")
     func browserSurface() {
-        #expect(MemoryLayout<BrowserSurface>.size == 776)
+        #expect(MemoryLayout<BrowserSurface>.size == 760)
         #expect(MemoryLayout<BrowserSurface>.alignment == 8)
     }
 

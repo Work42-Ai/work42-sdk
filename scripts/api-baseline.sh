@@ -64,6 +64,24 @@ newest_baseline_for_major() {
   ls "$BASELINES" | grep -E "^${major}\.[0-9]+\.[0-9]+$" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1
 }
 
+# Findings the toolchain causes, not our source: a baseline recorded on Xcode 26.x reports them on Xcode 27.2. Each is one exact
+# finding, so nothing else about the same type, and nothing else about our own types, is skipped. On 26.x none of them occurs,
+# so the filter matches nothing there. (A baseline recorded on 27.x would instead report the reverse of the second on 26.x.)
+#   - SwiftUI's `EnvironmentValues` lost `Sendable` and `SendableMetatype` in the Xcode 27.2 SDK (SwiftUICore.swiftinterface
+#     declares `extension EnvironmentValues : ~Swift::Sendable`). We only add members to it (the `widget*` keys).
+#   - `ViewerContext.$frontURL` is the declaration Swift synthesizes for `@TaskLocal public static var frontURL`; Swift 6.4
+#     emits it `nonisolated` (it was main-actor isolated under `-default-isolation MainActor`). The source is unchanged, and
+#     the change only allows more callers.
+TOOLCHAIN_FINDINGS='^(Extension EnvironmentValues has removed conformance to (Sendable|SendableMetatype)|Var ViewerContext\.\$frontURL is now with nonisolated)[[:space:]]*$'
+
+# The first entry is only right while `EnvironmentValues` is SwiftUI's: fail if one of our modules declares a type of that name.
+assert_no_own_environment_values() {
+  if grep -rEq '^[[:space:]]*((public|package|internal|open|final)[[:space:]]+)*(struct|class|enum|actor|protocol)[[:space:]]+EnvironmentValues\b' \
+      "$SDK_ROOT/Work42UI/Sources" "$SDK_ROOT/Work42PluginKit/Sources" "$SDK_ROOT/Work42Extension/Sources"; then
+    die "a module declares its own EnvironmentValues; the toolchain allowlist (TOOLCHAIN_FINDINGS) would hide changes to it"
+  fi
+}
+
 cmd="${1:-}"
 version="$(sdk_version)"
 [[ -n "$version" ]] || die "cannot read the SDK version from $VERSION_FILE"
@@ -79,6 +97,7 @@ case "$cmd" in
       echo "api-baseline: no baseline for major version $(major_of "$version") yet; nothing to check"
       exit 0
     fi
+    assert_no_own_environment_values
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     dump_to "$work/current" >/dev/null
@@ -97,10 +116,13 @@ case "$cmd" in
       fi
       xcrun swift-api-digester -diagnose-sdk -module "$module" "${include[@]}" "${common[@]}" \
         -baseline-path "$BASELINES/$base/$module.json" -o "$report" 2>"$work/$module.err" || true
-      # The report is a list of empty `/* Section */` headers when nothing broke; any other line is a finding.
-      if [[ -s "$report" ]] && grep -qvE '^[[:space:]]*$|^/\*.*\*/[[:space:]]*$' "$report"; then
+      # The report is a list of empty `/* Section */` headers when nothing broke; any other line is a finding, except the
+      # ones the toolchain causes (TOOLCHAIN_FINDINGS). A section header stays when its findings are skipped; it is not one.
+      # `|| true`: grep -v exits 1 when it prints nothing.
+      grep -vE "$TOOLCHAIN_FINDINGS" "$report" > "$report.checked" || true
+      if [[ -s "$report.checked" ]] && grep -qvE '^[[:space:]]*$|^/\*.*\*/[[:space:]]*$' "$report.checked"; then
         echo "api-baseline: $module breaks the $base baseline:" >&2
-        cat "$report" >&2
+        cat "$report.checked" >&2
         status=1
       else
         echo "api-baseline: $module is compatible with the $base baseline"
