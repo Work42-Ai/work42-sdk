@@ -36,7 +36,9 @@ also ships its Work42 plugin.
   plugin in `requires`. Installing a plugin never adds its widgets to any session type that does not name them.
 - **A plugin ships no command-line tool.** An extension plugin reaches the Mac through Work42's services
   (`services.calendar`, `audio`, `speech`, `diskRead`, `automation`, `permissions`) and offers agents MCP tools
-  written in Swift (`widget.yaml` `mcps`, or `session_mcps` on a session type; see the plugin-creator skill). On an
+  written in Swift (`source: extension` in `widgets/<id>/widget.yaml` `mcps`, or in `session_mcps` on a session type),
+  or points them at a hosted server (`url:`, `https://` or `http://localhost`; no headers, no Swift and no Work42
+  permissions; the agent signs in when it needs OAuth). A `command` or stdio MCP is refused. See the plugin-creator skill. On an
   iPad a widget runs its own plugin's tools on the paired Mac with `services.pluginTools`. The person is asked for
   what the plugin needs through Work42's permission pill, declared in `plugin.yaml` `permissions`.
 - **Reaching the Mac: in this order.** Use (1) Work42's typed services (`services.calendar`, `audio`, `speech`,
@@ -91,6 +93,33 @@ so far; a command is stopped). This table is generated from the SDK's checked-in
 | `tools.call` to the `work42-terminal` server | `run-commands` | its tools run commands as Work42; every other server is open |
 | `audio.inputDevices`, `audio.inputDeviceChanges`, `microphoneActivity.watch` | nothing | macOS does not protect this information |
 | everything else (`files.*`, `storage.*`, `composer.*`, `browser.*`, `shell.stop`, `audio.stop`, `permissions.*`, ...) | nothing | the plugin's own session, widget and storage |
+
+**The person's decisions.** The first gated call shows Work42's pill, "<Plugin> wants to <what>" with the `reason` from
+`plugin.yaml`, and three answers: **Don't allow** (stored; later calls are refused without asking), **Allow once** (this
+call only; the next one asks again) and **Always allow** (stored; no pill again). The pill shows even when macOS already
+allows Work42, because a grant for one plugin never covers another. Then macOS is asked when it has not allowed Work42 yet:
+Apple's own dialog for a prompted permission, or a second pill with **Open System Settings** for a manual one (Full Disk
+Access, Accessibility, Input Monitoring, Screen Recording); the call waits until it is switched on, or fails naming the pane
+on **Not now**. The person changes a decision later in Work42's Settings → Plugins → the plugin → Permissions: **Always
+allow**, **Ask every time** or **Don't allow**. Decisions are kept per plugin, permission and target (the app for
+`automation`, the folder for `files-and-folders`). A call from an iPad never asks: it runs only with Always allow and
+macOS's grant on the paired Mac, and is otherwise refused with a message saying where to allow it.
+
+**Reading where a permission stands.** `services.permissions.status(id:target:)` asks no one and returns `granted` (Always
+allow and macOS allows Work42), `notAsked` (the next use asks), `denied`, `notDeclared` (not in `plugin.yaml`; it can never
+be used) or `unsupported` (macOS cannot give it to an app like Work42 on this Mac; nobody is asked).
+`request(id:target:)` asks as a first use would and returns the result. Any id of the registry can be declared, read and
+requested, but only the calls in the table above use one; there is no service yet that reads contacts, uses the camera,
+and so on. macOS has no way to read Local Network access: it shows its own dialog the first time Work42 reaches a device,
+so for `local-network` Work42's decision is the whole answer.
+
+**Speech: a permission, and a model.** `speech-recognition` is the permission (Work42's decision and macOS's Speech
+Recognition authorization). Whether the on-device speech model for the language is on the Mac is not a permission, and
+nothing the person allows changes it: `services.speech` throws a `WidgetServiceError` whose message starts with
+`speech model not installed: ` (Work42 has started the download; try again when it finishes) or `speech model not
+available: ` (macOS has no model for that language, or the Mac cannot run one). Neither starts with
+`PluginPermissionError.deniedPrefix` (`plugin permission denied: `), so do not show them as a refusal.
+
 - **`## Prerequisites`** in a skill is for configuration, not installation: exact, checkable steps the agent can
   verify; the skill is composed into every session that uses the plugin.
 - **Removal** deregisters first: the plugin's sessions become plain chat sessions (transcript, artifacts,
