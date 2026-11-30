@@ -89,8 +89,8 @@ struct BrowserSurfaceOpeningTests {
         defer { BrowserSurfaceCache.shared.teardown(key: key) }
         await resolve(spec(.provider { [urlA] in urlA }), key: key, state: state)
         #expect(isReady(state))
-        // Read the model before anything suspends: another suite's `teardownAll(withPrefix: "")` wipes the shared
-        // cache, and a read after the sleep below can find it empty. The reference is checked afterwards.
+        // Read the model before anything suspends; the reference is checked again after the sleep below. (A suite
+        // used to wipe the shared cache with `teardownAll(withPrefix: "")`; it uses a cache of its own since WOR-914.)
         let model = BrowserSurface.model(forKey: key)
         #expect(model?.tabs.first?.url == urlA)
         try await Task.sleep(for: .milliseconds(250))          // well past the deadline
