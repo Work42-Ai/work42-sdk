@@ -124,8 +124,8 @@ macOS's grant on the paired Mac, and is otherwise refused with a message saying 
 allow and macOS allows Work42), `notAsked` (the next use asks), `denied`, `notDeclared` (not in `plugin.yaml`; it can never
 be used) or `unsupported` (macOS cannot give it to an app like Work42 on this Mac; nobody is asked).
 `request(id:target:)` asks as a first use would and returns the result. Any id of the registry can be declared, read and
-requested, but only the calls in the table above use one; there is no service yet that reads contacts, uses the camera,
-and so on. macOS has no way to read Local Network access: it shows its own dialog the first time Work42 reaches a device,
+requested, but only the calls in the table above use one. Since 3.7.0 every id has a service except `local-network` and
+`input-monitoring`: no call needs those two (use `services.presence` for idle time). macOS has no way to read Local Network access: it shows its own dialog the first time Work42 reaches a device,
 so for `local-network` Work42's decision is the whole answer.
 
 **Speech: a permission, and a model.** `speech-recognition` is the permission (Work42's decision and macOS's Speech
