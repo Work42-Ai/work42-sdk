@@ -15,10 +15,14 @@ host that does not implement a service answers its calls with 'host lacks' (the 
   `WidgetServiceError.rateLimited(what:retryAfter:)` and `.needsShownWidget(what:)`, `NativeRect`, and
   `AppleEventLimits.refusedTargets`/`refusedEvents`/`refusal(for:)`, which `automation.send`'s rule checks before the broker.
   Each service below has its protocol, value types and limits; until its package lands, every call answers 'host lacks'.
-- **Contacts (WP-A).** `services.contacts`: `contacts.search`, `.get`, `.me`, `.changes` (`contacts`).
+- **Contacts (WP-A).** `services.contacts`: `contacts.search`, `.get`, `.me`, `.changes` (`contacts`). Implemented: the
+  proxy and the host dispatch; `contacts.get` answers `ExtensionPayload.ContactList`, `contacts.me`
+  `ExtensionPayload.OptionalContact`. Only the requested `ContactField`s are returned, paged in a stable order.
 - **Reminders (WP-A).** `services.reminders`: `reminders.lists`, `.list`, `.changes`; `.add`, `.update`, `.complete`
-  (non-idempotent) (`reminders`).
-- **Media library (WP-A).** `services.mediaLibrary`: `mediaLibrary.playlists`, `.tracks` (`media-library`).
+  (non-idempotent) (`reminders`). Implemented: the proxy and the host dispatch; `reminders.lists` answers
+  `ExtensionPayload.ReminderLists`. No delete.
+- **Media library (WP-A).** `services.mediaLibrary`: `mediaLibrary.playlists`, `.tracks` (`media-library`). Implemented:
+  the proxy and the host dispatch; `mediaLibrary.playlists` answers `ExtensionPayload.MediaPlaylists`.
 - **Camera (WP-B).** `services.camera`: `camera.devices` (open), `.capturePhoto` (non-idempotent), `.scanCodes` (`camera`).
 - **Photos and the picker (WP-B).** `services.photos`: `photos.accessLevel`, `.albums`, `.assets`, `.thumbnail`, `.export`
   (non-idempotent) (`photos`); `services.picker`: `picker.pickPhotos`, `.pickFiles` (open, non-idempotent).

@@ -178,7 +178,13 @@ struct ExtensionNativeGateTests {
                 channel: ExtensionChannel(transport: ClosureExtensionTransport { _, reply in reply(nil) }),
                 sessionId: nativeSession, widgetId: nativeWidget)))
         #expect(capabilities.native is ExtensionNativeProxy)
-        await #expect(throws: WidgetServiceError.hostLacks("contacts.search(_:)")) { _ = try await capabilities.contacts.search(ContactQuery()) }
+        // Filled in (WP-A): the contacts proxy sends its call to Work42, which this transport never answers.
+        do {
+            _ = try await capabilities.contacts.search(ContactQuery())
+            Issue.record("a search over a dead transport answered")
+        } catch {
+            #expect((error as? WidgetServiceError)?.message.hasPrefix("interrupted") == true, "\(error)")
+        }
         await #expect(throws: WidgetServiceError.hostLacks("folders.item(at:)")) { _ = try await capabilities.folders.item(at: "~/Downloads") }
         await #expect(throws: WidgetServiceError.hostLacks("presence.state()")) { _ = try await capabilities.presence.state() }
         // The old initializers leave native unset: every native service answers 'host lacks'.

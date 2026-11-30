@@ -2,8 +2,8 @@
 // `media-library`.
 //
 // Metadata only: never file locations, play counts, ratings, skip counts or last-played dates (listening behaviour), no
-// artwork, no write, no "now playing". Reached as `services.mediaLibrary`; a host without it answers 'host lacks'.
-// (Scaffold: the shapes; WP-A implements them, last.)
+// artwork, no write, no "now playing". Reached as `services.mediaLibrary`; a host without it (or Work42 before 3.7.0)
+// answers 'host lacks'. Mac only: an iPad answers 'host lacks'.
 
 import Foundation
 
