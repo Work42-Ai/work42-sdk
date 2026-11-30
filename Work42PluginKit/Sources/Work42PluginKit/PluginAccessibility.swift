@@ -4,7 +4,7 @@
 // Read-only: no pressing, typing, setting values or posting events. Secure text fields never give a value or a selection;
 // password managers and the login window answer an empty, redacted snapshot; Work42's own windows are left out; only the
 // frontmost window is read. `focusChanges` carries no selected text. Reached as `services.accessibility`; a host without it
-// answers 'host lacks'. (Scaffold: the shapes; WP-C implements them.)
+// answers 'host lacks'.
 
 import Foundation
 
@@ -13,6 +13,8 @@ nonisolated public enum AccessibilityLimits {
     public static let maxDepth = 8
     public static let maxNodes = 500
     public static let maxValueLength = 1000
+    /// `focusChanges` yields at most one snapshot per this many seconds.
+    public static let minChangeIntervalSeconds = 1
 }
 
 nonisolated public struct AXSnapshot: Codable, Sendable, Equatable {
@@ -78,6 +80,16 @@ nonisolated public struct AXTreeRequest: Codable, Sendable, Equatable {
         self.maxNodes = maxNodes
         self.includeValues = includeValues
     }
+
+    /// A missing field takes the initializer's default.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        maxDepth = try container.decodeIfPresent(Int.self, forKey: .maxDepth) ?? 4
+        maxNodes = try container.decodeIfPresent(Int.self, forKey: .maxNodes) ?? 200
+        includeValues = try container.decodeIfPresent(Bool.self, forKey: .includeValues) ?? false
+    }
+
+    private enum CodingKeys: String, CodingKey { case maxDepth, maxNodes, includeValues }
 }
 
 /// Reads what the person is focused on. Needs the `accessibility` permission on every call.

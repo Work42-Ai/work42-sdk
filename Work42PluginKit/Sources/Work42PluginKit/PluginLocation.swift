@@ -3,14 +3,21 @@
 // Never the exact point: the fix is snapped to a fixed grid (so repeated calls cannot be averaged back to the true point),
 // cached for `maxAgeSeconds`, and rate limited. A place name, when asked for, is the locality, region, country and time
 // zone of the snapped point; never a street or postcode. One-shot only: no updates stream. Reached as `services.location`;
-// a host without it answers 'host lacks'. (Scaffold: the shapes; WP-C implements them.)
+// a host without it answers 'host lacks'.
 
 import Foundation
 
 nonisolated public enum LocationLimits {
     public static let defaultMaxAgeSeconds = 600
+    /// The oldest cached fix a request may accept.
+    public static let maxMaxAgeSeconds = 3600
     public static let defaultTimeoutSeconds = 15
     public static let maxTimeoutSeconds = 30
+    /// A plugin gets a new fix at most once per this many seconds; an answer from the cache is not counted.
+    public static let minRequestIntervalSeconds = 60
+    /// The side of a grid cell, in metres, for each precision.
+    public static let cityCellMeters = 5000.0
+    public static let neighbourhoodCellMeters = 500.0
 }
 
 /// How coarse the answer is.
@@ -38,6 +45,17 @@ nonisolated public struct LocationRequest: Codable, Sendable, Equatable {
         self.timeoutSeconds = timeoutSeconds
         self.includePlace = includePlace
     }
+
+    /// A request with no `precision` asks for `.city`, the coarser one.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        precision = try container.decodeIfPresent(LocationPrecision.self, forKey: .precision) ?? .city
+        maxAgeSeconds = try container.decodeIfPresent(Int.self, forKey: .maxAgeSeconds)
+        timeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .timeoutSeconds)
+        includePlace = try container.decodeIfPresent(Bool.self, forKey: .includePlace)
+    }
+
+    private enum CodingKeys: String, CodingKey { case precision, maxAgeSeconds, timeoutSeconds, includePlace }
 }
 
 nonisolated public struct LocationPlace: Codable, Sendable, Equatable {

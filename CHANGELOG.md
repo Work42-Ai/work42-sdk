@@ -28,10 +28,21 @@ host that does not implement a service answers its calls with 'host lacks' (the 
   (non-idempotent) (`photos`); `services.picker`: `picker.pickPhotos`, `.pickFiles` (open, non-idempotent).
 - **Screen capture (WP-B).** `services.screenCapture`: `screenCapture.windows`, `.capture` (non-idempotent)
   (`screen-recording`); `.pick` (open, non-idempotent).
-- **Location (WP-C).** `services.location`: `location.current` (`location`).
+- **Location (WP-C).** `services.location`: `location.current` (`location`). Snapped to a fixed 5 km / 500 m grid, cached for
+  `maxAgeSeconds`, a new fix at most once a minute per plugin (`rateLimited`). `LocationLimits` gains `maxMaxAgeSeconds`,
+  `minRequestIntervalSeconds` and the cell sizes; a `LocationRequest` with no `precision` decodes as `.city`.
 - **Accessibility (WP-C).** `services.accessibility`: `accessibility.focused`, `.tree`, `.focusChanges` (`accessibility`).
-- **Presence (WP-C).** `services.presence`: `presence.state`, `.changes` (open).
-- **Bluetooth (WP-C).** `services.bluetooth`: `bluetooth.state`, `.scan` (`bluetooth`).
+  Read-only; secure fields and password managers redacted; `focusChanges` re-checked before every snapshot.
+  `AccessibilityLimits.minChangeIntervalSeconds`; an `AXTreeRequest` missing a field takes the initializer's default.
+- **Presence (WP-C).** `services.presence`: `presence.state`, `.changes` (open). `PresenceEvent` gains the kind constants
+  (`PresenceEvent.snapshot`, `.locked`, …); `PresenceLimits.maxIdleThresholdSeconds`; `ExtensionPayload.PresenceWatch`.
+- **Bluetooth (WP-C).** `services.bluetooth`: `bluetooth.state`, `.scan` (`bluetooth`). Filtered scans only, ids salted per
+  plugin. `BluetoothLimits.minScanSeconds` / `defaultScanSeconds`; `BluetoothScanRequest(serviceUUIDs:durationSeconds:)`
+  defaults the duration; `ExtensionPayload.BluetoothState` / `.BluetoothPeripherals`.
+- **Native streams (WP-C).** `accessibility.focusChanges` and `presence.changes` answer the opening call only once the first
+  item is on its way, so a refusal or 'host lacks' is the call's error, not an empty stream.
+- **Local network and input monitoring (WP-C).** No service, by design: see "Permissions with no service" in
+  `Documentation/AuthoringPlugins.md`.
 - **Notifications (WP-D).** `services.notifications`: `notifications.post` (non-idempotent), `.responses` (`notifications`);
   `.remove`, `.pending`, `.settings` (open).
 - **Files and folders (WP-D).** `services.folders`: `folders.stat`, `.list`, `.read`, `.watch`, `.create` (non-idempotent)

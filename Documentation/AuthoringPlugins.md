@@ -213,6 +213,94 @@ at most 500; `text` matches title, artist or album ignoring case and accents. Wo
 10 minutes, so a change can take that long to show. Never: file locations, play counts, ratings, skip counts or
 last-played dates (listening behaviour), artwork, writes, what is playing. Mac only.
 
+#### Context services: location, Bluetooth, accessibility, presence
+
+Work42 holds the macOS permission and does the reading; a refusal of any of these ids reads back with
+`PluginPermissionRefusal(error)` (`id`, `kind: .notDeclared | .denied`, `message`). A Work42 older than 3.7.0, or one without the
+service, answers 'host lacks' (`WidgetServiceError.hostLacks`). None of them can be reached from an iPad.
+
+**Location** (`services.location`, declare `location`). Where the Mac is, coarsely: a travel or weather widget's city and
+time zone. Never the exact point.
+
+```yaml
+permissions:
+  - name: location
+    reason: Shows the weather where you are.
+```
+```swift
+let fix = try await services.location.current(LocationRequest(precision: .city, includePlace: true))
+title = fix.place?.locality ?? "Here"
+zone = fix.place?.timeZone.flatMap(TimeZone.init(identifier:)) ?? .current
+```
+The answer is the centre of a fixed grid cell (`.city` about 5 km, `.neighbourhood` about 500 m), so repeated calls give the
+same point and cannot be averaged back to the true one; `accuracyMeters` is at least the cell. Work42 reuses its fix for
+`maxAgeSeconds` (default 600, at most 3,600) and takes a new one at most once a minute per plugin: a call that would need a
+new fix sooner throws `WidgetServiceError.rateLimited` (`isRateLimited`), an answer from the cache is free.
+`timeoutSeconds` is 1 to 30 (default 15). `place` (when `includePlace` is true) is the locality, country and time zone of the
+snapped point (and, before macOS 26, the region and country code); a failed lookup leaves it nil. Never: the exact point, a
+street or postcode, an updates stream, background tracking.
+
+**Bluetooth** (`services.bluetooth`, declare `bluetooth`). "Is a device of this kind nearby": a heart-rate strap, a room
+beacon, a device of the plugin's own vendor service.
+
+```swift
+let straps = try await services.bluetooth.scan(BluetoothScanRequest(serviceUUIDs: ["180D"], durationSeconds: 5))
+heartRateNearby = straps.contains { $0.rssi > -70 }
+```
+A scan must name 1 to 8 service UUIDs (16-bit `180D`, 32-bit or 128-bit); there is no wildcard scan. It runs 1 to 10 s, one at
+a time per plugin, and returns at most 50 peripherals, strongest first, each once (its strongest signal), naming only the
+services you asked for. `id` is opaque and different for every plugin, so two plugins cannot match up their sightings.
+`state()` is `poweredOn`, `poweredOff`, `unsupported` or `unauthorized` (it needs the permission too: reading it is what
+shows macOS's Bluetooth dialog). Never: manufacturer or service data, connecting, GATT reads or writes, background scans.
+
+**Accessibility** (`services.accessibility`, declare `accessibility`). "Explain, translate or reply to what I selected", and
+which app and document the person is in.
+
+```swift
+let focus = try await services.accessibility.focused()
+guard !focus.redacted, let text = focus.selectedText else { return }
+try await services.composer.attach(sourceLabel: focus.appName ?? "Selection", excerpt: String(text.prefix(80)), body: text)
+```
+Read-only: Work42 never presses, types, sets a value or posts an event for a plugin. `focused()` gives the frontmost app,
+its focused window's title and `file://` document, the focused element's role and title, and the selected text (at most
+10,000 characters). A secure text field never gives a value or a selection. Password managers, Keychain Access, the login
+window, SecurityAgent, the Passwords pane of System Settings and Work42's own windows answer `AXSnapshot(redacted: true)`
+with nothing else. `focusedWindowTree(_:)` walks the frontmost window only, at most 8 levels and 500 nodes, with values
+(at most 1,000 characters) only when `includeValues` is true; a redacted app throws. `focusChanges()` yields the current
+snapshot, then one per change of app, window or focused element, at most one a second, never with `selectedText` (ask
+`focused()` when you need it); turning the permission off ends it with the refusal. An app that does not answer within
+0.5 s throws "the focused app did not answer Accessibility in time".
+
+**Presence** (`services.presence`, nothing to declare). How long the person has been away and whether the screen is
+locked: pause a recording when they walk away, hold a notification while the screen is locked.
+
+```swift
+for try await event in services.presence.changes(idleThresholdSeconds: 300) {
+    if event.kind == PresenceEvent.becameIdle || event.kind == PresenceEvent.locked { await recorder.pause() }
+    if event.kind == PresenceEvent.becameActive || event.kind == PresenceEvent.unlocked { await recorder.resume() }
+}
+```
+`state()` gives `idleSeconds` (whole seconds, in 5 s steps), `isScreenLocked`, `isDisplayAsleep` and `isSessionActive` (false
+while another user is switched in). `changes` starts with a `snapshot`, then `locked`, `unlocked`, `displaySlept`,
+`displayWoke`, `becameIdle` (with the threshold, 60 s to 24 h) and `becameActive`, each once per change; a fast user switch
+arrives as a new `snapshot`. Never: key, mouse or modifier state, or anything finer than 5 s.
+
+#### Permissions with no service: local network and input monitoring
+
+A plugin may declare these ids, and `services.permissions` reads and requests them, but no Work42 call uses either, and
+`work42 plugin package` warns when one is declared.
+
+- **`local-network`.** macOS has no API that reads Local Network access: it is learnt only by trying (a connection to a LAN
+  address, or a Bonjour browse, which fails with `NWPath.UnsatisfiedReason.localNetworkDenied` once denied), and the first try
+  shows macOS's dialog. A Work42 proxy that talked to LAN devices for a plugin would let any plugin send requests to the
+  person's router, NAS and printers, far more than "reach devices on your network" says, and a browse-only service is no use
+  without the connection. A plugin extension is sandboxed with `com.apple.security.network.client`, so it opens its own
+  connections; macOS then asks for Local Network access itself the first time. Not verified yet: whether macOS attributes an
+  extension's LAN access to the extension or to Work42 (WOR-903 spike, see the PR). Until then, talk to your own LAN service
+  from the extension, and do not rely on Work42's `local-network` decision.
+- **`input-monitoring`.** Input Monitoring lets a process read every key and mouse event; any service over it is a
+  keylogger, so Work42 offers none. For "is the person at the Mac", use `services.presence`.
+
 - **`## Prerequisites`** in a skill is for configuration, not installation: exact, checkable steps the agent can
   verify; the skill is composed into every session that uses the plugin.
 - **Removal** deregisters first: the plugin's sessions become plain chat sessions (transcript, artifacts,
