@@ -98,7 +98,9 @@ private final class PopupSink {
 
     func adopt(_ popup: PolicyWebView) -> Bool {
         popups.append(popup)
-        popup.onClose = { [unowned self] in closed += 1 }
+        // Weak (WOR-917): WebKit keeps a closing popup alive and delivers `webViewDidClose` from its IPC queue, which
+        // can be after the test and this sink are gone. An unowned capture trapped the whole test process then.
+        popup.onClose = { [weak self] in self?.closed += 1 }
         return true
     }
 }
@@ -422,6 +424,8 @@ struct LinkPolicyTests {
         #expect(await rig.eventually { sink.popups.count == 1 })
         #expect(rig.requests.isEmpty)
         await rig.run("window.popup.close()")
+        // The close is delivered asynchronously; settle it here rather than in whichever test runs next.
+        #expect(await rig.eventually { sink.closed == 1 })
     }
 
     @Test("willOpenMenu applies the same customization to the real view")
