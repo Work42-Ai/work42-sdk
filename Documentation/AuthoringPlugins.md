@@ -155,7 +155,8 @@ permissions:
 ```swift
 let page = try await services.contacts.search(ContactQuery(email: sender, fields: [.name, .organization]))
 if let person = page.contacts.first { title = [person.givenName, person.familyName].compactMap { $0 }.joined(separator: " ") }
-// Whole book, a page at a time (stable order); `page.limited` is true when the person shared only some contacts.
+// Whole book, a page at a time (stable order). `page.limited` is for a share of the contacts, which macOS does not
+// have (it is iOS's), so on the Mac it is false.
 var cursor: String?
 repeat {
     let page = try await services.contacts.search(ContactQuery(fields: [.name, .emails], cursor: cursor, limit: 100))
