@@ -4,7 +4,7 @@
 // read-write folder), and the pick is the consent. Library reads are the bounded second path: paged metadata with no
 // location, faces or camera EXIF, thumbnails at most 512 px, exports re-encoded with every metadata dictionary stripped. An
 // asset only in iCloud is never downloaded silently. Reached as `services.photos` and `services.picker`; a host without them
-// answers 'host lacks'. (Scaffold: the shapes; WP-B implements them.)
+// answers 'host lacks'.
 
 import Foundation
 
@@ -144,7 +144,8 @@ nonisolated public extension WidgetPhotosService {
 }
 
 /// The system picker: the person picks, Work42 copies the picks into `directory` (the session folder or a declared
-/// read-write folder) and returns the copies. Needs no permission; runs from a widget shown on screen, one at a time.
+/// read-write folder) and returns the copies. Needs no permission; runs from a widget shown on screen, one at a time per
+/// plugin. A picker the person closes without choosing returns no files. `limit` is clamped to `PhotoLimits.maxPicks`.
 nonisolated public protocol WidgetPickerService: Sendable {
     func pickPhotos(limit: Int, directory: String) async throws -> [URL]
     /// `types` are uniform type identifiers (`public.pdf`); empty allows any file.

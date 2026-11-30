@@ -24,10 +24,21 @@ host that does not implement a service answers its calls with 'host lacks' (the 
 - **Media library (WP-A).** `services.mediaLibrary`: `mediaLibrary.playlists`, `.tracks` (`media-library`). Implemented:
   the proxy and the host dispatch; `mediaLibrary.playlists` answers `ExtensionPayload.MediaPlaylists`.
 - **Camera (WP-B).** `services.camera`: `camera.devices` (open), `.capturePhoto` (non-idempotent), `.scanCodes` (`camera`).
+  Implemented: the proxy methods, the `ExtensionPayload.CameraDevices`/`CameraScan`/`CameraCodes` payloads and
+  `dispatchCamera`. A still or a scan from a background agent is refused with `needsShownWidget` (a scope rule, after the
+  gate); `devices()` works from either. `CameraLimits.minSecondsBetweenCaptures` (2) and `.maxCapturesPerHour` (60) name
+  Work42's rate limit.
 - **Photos and the picker (WP-B).** `services.photos`: `photos.accessLevel`, `.albums`, `.assets`, `.thumbnail`, `.export`
-  (non-idempotent) (`photos`); `services.picker`: `picker.pickPhotos`, `.pickFiles` (open, non-idempotent).
+  (non-idempotent) (`photos`); `services.picker`: `picker.pickPhotos`, `.pickFiles` (open, non-idempotent). Implemented: the
+  proxy methods, the `ExtensionPayload.PhotoAccess`/`PhotoAlbums`/`PhotoThumbnail`/`PhotoExported`/`PickPhotos`/`PickFiles`/
+  `Picked` payloads and `dispatchPhotos`. A picker call from a background agent is refused with `needsShownWidget`; a picker
+  the person closes returns no files.
 - **Screen capture (WP-B).** `services.screenCapture`: `screenCapture.windows`, `.capture` (non-idempotent)
-  (`screen-recording`); `.pick` (open, non-idempotent).
+  (`screen-recording`); `.pick` (open, non-idempotent). Implemented: the proxy (a `.picker` target travels as
+  `screenCapture.pick`; the gated `.capture` refuses a picker target), `ExtensionPayload.ScreenWindows` and
+  `dispatchScreenCapture`; every call from a background agent is refused with `needsShownWidget`.
+  `ScreenCaptureLimits.minSecondsBetweenCaptures` (5) and `.maxCapturesPerHour` (60), and
+  `WidgetServiceError.captureCancelled(what:)` / `isCaptureCancelled` for a picker closed without a choice.
 - **Location (WP-C).** `services.location`: `location.current` (`location`). Snapped to a fixed 5 km / 500 m grid, cached for
   `maxAgeSeconds`, a new fix at most once a minute per plugin (`rateLimited`). `LocationLimits` gains `maxMaxAgeSeconds`,
   `minRequestIntervalSeconds` and the cell sizes; a `LocationRequest` with no `precision` decodes as `.city`.

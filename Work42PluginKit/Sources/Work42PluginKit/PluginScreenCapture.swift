@@ -3,7 +3,8 @@
 // Still images only, bounded in size, rate limited, from a widget shown on screen. Work42's own windows, windows that refuse
 // sharing and password managers are never captured. `ScreenCaptureTarget.picker` lets the person pick the window (macOS's
 // picker) and needs no permission: it travels as its own wire call, `screenCapture.pick`. Reached as
-// `services.screenCapture`; a host without it answers 'host lacks'. (Scaffold: the shapes; WP-B implements them.)
+// `services.screenCapture`; a host without it answers 'host lacks'. Closing the picker without a choice throws
+// `WidgetServiceError.captureCancelled`. Work42 shows "<Plugin> captured your screen" on the plugin's pill after every capture.
 
 import Foundation
 
@@ -12,6 +13,22 @@ nonisolated public enum ScreenCaptureLimits {
     public static let maxDimension = 1920
     public static let maxInlineBytes = 8 * 1024 * 1024
     public static let maxWindows = 200
+    /// Work42 allows one capture per plugin this often, and at most `maxCapturesPerHour` an hour; more is refused with
+    /// `WidgetServiceError.rateLimited`.
+    public static let minSecondsBetweenCaptures = 5
+    public static let maxCapturesPerHour = 60
+}
+
+public extension WidgetServiceError {
+    nonisolated static let captureCancelledPrefix = "cancelled: "
+
+    /// The person closed macOS's picker without choosing anything (SDK 3.7.0).
+    static func captureCancelled(what: String) -> WidgetServiceError {
+        WidgetServiceError(message: captureCancelledPrefix + "nothing was picked for \(what)",
+                           suggestion: "ask again when the person wants to share something")
+    }
+
+    var isCaptureCancelled: Bool { message.hasPrefix(Self.captureCancelledPrefix) }
 }
 
 nonisolated public struct ScreenWindow: Codable, Sendable, Equatable {

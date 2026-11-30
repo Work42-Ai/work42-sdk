@@ -397,6 +397,52 @@ Access, Passwords, SecurityAgent, loginwindow, Xcode, and Work42 itself. Refused
 `'core'/'dosc'`) (`AppleEventLimits.refusedEvents`). Reveal a file you saved with `folders.create(reveal: true)` instead of
 driving Finder.
 
+#### Camera, screen capture, photos and the picker (`services.camera`, `services.screenCapture`, `services.photos`, `services.picker`)
+
+Stills only, from a widget shown on screen. A background agent's capture or picker call is refused with
+`WidgetServiceError.needsShownWidget` (check `error.needsShownWidget`); `camera.devices()` works from either. After every
+capture Work42 shows "<Plugin> used the camera" or "<Plugin> captured your screen" on the plugin's pill for 5 s (with Show in
+Finder when it wrote a file); the plugin cannot word or hide it. Too many captures throw `WidgetServiceError.rateLimited`,
+which says when to try again (`error.isRateLimited`). A refusal of the permission reads with `PluginPermissionRefusal(error)`.
+
+**Prefer the picker.** `services.picker` needs no permission: the person picks, and Work42 copies the picks into
+`directory` (relative to the session folder, or a `~/…` folder declared `read-write` under `file_access`) and returns the
+copies. One picker at a time per plugin, never over a Work42 question; closing it returns `[]`.
+
+```swift
+let photos = try await services.picker.pickPhotos(limit: 3, directory: "attachments")   // [URL] in the session folder
+let pdfs = try await services.picker.pickFiles(types: ["com.adobe.pdf"], limit: 1, directory: "attachments")
+let shot = try await services.screenCapture.capture(ScreenCaptureRequest(target: .picker))  // the person picks the window
+```
+
+**Camera** (`camera`). `capturePhoto` takes one still (JPEG or HEIC, longer side `CameraLimits.defaultMaxDimension` 1280, at
+most 2048), returned as bytes (at most 4 MiB) or written into `directory`. `scanCodes(device:timeoutSeconds:)` looks for QR
+and bar codes for at most 15 s and returns only their text. Device ids differ per plugin. At most one capture or scan every
+2 s and 60 an hour. Never video, a preview stream, background capture or Desk View. No camera connected throws "no camera is
+connected" (one can be plugged in), not `unsupported`.
+
+**Screen capture** (`screen-recording`, except the picker). `windows()` lists on-screen app windows (at most 200);
+`capture(_:)` takes a still of `.window(id)`, `.display(id)` or `.picker` (JPEG or PNG, 1280 px by default, at most 1920;
+bytes at most 8 MiB, or a file in `directory`). Work42's own windows and password managers (1Password, Bitwarden, Keychain
+Access, Passwords, the login window) are never listed or captured, and a display still leaves them out. Closing the picker
+throws `WidgetServiceError.captureCancelled` (`error.isCaptureCancelled`). At most one capture every 5 s and 60 an hour.
+Never video or continuous capture; a plugin that wants text runs OCR on the image it was given.
+
+**Photos** (`photos`). `accessLevel()` says whether the person shared the whole library or some of it. `albums()` lists the
+person's own albums; `assets(_:)` pages metadata, newest first (50 by default, at most 200, `nextCursor`), with no location,
+faces or camera data. `thumbnail(id:maxDimension:)` is a JPEG of at most 512 px and 256 KiB; `export(_:)` writes a re-encoded
+JPEG (2048 px by default, at most 4096, at most 50 MB) with every metadata dictionary left out into `directory`, never over an
+existing file. A photo only in iCloud is refused as "not on this Mac" (Work42 never downloads it silently; the picker does,
+with the person's pick). No video export, no writes or deletes.
+
+```yaml
+permissions:
+  - name: camera
+    reason: Scans the QR code on a conference badge.
+  - name: screen-recording
+    reason: Attaches a still of the window you are talking about.
+```
+
 - **`## Prerequisites`** in a skill is for configuration, not installation: exact, checkable steps the agent can
   verify; the skill is composed into every session that uses the plugin.
 - **Removal** deregisters first: the plugin's sessions become plain chat sessions (transcript, artifacts,
