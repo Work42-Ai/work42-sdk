@@ -3,7 +3,7 @@
 // Work42 always puts the plugin's name in the subtitle, which the plugin cannot set, so a plugin can never pose as Work42 or
 // as another plugin. Ids are the plugin's own: `remove` and `pending` only ever see its notifications. A tap opens the
 // plugin's widget or one of its sessions, never a URL. No time-sensitive or critical alerts, no badge. Rate limited.
-// Reached as `services.notifications`; a host without it answers 'host lacks'. (Scaffold: the shapes; WP-D implements them.)
+// Reached as `services.notifications`; a host without it answers 'host lacks'.
 
 import Foundation
 
@@ -16,6 +16,10 @@ nonisolated public enum NotificationLimits {
     public static let maxScheduleSeconds = 7 * 24 * 3600
     public static let maxPerMinute = 10
     public static let maxPerDay = 100
+    /// A notification with the same title and body as one posted this many seconds ago is dropped (its id is returned).
+    public static let duplicateWindowSeconds = 60
+    /// The longest id, thread id or action id a plugin may give.
+    public static let maxIdLength = 200
 }
 
 nonisolated public struct PluginNotificationAction: Codable, Sendable, Equatable {

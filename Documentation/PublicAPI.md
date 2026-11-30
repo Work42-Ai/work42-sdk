@@ -28,6 +28,15 @@ Supported contracts include:
   `Reminder`, `ReminderQuery`, `ReminderPage`, `ReminderDraft`, `ReminderUpdate`, `ReminderLimits`) and
   `services.mediaLibrary` (`WidgetMediaLibraryService`, `MediaTrack`, `MediaPlaylist`, `MediaTrackQuery`,
   `MediaTrackPage`, `MediaLibraryLimits`)
+- files and folders (3.7.0): `WidgetFolderService` (`SessionServices.folders`), `FolderCreateRequest`,
+  `FolderCreateSource`, `FolderLimits`
+- notifications (3.7.0): `WidgetNotificationService` (`SessionServices.notifications`),
+  `PluginNotificationRequest`, `PluginNotificationAction`, `PluginNotificationResponse`,
+  `PluginNotificationSettings`, `NotificationLimits`
+- Apple Events (3.7.0): `AppleEventValue.insertionLocation`, `.examined`, `.comparison`, `.logical` with
+  `AppleEventInsertionLocation`, `AppleEventComparison`, `AppleEventLogical`, the helpers
+  `AppleEventValue.property(_:of:)`, `.every(_:of:)` and `AppleEventObjectSpecifier.whose(_:in:_:)`, and
+  `AppleEventLimits.refusedTargets`, `refusedEvents` and `refusal(for:)`
 
 ## Work42UI
 
