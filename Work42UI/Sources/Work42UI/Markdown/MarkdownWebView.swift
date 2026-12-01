@@ -252,9 +252,26 @@ struct MarkdownWebView: PlatformViewRepresentable {
         context.coordinator.trailingHTML = trailingHTML
         context.coordinator.themeScope = themeScope
         context.coordinator.load(webView, text: text, dark: colorScheme == .dark)
-        // Its highlights are shared with the session's others, and theirs drawn here (WOR-773 §6).
-        context.coordinator.shared = SharedSelectionWebSurface(webView: webView, place: context.environment.sharedSelectionPlace)
+        // Comments, dictation and shared highlights go through the page's seam (WOR-936 G): its highlights are shared with the
+        // session's others, and theirs drawn here (WOR-773 §6).
+        let seam = TextCommentSeam(environment: context.environment)
+        context.coordinator.seam = seam
+        configureSeam(seam, coordinator: context.coordinator)
+        context.coordinator.shared = seam.share(web: webView)
         return webView
+    }
+
+    /// The page's capsule opens the host's composer (`onAddComment`); only a document the host names (`Work42MarkdownDocument`)
+    /// publishes its selection for dictation itself. A plugin's own `MarkdownPreview` keeps doing what it wires.
+    private func configureSeam(_ seam: TextCommentSeam, coordinator: Coordinator) {
+        seam.allowsWidgetComments = false
+        seam.drawsCapsule = commentsEnabled
+        seam.onCapsule = { [weak coordinator] view, anchor, selection in
+            guard let coordinator, let web = view as? WKWebView else { return }
+            web.evaluateJavaScript("(function(){var s=window.getSelection(); if(s){ s.removeAllRanges(); }})()", completionHandler: nil)
+            let lines = selection.lines ?? 1...1
+            coordinator.onAddComment?(web, anchor, lines.lowerBound, lines.upperBound, selection.excerpt)
+        }
     }
 
     private func updateWebView(_ webView: WKWebView, context: Context) {
@@ -272,7 +289,10 @@ struct MarkdownWebView: PlatformViewRepresentable {
         context.coordinator.onArtifactExpand = onArtifactExpand
         context.coordinator.trailingHTML = trailingHTML
         context.coordinator.themeScope = themeScope
-        context.coordinator.shared?.place = context.environment.sharedSelectionPlace
+        if let seam = context.coordinator.seam {
+            seam.update(environment: context.environment)
+            configureSeam(seam, coordinator: context.coordinator)
+        }
         context.coordinator.reloadIfNeeded(webView, text: text, dark: colorScheme == .dark)
         // Comment-only changes update the marks in place (no reload, so scroll +
         // any live selection survive).
@@ -289,9 +309,8 @@ struct MarkdownWebView: PlatformViewRepresentable {
     }
 
     private static func dismantleWebView(_ webView: WKWebView, coordinator: Coordinator) {
-        coordinator.shared?.detach()
+        coordinator.seam?.detach()
         coordinator.shared = nil
-        coordinator.hideCapsule(animated: false)
         webView.configuration.userContentController.removeScriptMessageHandler(forName: Coordinator.messageName)
         webView.configuration.userContentController.removeScriptMessageHandler(forName: Coordinator.heightMessageName)
         webView.configuration.userContentController.removeScriptMessageHandler(forName: Coordinator.bridgeMessageName)
@@ -303,7 +322,9 @@ struct MarkdownWebView: PlatformViewRepresentable {
     public final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         static let messageName = "w42comment"
         static let heightMessageName = "w42height"
-        /// The page's part in sharing highlights.
+        /// The page's way to comments, dictation and the shared highlights.
+        var seam: TextCommentSeam?
+        /// The page's part in sharing highlights (made by the seam; nil when it does not share).
         var shared: SharedSelectionWebSurface?
 
         /// ResizeObserver → height messages so the host can auto-size the
@@ -480,60 +501,11 @@ struct MarkdownWebView: PlatformViewRepresentable {
 
         // MARK: Native comment capsule
 
-        #if canImport(AppKit)
-        /// The add-comment capsule currently drawn over the web view, and the selection it is for.
-        private(set) var capsuleHost: NSHostingView<Work42CommentCapsule>?
-        private var capsuleSelection: (startLine: Int, endLine: Int, excerpt: String)?
-
-        /// Show (or move) the native capsule at `selection` (a rect in the web view's coordinates).
-        /// A new capsule is built each time, so its label starts closed and it pops in fresh.
-        func showCapsule(on web: WKWebView, selection: CGRect, startLine: Int, endLine: Int, excerpt: String) {
-            let frame = MarkdownCommentCapsulePlacement.frame(selection: selection, container: web.bounds.size)
-            if let host = capsuleHost, host.superview === web {
-                capsuleSelection = (startLine, endLine, excerpt)
-                host.frame = frame
-                return
-            }
-            hideCapsule(animated: false)
-            // After the hide above, which clears the selection it was showing.
-            capsuleSelection = (startLine, endLine, excerpt)
-            let host = NSHostingView(rootView: Work42CommentCapsule(label: "Comment") { [weak self] in
-                self?.commitCapsule()
-            })
-            host.frame = frame
-            web.addSubview(host)
-            capsuleHost = host
+        /// The page's live selection changed (nil: cleared). The seam publishes it for dictation (a document's) and draws the native
+        /// 42 capsule at it (`Work42CommentCapsule`, WOR-216) when the comment layer is on; a click opens the host's composer.
+        func selectionChanged(_ selection: TextCommentSelection?, in web: WKWebView) {
+            seam?.selectionChanged(selection, in: commentsEnabled ? web : nil)
         }
-
-        /// Remove the capsule (a short fade), keeping the page's selection.
-        func hideCapsule(animated: Bool = true) {
-            capsuleSelection = nil
-            guard let host = capsuleHost else { return }
-            capsuleHost = nil
-            guard animated else { host.removeFromSuperview(); return }
-            NSAnimationContext.runAnimationGroup({ context in
-                context.duration = 0.14
-                host.animator().alphaValue = 0
-            }, completionHandler: { host.removeFromSuperview() })
-        }
-
-        /// The capsule was clicked: start the add-comment flow for its selection, anchored at the capsule.
-        func commitCapsule() {
-            guard let host = capsuleHost, let web = host.superview as? WKWebView,
-                  let selection = capsuleSelection else { return }
-            let anchor = host.frame
-            hideCapsule()
-            web.evaluateJavaScript("(function(){var s=window.getSelection(); if(s){ s.removeAllRanges(); }})()", completionHandler: nil)
-            onAddComment?(web, anchor, selection.startLine, selection.endLine, selection.excerpt)
-        }
-        #else
-        // The floating add-comment capsule is a macOS affordance; iPadOS comments go through the
-        // host's own UI, so these are no-ops there.
-        private var capsuleSelection: (startLine: Int, endLine: Int, excerpt: String)?
-        func showCapsule(on web: WKWebView, selection: CGRect, startLine: Int, endLine: Int, excerpt: String) {}
-        func hideCapsule(animated: Bool = true) { capsuleSelection = nil }
-        func commitCapsule() {}
-        #endif
 
         // MARK: Script messages (add / view comment)
 
@@ -588,24 +560,30 @@ struct MarkdownWebView: PlatformViewRepresentable {
                   let dict = message.body as? [String: Any],
                   let type = dict["type"] as? String,
                   let web = message.webView else { return }
+            handle(type: type, dict, in: web)
+        }
+
+        /// One message of the comment script (`w42comment`).
+        func handle(type: String, _ dict: [String: Any], in web: WKWebView) {
             // The selection cleared: hide the capsule and tell the host (dictation-to-comment).
-            if type == "select-clear" { hideCapsule(); onSelectionCleared?(); return }
+            if type == "select-clear" { selectionChanged(nil, in: web); onSelectionCleared?(); return }
             // The page scrolled: only the capsule goes; the selection is still there.
-            if type == "capsule-hide" { hideCapsule(); return }
+            if type == "capsule-hide" { seam?.hideCapsule(); return }
             // A live selection: publish it for dictation-to-comment, and show the native capsule at it.
             if type == "select" {
                 let s = (dict["startLine"] as? NSNumber)?.intValue ?? 1
                 let e = (dict["endLine"] as? NSNumber)?.intValue ?? s
                 let excerpt = dict["excerpt"] as? String ?? ""
                 onSelectionChanged?(s, e, excerpt)
-                if commentsEnabled, let r = dict["rect"] as? [String: Any] {
+                var viewRect = CGRect.zero
+                if let r = dict["rect"] as? [String: Any] {
                     let x = (r["x"] as? NSNumber)?.doubleValue ?? 0
                     let y = (r["y"] as? NSNumber)?.doubleValue ?? 0
                     let w = (r["w"] as? NSNumber)?.doubleValue ?? 0
                     let h = (r["h"] as? NSNumber)?.doubleValue ?? 0
-                    let viewRect = Self.viewRect(x: x, y: y, w: w, h: h, in: web)
-                    showCapsule(on: web, selection: viewRect, startLine: s, endLine: e, excerpt: excerpt)
+                    viewRect = Self.viewRect(x: x, y: y, w: w, h: h, in: web)
                 }
+                selectionChanged(TextCommentSelection(excerpt: excerpt, lines: s...max(s, e), rect: viewRect), in: web)
                 return
             }
             guard let rectDict = dict["rect"] as? [String: Any] else { return }

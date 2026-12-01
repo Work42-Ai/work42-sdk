@@ -106,8 +106,10 @@ public struct CommentComposerPopover: View {
             // push-to-talk commits the transcript as the comment (reusing the
             // caller's `onCommit`) instead of typing. One hook, every surface
             // that opens this popover (spec, code, testing plan, diff, markdown,
-            // artifact, PR) gets it for free.
-            AnnotationRegistry.shared.present(CommentableSelection(
+            // artifact, PR) gets it for free. The others see this person writing a
+            // comment on their highlight: the typing dots on their dart (WOR-773 §6).
+            // Both through the text seam (WOR-936 G).
+            TextCommentSeam.composerOpened(CommentableSelection(
                 sourceLabel: sourceLabel,
                 excerpt: excerpt,
                 screenRect: nil,
@@ -116,12 +118,9 @@ public struct CommentComposerPopover: View {
                     onCommit(body)
                 }
             ), in: windowID)
-            // The others see this person writing a comment on their highlight: the typing dots on their dart (WOR-773 §6).
-            SharedSelectionHub.shared.setActivity(.typing)
         }
         .onDisappear {
-            AnnotationRegistry.shared.clear(in: windowID)
-            SharedSelectionHub.shared.endActivity(.typing)
+            TextCommentSeam.composerClosed(in: windowID)
         }
     }
 

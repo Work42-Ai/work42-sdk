@@ -464,6 +464,20 @@ permissions:
   storage and layout kept, minus the plugin's widgets), its widgets leave every session, and only then are its
   session types, workflows, widgets and skills deleted.
 
+## Text: comments, dictation and shared highlights (SDK 3.9.0)
+
+Show text with Work42 components: `Work42MarkdownDocument`, `MarkdownPreview`, `Work42MarkdownText`, `CodePanel`
+(`CodePanel(title:code:commentKey:)` or `CodePanelCode`) and `BrowserSurface`. They get highlight-to-comment (the 42
+capsule and its composer), the comment in the session's strip, dictation-to-comment and, where the widget is shared, the
+others' highlights, identically in process and in an extension. Plain `Text` selection (`.textSelection(.enabled)`) and raw
+web views (`WebSectionView`, your own `WKWebView`) get none of it.
+
+- `Work42MarkdownText` and `CodePanel`'s code are selectable and commentable everywhere. Pass `commentKey:` (a stable,
+  session-scoped key such as `"qa/report"`) to anchor comments to the selected lines and mark the lines that have one;
+  without it a selection comments on the widget. Links in `Work42MarkdownText` stay clickable.
+- Browser-based widgets share no highlights between people; their comments work as in the Browser.
+- A personal widget's text shares no highlights either (what each person sees in it is their own).
+
 ## Browser-based widgets (SDK 3.8.0)
 
 A widget that shows web pages conforms to `Work42HostBrowserWidget`, places a `BrowserSurface` in its own SwiftUI, and

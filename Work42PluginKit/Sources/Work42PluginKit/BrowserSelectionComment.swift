@@ -31,7 +31,7 @@ import AppKit
 #else
 import UIKit
 #endif
-import Work42UI
+@_spi(Work42Host) import Work42UI
 
 @MainActor
 struct BrowserSelectionCommentLayer: ViewModifier {
@@ -63,8 +63,16 @@ struct BrowserSelectionCommentLayer: ViewModifier {
     @State private var selectionPageTitle: String?
     @State private var hasSelection = false
     @State private var showingComposer = false
-    /// The window the browser is in: its selection belongs to that window, never another's (WOR-752).
-    @Environment(\.windowFocusID) private var windowID
+    /// The browser's way to dictation, through the text seam (WOR-936 G): in the window the browser is in, never another's (WOR-752).
+    @TextCommentEnvironment private var comments
+
+    /// Browsers share no highlights between people, like the built-in Browser (Yan, 2026-12-01): the seam is made with `shares: false`.
+    /// Its selection is the window's, whichever instance of this (often rebuilt) modifier made it, so it names no owner.
+    private var seam: TextCommentSeam {
+        let seam = comments.seam(shares: false)
+        seam.owner = nil
+        return seam
+    }
 
     func body(content: Content) -> some View {
         content
@@ -139,12 +147,12 @@ struct BrowserSelectionCommentLayer: ViewModifier {
                 // enclosing widget card via outermostSurfaceScreenFrame. A
                 // concrete rect makes this robust to the push-to-talk keyWindow
                 // race (the same fix the code editor uses).
-                AnnotationRegistry.shared.present(CommentableSelection(
+                seam.publish(CommentableSelection(
                     sourceLabel: provisionalLabel(),
                     excerpt: text,
                     screenRect: webViewScreenRect(),
                     makeComment: { body in submit(body: body) }
-                ), in: windowID)
+                ))
             }
         }
     }
@@ -184,7 +192,7 @@ struct BrowserSelectionCommentLayer: ViewModifier {
         selectionPageURL = nil
         selectionPageTitle = nil
         showingComposer = false
-        AnnotationRegistry.shared.clear(in: windowID)
+        seam.withdraw()
     }
 
     // MARK: - Labels

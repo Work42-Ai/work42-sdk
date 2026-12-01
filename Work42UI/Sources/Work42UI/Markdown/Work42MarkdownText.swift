@@ -43,13 +43,18 @@ public struct Work42ParsedMarkdown: @unchecked Sendable {
     }
 }
 
-/// Renders markdown with the Work42 theme.
+/// Renders markdown with the Work42 theme. The text is selectable and commentable (SDK 3.9.0): a selection gets the 42 capsule, a
+/// comment in the session's strip, dictation-to-comment and, in a shared widget, the others' highlights. With a `commentKey` the
+/// comment is anchored to the selected source lines and the lines with comments are marked; without, it is a comment on the widget.
+/// Links stay clickable.
 ///
 ///     Work42MarkdownText(report)                       // plugin default
 ///     Work42MarkdownText(report, theme: .flow42)
+///     Work42MarkdownText(report, commentKey: "qa/report")
 public struct Work42MarkdownText: View {
     private enum Source {
-        case text(String)
+        /// The plugin form: selectable prose through the text seam (WOR-936 G).
+        case selectable(SelectableMarkdownSource)
         case parsed(MarkdownContent)
     }
 
@@ -59,7 +64,13 @@ public struct Work42MarkdownText: View {
     private let resolvesLocalFileImages: Bool
 
     public init(_ markdown: String, theme: Work42MarkdownTheme = .work42) {
-        self.source = .text(markdown)
+        self.init(markdown, theme: theme, commentKey: nil)
+    }
+
+    /// - Parameter commentKey: a stable, session-scoped key for what is being commented on (`"qa/report"`): comments are anchored to
+    ///   the selected lines and kept apart from any other text's. Nil: a selection comments on the widget.
+    public init(_ markdown: String, theme: Work42MarkdownTheme = .work42, commentKey: String? = nil) {
+        self.source = .selectable(SelectableMarkdownSource(text: markdown, commentKey: commentKey))
         self.theme = theme
         self.bodyFontSize = nil
         self.resolvesLocalFileImages = false
@@ -83,12 +94,27 @@ public struct Work42MarkdownText: View {
     @ViewBuilder
     private var base: some View {
         switch source {
-        case .text(let text): Markdown(text).markdownTheme(theme.markdownUITheme)
+        case .selectable(let document): Markdown(document.text).markdownTheme(theme.markdownUITheme)
         case .parsed(let content): Markdown(content).markdownTheme(theme.markdownUITheme)
         }
     }
 
     public var body: some View {
+        switch source {
+        case .selectable(let document):
+            #if canImport(AppKit)
+            SelectableMarkdownText(document: document, theme: theme)
+            #else
+            // iPadOS shows no plugin widget of its own: plain selection, as the host's own markdown there.
+            base.textSelection(.enabled)
+            #endif
+        case .parsed:
+            hostBody
+        }
+    }
+
+    @ViewBuilder
+    private var hostBody: some View {
         if let size = bodyFontSize {
             if resolvesLocalFileImages {
                 base
@@ -110,6 +136,77 @@ public struct Work42MarkdownText: View {
         }
     }
 }
+
+// MARK: - Selectable
+
+/// What a plugin's `Work42MarkdownText` shows: one box, so the view keeps the size it had before it could comment.
+final class SelectableMarkdownSource: @unchecked Sendable {
+    let text: String
+    let commentKey: String?
+
+    init(text: String, commentKey: String?) {
+        self.text = text
+        self.commentKey = commentKey
+    }
+}
+
+#if canImport(AppKit)
+/// A plugin's markdown as selectable prose (`Work42SelectableProse`, one text view per run of prose, so a drag selects across
+/// paragraphs), its code blocks as commentable `CodePanel`s, and the blocks prose cannot draw (images, raw HTML) as before. Every
+/// selection goes through the text seam; links open through `openURL`, as MarkdownUI opened them.
+struct SelectableMarkdownText: View {
+    let document: SelectableMarkdownSource
+    let theme: Work42MarkdownTheme
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let segments = LocatedMarkdownCache.shared.segments(document.text)
+        TextCommentsReader { comments in
+            let marked = TextCommentSeam.ranges(commentKey: document.commentKey, environment: comments)
+                .map { $0.startLine...max($0.startLine, $0.endLine) }
+            VStack(alignment: .leading, spacing: ChatMetrics.paragraphSpacing) {
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, located in
+                    switch located.segment {
+                    case .prose(let text):
+                        Work42SelectableProse(
+                            text, comments: .init(commentKey: document.commentKey, lineMap: .attributes, marked: marked),
+                            onOpenLink: { openURL($0) })
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    case .code(let language, let code):
+                        CodePanel(title: language ?? "code", copyText: code) {
+                            CodePanelCode(code, commentKey: document.commentKey, firstLine: located.firstLine ?? 1)
+                        }
+                    case .markdown(let source):
+                        Markdown(source).markdownTheme(theme.markdownUITheme)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// Parsed segments by text, so a body that is built again does not parse again.
+@MainActor
+final class LocatedMarkdownCache {
+    static let shared = LocatedMarkdownCache(capacity: 128)
+
+    private let capacity: Int
+    private var entries: [String: [Work42MarkdownSegments.Located]] = [:]
+    private var order: [String] = []
+
+    init(capacity: Int) { self.capacity = max(capacity, 1) }
+
+    func segments(_ text: String) -> [Work42MarkdownSegments.Located] {
+        if let hit = entries[text] { return hit }
+        let parsed = Work42MarkdownSegments.located(text, bodyFontSize: ChatMetrics.bodyFontSize)
+        entries[text] = parsed
+        order.append(text)
+        while order.count > capacity { entries[order.removeFirst()] = nil }
+        return parsed
+    }
+}
+#endif
 
 // MARK: - LocalFileImageProvider
 

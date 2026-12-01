@@ -44,6 +44,18 @@ public enum Work42MarkdownSegments {
 
     /// Splits `markdown` into segments. Prose is styled for `bodyFontSize` the way `MarkdownUI.Theme.work42` styles it.
     public static func split(_ markdown: String, bodyFontSize: CGFloat) -> [Work42MarkdownSegment] {
+        located(markdown, bodyFontSize: bodyFontSize).map(\.segment)
+    }
+
+    /// A segment and the source line it starts at: a code block's first line of code, a markdown block's first line. Prose carries
+    /// its lines in the text itself (`.work42SourceLines`), paragraph by paragraph.
+    struct Located {
+        var segment: Work42MarkdownSegment
+        var firstLine: Int?
+    }
+
+    /// `split`, with where each segment is in `markdown` (the lines a comment on it anchors to).
+    static func located(_ markdown: String, bodyFontSize: CGFloat) -> [Located] {
         #if canImport(AppKit)
         cmark_gfm_core_extensions_ensure_registered()
         guard let parser = cmark_parser_new(CMARK_OPT_SOURCEPOS) else { return fallback(markdown) }
@@ -68,12 +80,87 @@ public enum Work42MarkdownSegments {
         #else
         // iPadOS has no TextKit table/quote-bar blocks: its own builder keeps prose selectable and hands tables to
         // Work42MarkdownText (Work42SelectableMarkdown+iOS.swift).
-        return IOSMarkdownSegments.split(markdown, bodyFontSize: bodyFontSize)
+        return IOSMarkdownSegments.split(markdown, bodyFontSize: bodyFontSize).map { Located(segment: $0) }
         #endif
     }
 
-    private static func fallback(_ markdown: String) -> [Work42MarkdownSegment] {
-        markdown.isEmpty ? [] : [.markdown(markdown)]
+    private static func fallback(_ markdown: String) -> [Located] {
+        markdown.isEmpty ? [] : [Located(segment: .markdown(markdown), firstLine: 1)]
+    }
+}
+
+extension NSAttributedString.Key {
+    /// The 1-based source lines a run of prose came from, as an `NSValue` range (location: first line, length: line count). Set on
+    /// every paragraph `Work42MarkdownSegments` builds, so a selection in the prose knows the lines a comment on it anchors to.
+    static let work42SourceLines = NSAttributedString.Key("work42.sourceLines")
+}
+
+/// How a selectable text's characters map to the lines of its source, for comments anchored to lines.
+enum ProseLineMap: Equatable {
+    /// Prose from `Work42MarkdownSegments`: each paragraph says its lines (`.work42SourceLines`).
+    case attributes
+    /// Code: its first line is `firstLine`, one source line per line of text.
+    case code(firstLine: Int)
+
+    /// The source lines `range` of `text` covers.
+    func lines(of range: NSRange, in text: NSAttributedString) -> ClosedRange<Int>? {
+        let length = text.length
+        guard range.location != NSNotFound, range.length > 0, NSMaxRange(range) <= length else { return nil }
+        switch self {
+        case .attributes:
+            var low = Int.max, high = Int.min
+            text.enumerateAttribute(.work42SourceLines, in: range) { value, _, _ in
+                guard let lines = (value as? NSValue)?.rangeValue, lines.length > 0 else { return }
+                low = min(low, lines.location)
+                high = max(high, lines.location + lines.length - 1)
+            }
+            return low <= high ? low...high : nil
+        case .code(let firstLine):
+            let ns = text.string as NSString
+            let before = Self.newlines(in: ns, upTo: range.location)
+            let through = Self.newlines(in: ns, upTo: NSMaxRange(range) - 1)
+            return (firstLine + before)...(firstLine + through)
+        }
+    }
+
+    /// The characters of `text` on any of `lines`.
+    func characters(on lines: [ClosedRange<Int>], in text: NSAttributedString) -> [NSRange] {
+        guard !lines.isEmpty, text.length > 0 else { return [] }
+        func marked(_ span: ClosedRange<Int>) -> Bool { lines.contains { $0.overlaps(span) } }
+        var out: [NSRange] = []
+        switch self {
+        case .attributes:
+            text.enumerateAttribute(.work42SourceLines, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+                guard let span = (value as? NSValue)?.rangeValue, span.length > 0,
+                      marked(span.location...(span.location + span.length - 1)) else { return }
+                out.append(range)
+            }
+        case .code(let firstLine):
+            let ns = text.string as NSString
+            var line = firstLine, start = 0
+            while start <= ns.length {
+                let end = ns.range(of: "\n", range: NSRange(location: start, length: ns.length - start)).location
+                let stop = end == NSNotFound ? ns.length : end
+                if stop > start, marked(line...line) { out.append(NSRange(location: start, length: stop - start)) }
+                guard end != NSNotFound else { break }
+                start = end + 1
+                line += 1
+            }
+        }
+        return out
+    }
+
+    private static func newlines(in text: NSString, upTo location: Int) -> Int {
+        guard location > 0 else { return 0 }
+        var count = 0, index = 0
+        let limit = min(location, text.length)
+        while index < limit {
+            let found = text.range(of: "\n", range: NSRange(location: index, length: limit - index)).location
+            guard found != NSNotFound else { break }
+            count += 1
+            index = found + 1
+        }
+        return count
     }
 }
 
@@ -104,7 +191,7 @@ private struct BlockContext {
 private final class ProseBuilder {
     private let lines: [Substring]
     private let bodySize: CGFloat
-    private var segments: [Work42MarkdownSegment] = []
+    private var segments: [Work42MarkdownSegments.Located] = []
     private let current = NSMutableAttributedString()
     private let accent = NSColor(DT.systemAccent)
     private static let markerWidth: CGFloat = 22
@@ -123,9 +210,11 @@ private final class ProseBuilder {
             let info = Self.fenceInfo(node)
             var code = Self.literal(node)
             while code.hasSuffix("\n") { code.removeLast() }
-            segments.append(.code(language: info, code: code))
+            segments.append(.init(segment: .code(language: info, code: code), firstLine: Self.firstCodeLine(node)))
         case "table":
+            let start = current.length
             appendTable(node)
+            stampLines(of: node, from: start)
         case "html_block", "footnote_definition":
             flush()
             appendSource(of: node)
@@ -134,12 +223,14 @@ private final class ProseBuilder {
                 flush()
                 appendSource(of: node)
             } else {
+                let start = current.length
                 appendBlock(node, BlockContext(color: .labelColor), marker: nil, markerIndent: 0)
+                stampLines(of: node, from: start)
             }
         }
     }
 
-    func finish() -> [Work42MarkdownSegment] {
+    func finish() -> [Work42MarkdownSegments.Located] {
         flush()
         return segments
     }
@@ -149,7 +240,7 @@ private final class ProseBuilder {
         while current.length > 0, current.string.hasSuffix("\n") {
             current.deleteCharacters(in: NSRange(location: current.length - 1, length: 1))
         }
-        if current.length > 0 { segments.append(.prose(NSAttributedString(attributedString: current))) }
+        if current.length > 0 { segments.append(.init(segment: .prose(NSAttributedString(attributedString: current)))) }
         current.deleteCharacters(in: NSRange(location: 0, length: current.length))
     }
 
@@ -157,7 +248,35 @@ private final class ProseBuilder {
         let start = max(Int(cmark_node_get_start_line(node)), 1)
         let end = min(max(Int(cmark_node_get_end_line(node)), start), lines.count)
         guard start <= end else { return }
-        segments.append(.markdown(lines[(start - 1)..<end].joined(separator: "\n")))
+        segments.append(.init(segment: .markdown(lines[(start - 1)..<end].joined(separator: "\n")), firstLine: start))
+    }
+
+    // MARK: Source lines
+
+    /// `node`'s source lines, as `.work42SourceLines` holds them.
+    private static func linesValue(_ node: CmarkNode) -> NSValue {
+        let start = max(Int(cmark_node_get_start_line(node)), 1)
+        let end = max(Int(cmark_node_get_end_line(node)), start)
+        return NSValue(range: NSRange(location: start, length: end - start + 1))
+    }
+
+    /// Gives the text appended since `location` that says no lines of its own (list markers, gaps) the lines of `node`.
+    private func stampLines(of node: CmarkNode, from location: Int) {
+        guard current.length > location else { return }
+        var bare: [NSRange] = []
+        current.enumerateAttribute(.work42SourceLines, in: NSRange(location: location, length: current.length - location)) { value, range, _ in
+            if value == nil { bare.append(range) }
+        }
+        let value = Self.linesValue(node)
+        for range in bare { current.addAttribute(.work42SourceLines, value: value, range: range) }
+    }
+
+    /// The source line of a code block's first line of code: after its opening fence when it has one.
+    private static func firstCodeLine(_ node: CmarkNode) -> Int {
+        let start = max(Int(cmark_node_get_start_line(node)), 1)
+        var length: Int32 = 0, offset: Int32 = 0
+        var character: CChar = 0
+        return cmark_node_get_fenced(node, &length, &offset, &character) != 0 ? start + 1 : start
     }
 
     // MARK: Tables
@@ -204,6 +323,10 @@ private final class ProseBuilder {
                 if piece.length == 0 { piece.append(NSAttributedString(string: " ", attributes: attributes(for: inline))) }
                 piece.append(NSAttributedString(string: "\n", attributes: attributes(for: inline)))
                 piece.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: piece.length))
+                // A row is one source line: each of its cells says it.
+                if let rowNode = c < cells.count ? cells[c] : cells.first {
+                    piece.addAttribute(.work42SourceLines, value: Self.linesValue(rowNode), range: NSRange(location: 0, length: piece.length))
+                }
                 current.append(piece)
             }
         }
@@ -269,6 +392,7 @@ private final class ProseBuilder {
                 .foregroundColor: ctx.color,
                 .backgroundColor: NSColor.labelColor.withAlphaComponent(0.06),
                 .paragraphStyle: style,
+                .work42SourceLines: Self.linesValue(node),
             ]))
         default:
             // Tables, raw HTML and anything else inside a list item or quote: keep the source text, never drop it.
@@ -279,6 +403,7 @@ private final class ProseBuilder {
                 current.append(NSAttributedString(string: source + "\n", attributes: [
                     .font: NSFont.systemFont(ofSize: bodySize), .foregroundColor: ctx.color,
                     .paragraphStyle: paragraphStyle(ctx, before: 0, after: ctx.spacingAfter),
+                    .work42SourceLines: Self.linesValue(node),
                 ]))
             }
         }
@@ -350,6 +475,7 @@ private final class ProseBuilder {
         piece.append(NSAttributedString(string: "\n", attributes: attributes(for: style)))
         let paragraph = paragraphStyle(ctx, before: before, after: after, markerIndent: marker == nil ? nil : markerIndent)
         piece.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: piece.length))
+        piece.addAttribute(.work42SourceLines, value: Self.linesValue(node), range: NSRange(location: 0, length: piece.length))
         current.append(piece)
     }
 
@@ -574,6 +700,24 @@ public struct Work42SelectableProse: NSViewRepresentable {
         self.text = text
         self.onOpenLink = onOpenLink
         self.onSelectionChange = onSelectionChange
+        self.comments = nil
+    }
+
+    /// How a Work42 text component (`Work42MarkdownText`, `CodePanel`) comments on this text: its selection gets the capsule, a
+    /// comment and dictation through the seam, anchored to lines with `commentKey`, and the lines with comments are marked.
+    struct Comments: Equatable {
+        var commentKey: String?
+        var lineMap: ProseLineMap
+        var marked: [ClosedRange<Int>]
+    }
+
+    private let comments: Comments?
+
+    init(_ text: NSAttributedString, comments: Comments, onOpenLink: ((URL) -> Void)? = nil) {
+        self.text = text
+        self.onOpenLink = onOpenLink
+        self.onSelectionChange = nil
+        self.comments = comments
     }
 
     public func makeCoordinator() -> Coordinator { Coordinator() }
@@ -582,33 +726,54 @@ public struct Work42SelectableProse: NSViewRepresentable {
         let view = SelectableProseTextView()
         view.delegate = context.coordinator
         context.coordinator.view = view
-        // Its highlights are shared with the session's others, and theirs drawn here (WOR-773 §6).
-        context.coordinator.shared = SharedSelectionTextSurface(host: view)
+        // Comments, dictation and shared highlights go through the seam (WOR-936 G): its highlights are shared with the session's
+        // others, and theirs drawn here (WOR-773 §6).
+        let seam = TextCommentSeam(environment: context.environment)
+        context.coordinator.seam = seam
+        context.coordinator.shared = seam.share(text: view)
         configure(view, context: context)
         view.setProse(text, styler: context.environment.markdownInlineCodeStyler.resolve, dark: context.environment.colorScheme == .dark)
+        context.coordinator.applyMarks()
         return view
     }
 
     public func updateNSView(_ view: SelectableProseTextView, context: Context) {
         configure(view, context: context)
         view.setProse(text, styler: context.environment.markdownInlineCodeStyler.resolve, dark: context.environment.colorScheme == .dark)
+        context.coordinator.applyMarks()
         context.coordinator.shared?.layoutChanged()
     }
 
     public static func dismantleNSView(_ view: SelectableProseTextView, coordinator: Coordinator) {
-        coordinator.shared?.detach()
+        coordinator.seam?.detach()
+        coordinator.seam = nil
         coordinator.shared = nil
     }
 
+    /// The width SwiftUI proposes; with none (an ideal size), the text's own width up to 600, and as narrow as it is asked to be, so
+    /// a stack or a narrow panel can always fit it (WOR-937: a fixed 600 overflowed a 340 pt `CodePanel`).
     public func sizeThatFits(_ proposal: ProposedViewSize, nsView view: SelectableProseTextView, context: Context) -> CGSize? {
-        let width = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 600
+        let width: CGFloat
+        switch proposal.width {
+        case .some(let proposed) where proposed.isFinite && proposed > 0: width = proposed
+        case .some(let proposed) where proposed <= 0: return CGSize(width: 0, height: view.height(forWidth: min(view.naturalWidth(), 600)))
+        default: width = max(1, min(view.naturalWidth(), 600))
+        }
         return CGSize(width: width, height: view.height(forWidth: width))
     }
 
     private func configure(_ view: SelectableProseTextView, context: Context) {
-        context.coordinator.onOpenLink = onOpenLink
-        context.coordinator.onSelectionChange = onSelectionChange
-        context.coordinator.shared?.place = context.environment.sharedSelectionPlace
+        let coordinator = context.coordinator
+        coordinator.onOpenLink = onOpenLink
+        coordinator.onSelectionChange = onSelectionChange
+        coordinator.comments = comments
+        if let seam = coordinator.seam {
+            seam.update(environment: context.environment)
+            seam.commentKey = comments?.commentKey
+            // The host's own prose (the chat) comments its own way: only a Work42 text component comments through the seam.
+            seam.allowsWidgetComments = comments != nil
+            seam.drawsCapsule = comments != nil
+        }
         view.linkOpener = onOpenLink
     }
 
@@ -617,7 +782,11 @@ public struct Work42SelectableProse: NSViewRepresentable {
         weak var view: SelectableProseTextView?
         var onOpenLink: ((URL) -> Void)?
         var onSelectionChange: ((String, CGRect) -> Void)?
+        var seam: TextCommentSeam?
         var shared: SharedSelectionTextSurface?
+        var comments: Comments?
+        private var markedKey: [NSRange]?
+        private var markedContent: ObjectIdentifier?
 
         public func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
             let url = (link as? URL) ?? (link as? String).flatMap(URL.init(string:))
@@ -628,10 +797,39 @@ public struct Work42SelectableProse: NSViewRepresentable {
 
         public func textViewDidChangeSelection(_ notification: Notification) {
             shared?.selectionChanged()
-            guard let view, let report = onSelectionChange else { return }
+            guard let view else { return }
+            if let comments {
+                let range = view.selectedRange()
+                let selection = view.selectedFirstLine()
+                seam?.selectionChanged(
+                    selection.text.isEmpty ? nil : TextCommentSelection(
+                        excerpt: selection.text, lines: comments.lineMap.lines(of: range, in: view.content), rect: selection.rect),
+                    in: view)
+            }
+            guard let report = onSelectionChange else { return }
             let selection = view.selectedFirstLine()
             report(selection.text, selection.rect)
         }
+
+        /// Marks the lines that carry a comment, without touching the text (a temporary attribute: the selection and copy ignore it).
+        func applyMarks() {
+            guard let view, let layout = view.layoutManager else { return }
+            let ranges = comments.map { $0.lineMap.characters(on: $0.marked, in: view.content) } ?? []
+            // New text drops what was marked on the old.
+            let content = ObjectIdentifier(view.content)
+            guard ranges != markedKey || content != markedContent else { return }
+            markedKey = ranges
+            markedContent = content
+            let all = NSRange(location: 0, length: view.content.length)
+            layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: all)
+            let tint = NSColor(DT.systemAccent).withAlphaComponent(0.14)
+            for range in ranges where NSMaxRange(range) <= all.length {
+                layout.addTemporaryAttribute(.backgroundColor, value: tint, forCharacterRange: range)
+            }
+        }
+
+        /// The ranges marked as commented (tests).
+        var markedRanges: [NSRange] { markedKey ?? [] }
     }
 }
 
@@ -641,7 +839,9 @@ public struct Work42SelectableProse: NSViewRepresentable {
 public final class SelectableProseTextView: NSTextView {
     private var lastWidth: CGFloat = -1
     private var lastHeight: CGFloat = 0
-    private var content = NSAttributedString()
+    /// The text as shown (the host's styler applied).
+    private(set) var content = NSAttributedString()
+    private var natural: CGFloat?
     /// What "Open Link" in the context menu does; nil falls back to the system.
     var linkOpener: ((URL) -> Void)?
 
@@ -690,9 +890,21 @@ public final class SelectableProseTextView: NSTextView {
         styleSignature = signature
         let shown = MarkdownInlineCodeSpans.styled(text, runs: runs, dark: dark)
         content = shown
+        natural = nil
         textStorage?.setAttributedString(shown)
         lastWidth = -1
         invalidateIntrinsicContentSize()
+    }
+
+    /// The width of the text's longest line, unwrapped.
+    func naturalWidth() -> CGFloat {
+        if let natural { return natural }
+        let bounds = content.boundingRect(
+            with: NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading])
+        let width = ceil(bounds.width)
+        natural = width
+        return width
     }
 
     /// Height of the content laid out `width` points wide; the last answer is reused for the same width.
@@ -828,8 +1040,13 @@ public struct Work42SelectableProse: UIViewRepresentable {
         view.textContainer.lineFragmentPadding = 0
         view.delegate = context.coordinator
         context.coordinator.observeSelectionClearing(of: view)
-        // Its highlights are shared with the session's others, and theirs drawn here (WOR-773 §6).
-        context.coordinator.shared = SharedSelectionTextSurface(host: view)
+        // Its highlights are shared with the session's others, and theirs drawn here (WOR-773 §6), through the seam (WOR-936 G). The
+        // comment itself is the host's ("Comment" in the selection menu).
+        let seam = TextCommentSeam(environment: context.environment)
+        seam.allowsWidgetComments = false
+        seam.drawsCapsule = false
+        context.coordinator.seam = seam
+        context.coordinator.shared = seam.share(text: view)
         // The Pencil squeeze dictates into the highlight here exactly as this view's "Dictate Work42" item does (AC166).
         Work42SelectionDictation.register(
             context.coordinator, window: { [weak view] in view.flatMap { WindowFocus.id(of: $0) } }
@@ -848,7 +1065,7 @@ public struct Work42SelectableProse: UIViewRepresentable {
         context.coordinator.onSelectionChange = onSelectionChange
         context.coordinator.onComment = onComment
         context.coordinator.onDictate = onDictate
-        context.coordinator.shared?.place = context.environment.sharedSelectionPlace
+        context.coordinator.seam?.update(environment: context.environment)
         defer { context.coordinator.shared?.layoutChanged() }
         // The host's styler dresses its chosen inline code spans (stages). A styled text holds attachments, which never
         // compare equal, so what was given and how it was dressed decide whether to set it again (which drops the selection).
@@ -868,12 +1085,14 @@ public struct Work42SelectableProse: UIViewRepresentable {
     }
 
     public static func dismantleUIView(_ view: UITextView, coordinator: Coordinator) {
-        coordinator.shared?.detach()
+        coordinator.seam?.detach()
+        coordinator.seam = nil
         coordinator.shared = nil
     }
 
     @MainActor
     public final class Coordinator: NSObject, UITextViewDelegate {
+        var seam: TextCommentSeam?
         var shared: SharedSelectionTextSurface?
         var onOpenLink: ((URL) -> Void)?
         var onSelectionChange: ((String, CGRect) -> Void)?

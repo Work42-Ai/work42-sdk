@@ -98,6 +98,15 @@ public struct WholeWidgetCommentTarget {
     }
 }
 
+/// Hears every selection a surface presents to, or clears from, an `AnnotationRegistry` (WOR-936 B). For hosts: a process that is not
+/// Work42 (an extension) installs one on `AnnotationRegistry.shared` and sends its live selections to Work42's dictation; Work42 itself
+/// never sets one. `owner` is the surface that held the highlight (`present(_:in:owner:)`), nil when it named none.
+@MainActor
+public protocol AnnotationForwarding: AnyObject {
+    func forwardPresent(_ selection: CommentableSelection, window: WindowFocus.ID?, owner: String?)
+    func forwardClear(window: WindowFocus.ID?, owner: String?)
+}
+
 /// Holds the live commentable selection of each window (a window has one at a time — you can only highlight in one surface of a window
 /// at a time). Surfaces publish/clear; dictation reads the focused window's. A surface that does not say its window uses the shared
 /// slot, which behaves exactly as the one global selection did.
@@ -143,8 +152,14 @@ public final class AnnotationRegistry {
 
     /// A surface's selection cleared (deselect / Esc / dialog dismissed) in `window` (nil: the shared slot). Another window's is kept.
     public func clear(in window: WindowFocus.ID?) {
+        let owner = window.map { windowOwners[$0] } ?? unscopedOwner
         if let window { windowSelections[window] = nil; windowOwners[window] = nil } else { unscopedSelection = nil; unscopedOwner = nil }
+        forwarder?.forwardClear(window: window, owner: owner)
     }
+
+    /// For hosts (WOR-936 B): hears every `present` and `clear` after the registry has applied it. Set by Work42Extension in an
+    /// extension process, so its selections reach Work42's dictation; nil in Work42.
+    public var forwarder: (any AnnotationForwarding)?
 
     /// As `present(_:in:)`, naming the surface that holds the highlight. Two surfaces of one window (an artifact in the gallery and the
     /// same artifact as a tile) each pass their own `owner`; the window still has one highlight, the latest one.
@@ -156,6 +171,7 @@ public final class AnnotationRegistry {
             unscopedSelection = selection
             unscopedOwner = owner
         }
+        forwarder?.forwardPresent(selection, window: window, owner: owner)
     }
 
     /// As `clear(in:)`, but only a highlight that `owner` presented goes. A late deselection in one surface therefore never takes away
