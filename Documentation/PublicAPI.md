@@ -73,6 +73,17 @@ From 3.9.0, additively (WOR-941): `ExtensionPayload.BrowserSpot.hasSelectionReso
 bounded by `ExtensionHostLink.selectionResolveTimeout` (10 s) and `samePageDeadline` (300 ms). In Work42PluginKit,
 `HostBrowserSpotReporter.selectionResolver` and `init(report:selectionResolver:)` (set by `Work42Extension`, never by plugins).
 
+From 3.9.0, additively (WOR-939): comments, dictation and shared highlights cross the boundary with no plugin change. The
+extension calls `comments.watch|append|remove|update|clear|presentSelection|clearSelection` and `collab.report|watch`
+(`ExtensionCallName`, rule open; payloads `ExtensionDocumentComment`, `ExtensionPayload.CommentAppend`, `CommentId`,
+`CommentUpdate`, `CommentIds`, `CommentSnapshot`, `SelectionPresent`, `SelectionToken`, `CollabReport`, and
+`ExtensionSharedSelection`, `ExtensionSharedPlace`, `ExtensionQuote`, `ExtensionRemoteSelections`, `ExtensionRemoteSelection`)
+are answered by `ExtensionHostServer.comments` (`ExtensionCommentHost`) and `ExtensionHostServer.collaboration`
+(`ExtensionCollaborationHost`), which Work42 sets per link. The host call `extension.commitSelection`
+(`ExtensionPayload.SelectionCommit` → `ExtensionEmpty`) is sent with `ExtensionHostLink.commitSelection(token:body:widgetId:sessionId:timeout:)`,
+bounded by `commitSelectionTimeout` (10 s); false means Work42 adds the comment on the widget instead. `scene.attach`'s
+`SessionContext` gains `place` and `commentContext` (`WidgetCommentContext`, now `Codable`).
+
 ## Work42UI
 
 Supported UI includes design tokens, theme values, cards, toolbars, loading

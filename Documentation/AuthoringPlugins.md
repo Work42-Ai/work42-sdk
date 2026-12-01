@@ -477,6 +477,11 @@ web views (`WebSectionView`, your own `WKWebView`) get none of it.
   without it a selection comments on the widget. Links in `Work42MarkdownText` stay clickable.
 - Browser-based widgets share no highlights between people; their comments work as in the Browser.
 - A personal widget's text shares no highlights either (what each person sees in it is their own).
+- **In an extension** (WOR-939) every scene gets the session's comment store (mirrored with Work42's, so a mark appears at once
+  and the card shows in the strip), the widget's `SessionServices`, a window of its own for dictation, its place and its widget,
+  with no code in the plugin. Only a `.shared` widget shares highlights: a `.personal` or `.hosted` one shares none, whatever
+  the host sends. If the extension stops while a comment is being dictated, Work42 adds it on the widget instead (it loses its
+  line anchor, never its text); a restarted extension gets the session's comments back from Work42.
 
 ## Browser-based widgets (SDK 3.8.0)
 

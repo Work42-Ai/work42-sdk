@@ -29,8 +29,9 @@ import UIKit
 
 /// Which widget a text surface is in, for the comments made in it: what a line-anchored comment names (`.widgetDocument`) and what an
 /// unanchored one names (`.widget`). For hosts: Work42 sets it around each plugin widget's tile, Work42Extension in each scene. Without
-/// it, a selection in `CodePanel` or `Work42MarkdownText` is selectable and shared but makes no comment.
-public struct WidgetCommentContext: Sendable, Equatable {
+/// it, a selection in `CodePanel` or `Work42MarkdownText` is selectable and shared but makes no comment. Codable: Work42 sends it with
+/// a scene's `scene.attach` (WOR-939); an absent `sharesHighlights` reads as true, as `init` defaults it.
+nonisolated public struct WidgetCommentContext: Sendable, Equatable, Codable {
     /// The widget's slug (its kind id without `widget:`).
     public var slug: String
     /// The widget's title, shown on the comment card.
@@ -49,6 +50,17 @@ public struct WidgetCommentContext: Sendable, Equatable {
         self.icon = icon
         self.sessionId = sessionId
         self.sharesHighlights = sharesHighlights
+    }
+
+    private enum CodingKeys: String, CodingKey { case slug, title, icon, sessionId, sharesHighlights }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            slug: try container.decode(String.self, forKey: .slug), title: try container.decode(String.self, forKey: .title),
+            icon: try container.decodeIfPresent(String.self, forKey: .icon),
+            sessionId: try container.decodeIfPresent(String.self, forKey: .sessionId),
+            sharesHighlights: try container.decodeIfPresent(Bool.self, forKey: .sharesHighlights) ?? true)
     }
 }
 

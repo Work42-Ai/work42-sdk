@@ -24,8 +24,10 @@ nonisolated final class FakeHost: @unchecked Sendable {
     private(set) var channel: ExtensionChannel!
 
     init() {
-        channel = ExtensionChannel(transport: ClosureExtensionTransport { [unowned self] data, reply in
-            guard self.connected else { reply(nil); return }
+        // Weak: a runtime's watches (3.9.0: a scene's comments and highlights) outlive the test that made them, and say
+        // `stream.cancel` when they go; a host that is gone answers as a lost connection.
+        channel = ExtensionChannel(transport: ClosureExtensionTransport { [weak self] data, reply in
+            guard let self, self.connected else { reply(nil); return }
             guard let call = try? ExtensionJSON.decode(ExtensionCall.self, from: data) else { reply(nil); return }
             self.lock.lock(); self.recorded.append(call); self.lock.unlock()
             reply(try? ExtensionJSON.encode(self.answer(call)))

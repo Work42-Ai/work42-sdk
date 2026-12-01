@@ -71,6 +71,13 @@ public final class ExtensionHostServer {
     /// instance's browser over the scene at `spot.frame` (hidden when nil). The scene sends it on its own connection; Work42
     /// answers that connection with a server that sets this. Unset, spots are accepted and dropped.
     public var browserSpots: (@MainActor (_ spot: ExtensionPayload.BrowserSpot, _ widgetId: String, _ sessionId: String) -> Void)?
+    /// Answers `comments.*` (3.9.0): a scene's document comments, mirrored with the session's store, and its selections for dictation.
+    /// Work42 sets it per link, and on each scene's own server (`comments.presentSelection` and `clearSelection` come on the scene's
+    /// connection, which says which window they are for). Unset, those calls fail with a named error.
+    public var comments: (any ExtensionCommentHost)?
+    /// Answers `collab.*` (3.9.0): this person's highlights in the plugin's widgets, and the others'. Work42 sets it per link; unset,
+    /// those calls fail with a named error.
+    public var collaboration: (any ExtensionCollaborationHost)?
     /// Runs a call the extension made while an intent pressed by someone runs (3.9.0): Work42 sets it per link and runs `body`
     /// as the person who pressed (inside `IntentCallerContext`), so per-person storage, `tools.call` and a nested
     /// `intents.execute` act as them. Called only for a call stamped with a token this server issued (`beginInvocation`) for a
@@ -451,6 +458,40 @@ public final class ExtensionHostServer {
             browserSpots?(spot, widgetId, sessionId)
             return empty
 
+        // comments, dictation and shared highlights across the boundary (3.9.0)
+        case .commentsAppend:
+            try await commentHost(call).append(try args(ExtensionPayload.CommentAppend.self).comment, for: call)
+            return empty
+        case .commentsRemove:
+            try await commentHost(call).remove(id: try args(ExtensionPayload.CommentId.self).id, for: call)
+            return empty
+        case .commentsUpdate:
+            let a = try args(ExtensionPayload.CommentUpdate.self)
+            try await commentHost(call).update(id: a.id, body: a.body, for: call)
+            return empty
+        case .commentsClear:
+            try await commentHost(call).clear(ids: try args(ExtensionPayload.CommentIds.self).ids, for: call)
+            return empty
+        case .commentsWatch:
+            let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
+            let source = try commentHost(call).watch(for: call)
+            open(sub.streamId) { yield in for await snapshot in source { yield(try? ExtensionJSON.encode(snapshot)) } }
+            return empty
+        case .commentsPresentSelection:
+            try await commentHost(call).presentSelection(try args(ExtensionPayload.SelectionPresent.self), for: call)
+            return empty
+        case .commentsClearSelection:
+            try await commentHost(call).clearSelection(token: try args(ExtensionPayload.SelectionToken.self).token, for: call)
+            return empty
+        case .collabReport:
+            try await collaborationHost(call).report(try args(ExtensionPayload.CollabReport.self), for: call)
+            return empty
+        case .collabWatch:
+            let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
+            let source = try collaborationHost(call).watch(for: call)
+            open(sub.streamId) { yield in for await selections in source { yield(try? ExtensionJSON.encode(selections)) } }
+            return empty
+
         // permissions, audio, speech, calendar (3.3.0)
         case .permissionsStatus:
             let permission = try args(ExtensionPayload.PermissionArg.self).permission
@@ -708,6 +749,20 @@ public final class ExtensionHostServer {
     private func files(_ call: ExtensionCall) throws -> any WidgetFileService {
         if let service = lookup(call, session: { $0.files }, background: { $0.files }) { return service }
         throw unavailable(call, "a widget or a background agent")
+    }
+
+    /// Who answers `comments.*` for a call that names its session (3.9.0).
+    private func commentHost(_ call: ExtensionCall) throws -> any ExtensionCommentHost {
+        guard let comments, call.sessionId?.isEmpty == false else { throw unavailable(call, "a session's widgets, through Work42's comments") }
+        return comments
+    }
+
+    /// Who answers `collab.*` for a call that names its session (3.9.0).
+    private func collaborationHost(_ call: ExtensionCall) throws -> any ExtensionCollaborationHost {
+        guard let collaboration, call.sessionId?.isEmpty == false else {
+            throw unavailable(call, "a session's widgets, through Work42's shared highlights")
+        }
+        return collaboration
     }
 
     private func unavailable(_ call: ExtensionCall, _ needs: String) -> WidgetServiceError {

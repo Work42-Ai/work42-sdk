@@ -68,6 +68,16 @@ nonisolated public enum ExtensionCallName: String, CaseIterable, Sendable {
     case browserEvents = "browser.events"
     // where a scene's BrowserSurface is, so Work42 draws the browser over it (3.8.0; sent on the scene's connection)
     case sceneBrowserSpot = "scene.browserSpot"
+    // comments, dictation and shared highlights across the boundary (3.9.0, WOR-939)
+    case commentsWatch = "comments.watch"
+    case commentsAppend = "comments.append"
+    case commentsRemove = "comments.remove"
+    case commentsUpdate = "comments.update"
+    case commentsClear = "comments.clear"
+    case commentsPresentSelection = "comments.presentSelection"
+    case commentsClearSelection = "comments.clearSelection"
+    case collabReport = "collab.report"
+    case collabWatch = "collab.watch"
     // permissions, audio, speech, calendar (3.3.0); input devices and microphone activity (3.6.0)
     case permissionsStatus = "permissions.status"
     case permissionsRequest = "permissions.request"
@@ -262,6 +272,8 @@ nonisolated extension ExtensionCallName {
              .accountCurrentUser, .collaborationMembers, .collaborationReport, .collaborationCursors, .activityPing,
              .streamsSubscribe,
              .browserSetTabs, .browserSelectTab, .browserUpdateTab, .browserTabs, .browserEvents, .sceneBrowserSpot,
+             .commentsWatch, .commentsAppend, .commentsRemove, .commentsUpdate, .commentsClear,
+             .commentsPresentSelection, .commentsClearSelection, .collabReport, .collabWatch,
              .permissionsStatus, .permissionsRequest,
              .audioStop, .audioInputDevices, .audioInputDeviceChanges, .microphoneActivityWatch,
              .cameraDevices, .pickerPickPhotos, .pickerPickFiles, .screenCapturePick,
@@ -311,6 +323,12 @@ nonisolated extension ExtensionCallName {
             "the widget's own browser tabs"
         case .sceneBrowserSpot:
             "where the widget's own browser goes in its scene"
+        case .commentsWatch, .commentsAppend, .commentsRemove, .commentsUpdate, .commentsClear:
+            "the session's comments on the plugin's own documents"
+        case .commentsPresentSelection, .commentsClearSelection:
+            "offers the person's selection in the widget to Work42's dictation"
+        case .collabReport, .collabWatch:
+            "highlights in the plugin's own widgets; Work42 says who, never the plugin"
         case .permissionsStatus, .permissionsRequest:
             "reads or asks through the same broker; grants nothing by itself"
         case .audioStartRecording:

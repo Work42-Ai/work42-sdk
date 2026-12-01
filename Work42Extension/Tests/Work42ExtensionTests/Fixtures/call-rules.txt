@@ -22,9 +22,18 @@ calendar.events | requires calendars | reads the person's calendars
 camera.capturePhoto | requires camera | takes one still or reads codes from a camera, from a shown widget
 camera.devices | open | the camera list, which macOS does not protect
 camera.scanCodes | requires camera | takes one still or reads codes from a camera, from a shown widget
+collab.report | open | highlights in the plugin's own widgets; Work42 says who, never the plugin
+collab.watch | open | highlights in the plugin's own widgets; Work42 says who, never the plugin
 collaboration.cursors | open | the session's own collaborators
 collaboration.members | open | the session's own collaborators
 collaboration.report | open | the session's own collaborators
+comments.append | open | the session's comments on the plugin's own documents
+comments.clear | open | the session's comments on the plugin's own documents
+comments.clearSelection | open | offers the person's selection in the widget to Work42's dictation
+comments.presentSelection | open | offers the person's selection in the widget to Work42's dictation
+comments.remove | open | the session's comments on the plugin's own documents
+comments.update | open | the session's comments on the plugin's own documents
+comments.watch | open | the session's comments on the plugin's own documents
 composer.attach | open | writes into the session's own composer
 composer.clearCommentableSelection | open | writes into the session's own composer
 composer.insert | open | writes into the session's own composer
