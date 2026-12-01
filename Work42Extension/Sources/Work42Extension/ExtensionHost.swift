@@ -71,6 +71,16 @@ public final class ExtensionHostServer {
     /// instance's browser over the scene at `spot.frame` (hidden when nil). The scene sends it on its own connection; Work42
     /// answers that connection with a server that sets this. Unset, spots are accepted and dropped.
     public var browserSpots: (@MainActor (_ spot: ExtensionPayload.BrowserSpot, _ widgetId: String, _ sessionId: String) -> Void)?
+    /// Runs a call the extension made while an intent pressed by someone runs (3.9.0): Work42 sets it per link and runs `body`
+    /// as the person who pressed (inside `IntentCallerContext`), so per-person storage, `tools.call` and a nested
+    /// `intents.execute` act as them. Called only for a call stamped with a token this server issued (`beginInvocation`) for a
+    /// press still running, from that press's widget and session, and not from a background agent; every other call (an
+    /// unknown, finished or foreign token) runs unwrapped, as the Mac's person. Unset: every call runs unwrapped.
+    public var runAs: (@MainActor (_ invocation: UUID, _ call: ExtensionCall,
+                                   _ body: () async -> ExtensionReply) async -> ExtensionReply)?
+    /// The presses running now, by their token (3.9.0): the widget and session each was issued for.
+    var invocations: [UUID: InvocationOwner] = [:]
+    struct InvocationOwner: Equatable { let sessionId: String; let widgetId: String }
 
     public init(ledger: ExtensionRequestLedger) {
         self.ledger = ledger
@@ -181,6 +191,14 @@ public final class ExtensionHostServer {
     }
 
     public func handle(_ call: ExtensionCall) async -> ExtensionReply {
+        // A call made for a press this server is running runs as the person who pressed; any other token is ignored.
+        if let token = call.invocation, let runAs, isLiveInvocation(token, for: call) {
+            return await runAs(token, call) { await self.answer(call) }
+        }
+        return await answer(call)
+    }
+
+    private func answer(_ call: ExtensionCall) async -> ExtensionReply {
         // A name with no rule never runs: nothing says what it would need.
         guard let name = ExtensionCallName(rawValue: call.name) else {
             ExtensionLog.host.error("call-refused name=\(call.name, privacy: .public) reason=unknown")

@@ -165,6 +165,10 @@ private func frozenRuntime(_ host: FakeHost) -> Work42ExtensionRuntime {
     return runtime
 }
 
+/// A person on another device who holds the reviewer role (3.9.0).
+nonisolated private let frozenReviewer = WidgetCollaborator(id: "p-frozen", displayName: "Reviewer", role: .member,
+                                                            workflowRoles: ["reviewer"], isPrimaryDevice: false)
+
 /// The host calls a release sends, against `frozenRuntime`.
 @MainActor
 private func hostCalls() throws -> [ExtensionCall] {
@@ -200,6 +204,12 @@ private func hostCalls() throws -> [ExtensionCall] {
         try call("extension", "isSamePage", widgetId: "browser",
                  ExtensionPayload.SamePageQuery(url: URL(string: "https://example.com/s-frozen/files")!,
                                                 pageURL: URL(string: "https://example.com/s-frozen")!)),
+        // 3.9.0 (WOR-940): the people a session's buttons are drawn for, and a press by one of them with Work42's one-time token.
+        try call("extension", "viewers", widgetId: nil, ExtensionPayload.Viewers(viewers: [.solo, frozenReviewer])),
+        try call("extension", "performIntent",
+                 ExtensionPayload.PerformIntent(name: "run", params: [:], worktreePath: "/tmp/frozen", actor: frozenReviewer,
+                                                confirmedTap: false,
+                                                invocation: UUID(uuidString: "00000000-0000-0000-0000-000000000940")!)),
         try call("extension", "backgroundStart", ExtensionPayload.BackgroundStart(taskId: "t-frozen")),
         try call("extension", "backgroundStop", ExtensionEmpty()),
         try call("extension", "hook", widgetId: nil,
@@ -222,7 +232,7 @@ private func readHostReply(_ name: ExtensionHostCallName, _ payload: Data) throw
     case .isSamePage:
         _ = try ExtensionJSON.decode(ExtensionPayload.SamePageAnswer.self, from: payload)
     case .cancelTool, .performIntent, .selectMenuOption, .openLink, .backgroundStart, .backgroundStop, .hook, .releaseSession,
-         .activate:
+         .activate, .viewers:
         _ = try ExtensionJSON.decode(ExtensionEmpty.self, from: payload)
     }
 }

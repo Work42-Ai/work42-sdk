@@ -47,6 +47,11 @@ nonisolated public struct ExtensionCall: Codable, Sendable, Equatable {
     public var requestId: UUID?
     /// The method's arguments, as JSON.
     public var payload: Data
+    /// The host-issued token of the `extension.performIntent` this call is made for (3.9.0, `ExtensionInvocation`): stamped by
+    /// the extension's runtime on every call made while that intent runs, never by plugin code. Work42 recognises only a token
+    /// it issued for a press it is still running, for that widget and session, and then runs the call as the person who
+    /// pressed (`ExtensionHostServer.runAs`); any other token is ignored. Absent on every other call, and from older SDKs.
+    public var invocation: UUID?
 
     public init(sdkVersion: String = Work42SDKCompatibility.version, service: String, method: String,
                 sessionId: String? = nil, widgetId: String? = nil, agent: Bool? = nil, requestId: UUID? = nil,

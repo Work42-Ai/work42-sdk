@@ -28,6 +28,16 @@ nonisolated public struct ExtensionIntentDescription: Codable, Sendable, Equatab
     public var requires: String?
     /// `WidgetIntentSpec.livePeriodicTick` (3.4.0): the host re-reads this intent's state every this many seconds.
     public var livePeriodicTick: Double?
+    /// `WidgetIntentSpec.audience` (3.9.0): who may press it. Nil: everyone (also every older extension).
+    public var audience: WidgetAudience?
+    /// True when `WidgetIntentSpec.allowingAgents()` was set (3.9.0). Nil: agents may not press it.
+    public var agentsAllowed: Bool?
+    /// True when the intent has `onConfirmedTap` (3.9.0): the confirmed button can be pressed, and the host sends
+    /// `extension.performIntent` with `confirmedTap`. Nil: a confirmed button is inert.
+    public var hasConfirmedTap: Bool?
+    /// True when the intent reads differently per viewer (`WidgetIntentSpec.perViewer`, 3.9.0): its state in `widget.state` has
+    /// one entry per viewer the host sent with `extension.viewers`. Nil: the same for everyone.
+    public var perViewer: Bool?
 
     public init(name: String, title: String, icon: String, iconImageData: Data? = nil, brandColorHex: String? = nil,
                 keywords: [String] = [], placement: [String] = ["palette"], actionAreaStyle: String = "labeled",
@@ -155,6 +165,11 @@ extension ExtensionIntentDescription {
             }.sorted(),
             actionAreaStyle: style, requires: spec.requires)
         self.livePeriodicTick = spec.livePeriodicTick
+        // Only what differs from the default goes on the wire, so a plain intent is described exactly as before.
+        self.audience = spec.audience == .everyone ? nil : spec.audience
+        self.agentsAllowed = spec.agents == .allowed ? true : nil
+        self.hasConfirmedTap = spec.onConfirmedTap != nil ? true : nil
+        self.perViewer = spec.hasPerViewerState ? true : nil
     }
 }
 
