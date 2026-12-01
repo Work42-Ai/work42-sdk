@@ -15,6 +15,7 @@
 //   extension → host   scene.browserSpot       BrowserSpot        → {}              (on the scene connection)
 //
 // A host older than 3.8.0 never sets `hostBrowser`, so a 3.8.0 extension's surfaces keep building their own web view there.
+// 3.9.0 adds the surface's selection resolver and the widget's `isSamePage` (`ExtensionSelectionBridge.swift`).
 
 import CoreGraphics
 import Foundation
@@ -49,9 +50,17 @@ extension ExtensionPayload {
         public var frame: SpotRect?
         /// The page the surface was built with. Nil when it has none to show yet.
         public var spec: BrowserStart?
+        /// 3.9.0: the surface has a `selectionResolver`, so Work42 asks `extension.resolveSelection` for a comment's label.
+        /// Absent (nil, and every 3.8.0 extension): the page-title label, without asking.
+        public var hasSelectionResolver: Bool?
 
         public init(spotId: String, surface: String?, frame: SpotRect?, spec: BrowserStart?) {
             self.spotId = spotId; self.surface = surface; self.frame = frame; self.spec = spec
+        }
+
+        public init(spotId: String, surface: String?, frame: SpotRect?, spec: BrowserStart?, hasSelectionResolver: Bool?) {
+            self.init(spotId: spotId, surface: surface, frame: frame, spec: spec)
+            self.hasSelectionResolver = hasSelectionResolver
         }
     }
 }
@@ -77,6 +86,8 @@ final class ExtensionSceneSpots {
     private(set) var identity: Identity?
     /// The last report of each spot, by `spotId`.
     private(set) var spots: [String: ExtensionPayload.BrowserSpot] = [:]
+    /// Each spot's `selectionResolver` (3.9.0), by `spotId`: what `extension.resolveSelection` runs.
+    private var resolvers: [String: WebSelectionResolver] = [:]
     /// The scene's own connection to Work42.
     var channel: ExtensionChannel?
     /// The send in flight, so reports reach Work42 in the order the frames changed.
@@ -84,7 +95,23 @@ final class ExtensionSceneSpots {
 
     /// What the scene's content gets as `hostBrowserSpotReporter`.
     var reporter: HostBrowserSpotReporter {
-        HostBrowserSpotReporter { [weak self] spotId, spec, frame in self?.report(spotId: spotId, spec: spec, frame: frame) }
+        HostBrowserSpotReporter(
+            report: { [weak self] spotId, spec, frame in self?.report(spotId: spotId, spec: spec, frame: frame) },
+            selectionResolver: { [weak self] spotId, resolver in self?.setSelectionResolver(resolver, spotId: spotId) })
+    }
+
+    /// The resolver the surface at `spotId` was built with, if any.
+    func selectionResolver(spotId: String) -> WebSelectionResolver? { resolvers[spotId] }
+
+    /// The surface at `spotId` has (or no longer has) a resolver. A spot already reported is sent again when that changes, so
+    /// Work42 knows whether to ask; the same answer sends nothing (the closure itself is replaced: it may capture newer state).
+    func setSelectionResolver(_ resolver: WebSelectionResolver?, spotId: String) {
+        let had = resolvers[spotId] != nil
+        resolvers[spotId] = resolver
+        guard had != (resolver != nil), var spot = spots[spotId] else { return }
+        spot.hasSelectionResolver = resolver != nil ? true : nil
+        spots[spotId] = spot
+        send(spot)
     }
 
     /// `scene.attach` succeeded for this identity. Another widget, session or surface starts with no spots; the same one is a
@@ -94,6 +121,7 @@ final class ExtensionSceneSpots {
         guard next == identity else {
             identity = next
             spots = [:]
+            resolvers = [:]
             return
         }
         for spotId in spots.keys.sorted() { if let spot = spots[spotId] { send(spot) } }
@@ -104,12 +132,14 @@ final class ExtensionSceneSpots {
         guard identity?.sessionId == sessionId else { return }
         identity = nil
         spots = [:]
+        resolvers = [:]
     }
 
     /// The scene no longer draws for the host's browser (attached without `hostBrowser`).
     func reset() {
         identity = nil
         spots = [:]
+        resolvers = [:]
     }
 
     func report(spotId: String, spec: HostBrowserSpotSpec?, frame: CGRect?) {
@@ -119,7 +149,8 @@ final class ExtensionSceneSpots {
             spec: spec.map {
                 ExtensionPayload.BrowserStart(url: $0.url, selector: $0.selector, dataStoreKey: $0.dataStoreKey, title: $0.title,
                                               icon: $0.icon, cacheKey: spotId)
-            })
+            },
+            hasSelectionResolver: resolvers[spotId] != nil ? true : nil)
         guard spots[spotId] != spot else { return }
         spots[spotId] = spot
         send(spot)

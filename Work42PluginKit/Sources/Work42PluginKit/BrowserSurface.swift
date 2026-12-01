@@ -680,7 +680,7 @@ public struct BrowserSurface: View {
         BrowserSurfaceHostReader { reporter in
             if let reporter {
                 // In an extension whose host draws the browser (3.8.0): a spot, never a web view in this process.
-                BrowserSurfaceSpot(spec: spec, spotId: cacheKey, reporter: reporter)
+                BrowserSurfaceSpot(spec: spec, spotId: cacheKey, reporter: reporter, selectionResolver: selectionResolver)
             } else {
                 inProcessBody
             }

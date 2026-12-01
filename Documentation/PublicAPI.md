@@ -66,6 +66,13 @@ payload, `ExtensionEmpty` reply); `extension.resolveStartURL` answered per sessi
 `ExtensionPayload.BrowserSpot` with `ExtensionPayload.SpotRect`, reply `ExtensionEmpty`), sent on the scene's connection
 and handed to the host by `ExtensionHostServer.browserSpots`.
 
+From 3.9.0, additively (WOR-941): `ExtensionPayload.BrowserSpot.hasSelectionResolver`; the host calls
+`extension.resolveSelection` (`ExtensionPayload.ResolveSelection` → `ExtensionPayload.OptionalResolvedAnnotation`) and
+`extension.isSamePage` (`ExtensionPayload.SamePageQuery` → `ExtensionPayload.SamePageAnswer`), which Work42 sends through
+`ExtensionHostLink.selectionResolver(spotId:surface:widgetId:sessionId:)`, `resolveSelection(…)` and `isSamePage(_:as:widgetId:sessionId:)`,
+bounded by `ExtensionHostLink.selectionResolveTimeout` (10 s) and `samePageDeadline` (300 ms). In Work42PluginKit,
+`HostBrowserSpotReporter.selectionResolver` and `init(report:selectionResolver:)` (set by `Work42Extension`, never by plugins).
+
 ## Work42UI
 
 Supported UI includes design tokens, theme values, cards, toolbars, loading
