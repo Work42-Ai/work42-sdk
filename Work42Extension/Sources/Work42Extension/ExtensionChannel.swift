@@ -62,6 +62,9 @@ nonisolated public final class ExtensionChannel: @unchecked Sendable {
     /// Sends `call` and returns the raw reply payload (an empty object when the callee returned none).
     public func sendRaw(_ call: ExtensionCall) async throws -> Data {
         if isClosed { throw interruption }
+        var call = call
+        // A call made while an intent runs carries that press's token (3.9.0); after it, none.
+        if call.invocation == nil { call.invocation = ExtensionInvocation.current?.liveId }
         let encoded = try ExtensionJSON.encode(call)
         let interruption = self.interruption
         let replyData: Data? = await withCheckedContinuation { continuation in

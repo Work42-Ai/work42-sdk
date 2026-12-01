@@ -406,6 +406,10 @@ public struct WidgetIntentSpec: Sendable {
     /// Whether the label depends on who is looking, so a host knows to ask for it per viewer.
     public var hasPerViewerTitle: Bool { viewerTitle != nil }
 
+    /// Whether anything about the button (title, enabled, confirmed) depends on who is looking (SDK 3.9.0), so a host that cannot
+    /// call the closures (an out-of-process widget's) asks for the state of each viewer.
+    public var hasPerViewerState: Bool { viewerTitle != nil || viewerEnabled != nil || viewerConfirmed != nil }
+
     /// Whether `who` may press this, by audience and agent setting. Whether they hold the scope is the host's check.
     public func permits(_ who: WidgetCollaborator) -> Bool {
         who.isAgent ? agents == .allowed : audience.allows(who)

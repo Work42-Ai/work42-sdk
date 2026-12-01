@@ -52,8 +52,21 @@ extension ExtensionPayload {
     /// `extension.performIntent` arguments: the intent's last name component and its parameters.
     nonisolated public struct PerformIntent: Codable, Sendable {
         public var name: String, params: [String: WidgetJSONValue], worktreePath: String?
+        /// Who pressed (3.9.0): a person on this Mac or another device, or an agent. The intent runs with `services.actor` set to
+        /// them, and is refused when its audience or agent setting does not permit them. Absent (older hosts): `.solo`, unchecked.
+        public var actor: WidgetCollaborator?
+        /// True (3.9.0): the press was on the confirmed button, so the intent's `onConfirmedTap` runs instead of its perform.
+        public var confirmedTap: Bool?
+        /// The host's one-time token for this press (3.9.0): stamped on every call the extension makes while it runs
+        /// (`ExtensionCall.invocation`). `ExtensionHostLink.performIntent` issues it.
+        public var invocation: UUID?
         public init(name: String, params: [String: WidgetJSONValue], worktreePath: String?) {
             self.name = name; self.params = params; self.worktreePath = worktreePath
+        }
+        public init(name: String, params: [String: WidgetJSONValue], worktreePath: String?, actor: WidgetCollaborator?,
+                    confirmedTap: Bool? = nil, invocation: UUID? = nil) {
+            self.init(name: name, params: params, worktreePath: worktreePath)
+            self.actor = actor; self.confirmedTap = confirmedTap; self.invocation = invocation
         }
     }
     /// `extension.resolveStartURL` reply: what the host needs to draw a browser-backed widget's browser itself.
@@ -103,6 +116,8 @@ nonisolated enum ExtensionHostCallName: String, CaseIterable, Sendable {
     case resolveSelection = "extension.resolveSelection"
     /// 3.9.0: whether a link the widget claims stays in the tab showing `pageURL` (`Work42Widget.isSamePage`).
     case isSamePage = "extension.isSamePage"
+    /// 3.9.0: the people a session's per-viewer buttons are drawn for (`ExtensionPayload.Viewers`).
+    case viewers = "extension.viewers"
 }
 
 @MainActor
@@ -125,6 +140,8 @@ public final class Work42ExtensionRuntime {
     /// What sends each widget's and agent's live state to Work42 (see `ExtensionStatePusher`).
     private var widgetPushers: [InstanceKey: ExtensionStatePusher] = [:]
     private var agentPushers: [InstanceKey: ExtensionStatePusher] = [:]
+    /// The people each session's per-viewer buttons are drawn for (3.9.0, `extension.viewers`); observed by the widget pushers.
+    let viewers = ExtensionSessionViewers()
     /// The spots of every scene whose host draws its browsers (3.8.0), so releasing a session drops that session's spots.
     private var sceneSpots: [WeakSceneSpots] = []
     private struct WeakSceneSpots { weak var spots: ExtensionSceneSpots? }
@@ -163,6 +180,7 @@ public final class Work42ExtensionRuntime {
         for task in runningTools.values { task.cancel() }
         runningTools.removeAll()
         sessionTypeInstances.removeAll()
+        viewers.removeAll()
     }
 
     /// Answers one encoded call from the host with one encoded reply.
@@ -242,6 +260,10 @@ public final class Work42ExtensionRuntime {
             case .isSamePage:
                 let args = try ExtensionJSON.decode(ExtensionPayload.SamePageQuery.self, from: call.payload)
                 return try .success(ExtensionPayload.SamePageAnswer(same: try isSamePage(call, args)))
+            case .viewers:
+                let args = try ExtensionJSON.decode(ExtensionPayload.Viewers.self, from: call.payload)
+                viewers.set(args.viewers, sessionId: try required(call.sessionId, "sessionId", call))
+                return try .success(ExtensionEmpty())
             }
         } catch {
             return .failure(error)
@@ -266,7 +288,9 @@ public final class Work42ExtensionRuntime {
                                                  worktreePath: worktreePath)
         widget.activate(services: services)
         instances[key] = (widget, services)
-        widgetPushers[key] = ExtensionStatePusher.widget(widget, channel: channel, sessionId: sessionId, widgetId: widgetId)
+        let viewers = self.viewers
+        widgetPushers[key] = ExtensionStatePusher.widget(widget, channel: channel, sessionId: sessionId, widgetId: widgetId,
+                                                         viewers: { viewers.viewers(sessionId: sessionId) })
         return (widget, services)
     }
 
@@ -325,6 +349,7 @@ public final class Work42ExtensionRuntime {
         for key in sessionTypeInstances.keys where key.sessionId == sessionId {
             sessionTypeInstances.removeValue(forKey: key)
         }
+        viewers.set(nil, sessionId: sessionId)
         sceneSpots.removeAll { $0.spots == nil }
         for entry in sceneSpots { entry.spots?.releaseSession(sessionId) }
     }
@@ -346,18 +371,47 @@ public final class Work42ExtensionRuntime {
 
     // MARK: Requests
 
+    /// Runs an intent as in process (`WidgetIntentMapper` in Work42): refused when its audience or agent setting does not permit
+    /// the person who pressed, with `services.actor` set to them, and `onConfirmedTap` for a press on the confirmed button. The
+    /// instance is made before the press's token is in scope, so what its activation starts never carries the token.
     private func performIntent(_ call: ExtensionCall, _ args: ExtensionPayload.PerformIntent) async throws {
         let key = try instanceKey(call)
-        let (widget, services) = try instance(widgetId: key.widgetId, sessionId: key.sessionId, worktreePath: args.worktreePath)
+        let (widget, instanceServices) = try instance(widgetId: key.widgetId, sessionId: key.sessionId,
+                                                      worktreePath: args.worktreePath)
         guard let spec = widget.intents.first(where: { $0.name == args.name }) else {
             throw WidgetServiceError(
                 message: "widget '\(key.widgetId)' has no intent '\(args.name)'",
                 suggestion: "use one of: \(widget.intents.map(\.name).joined(separator: ", "))")
         }
-        if let withServices = spec.performWithServices {
-            try await withServices(services)
+        var services = instanceServices
+        if let actor = args.actor {
+            // The host checked already; the extension checks again, as in process, so an intent never runs for someone it is not for.
+            guard spec.permits(actor) else {
+                throw WidgetServiceError(message: "'\(spec.title)' is not available to you",
+                                         suggestion: "ask a person it is for, or the session's owner")
+            }
+            guard let channel else {
+                throw WidgetServiceError(message: "the extension is not connected to Work42", suggestion: "retry the action")
+            }
+            services = ExtensionServices.session(channel: channel, sessionId: key.sessionId, widgetId: key.widgetId,
+                                                 worktreePath: args.worktreePath ?? instanceServices.worktreePath, actor: actor)
+        }
+        let run: @MainActor (SessionServices) async throws -> Void
+        if args.confirmedTap == true {
+            guard let onConfirmedTap = spec.onConfirmedTap else {
+                throw WidgetServiceError(message: "'\(spec.title)' has nothing to do when it is confirmed",
+                                         suggestion: "send confirmedTap only for an intent whose description has hasConfirmedTap")
+            }
+            run = onConfirmedTap
+        } else if let withServices = spec.performWithServices {
+            run = withServices
         } else {
-            try await spec.perform()
+            run = { _ in try await spec.perform() }
+        }
+        let invocation = args.invocation.map(ExtensionInvocation.init(id:))
+        defer { invocation?.end() }
+        try await ExtensionInvocation.$current.withValue(invocation) {
+            try await run(services)
         }
     }
 

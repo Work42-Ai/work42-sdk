@@ -47,6 +47,9 @@ nonisolated public struct ExtensionIntentState: Codable, Sendable, Equatable {
     public var title: String?
     /// The live choices of a `.menu` intent, or nil.
     public var menu: [ExtensionMenuOption]?
+    /// A per-viewer intent's state for each person the host sent with `extension.viewers` (3.9.0). Nil: the intent is the same
+    /// for everyone, or no viewers were sent; the host then uses the fields above.
+    public var viewers: [ExtensionViewerIntentState]?
 
     public init(name: String, enabled: Bool = true, confirmed: Bool = false, title: String? = nil,
                 menu: [ExtensionMenuOption]? = nil) {
@@ -60,6 +63,15 @@ nonisolated public struct ExtensionIntentState: Codable, Sendable, Equatable {
         if case .menu(let options, _) = spec.actionAreaStyle { menu = options().map(ExtensionMenuOption.init) }
         self.init(name: spec.name, enabled: spec.isEnabled?() ?? true, confirmed: spec.isConfirmed?() ?? false,
                   title: spec.actionAreaTitle?(), menu: menu)
+    }
+
+    /// Reads `spec`'s closures now, and for a per-viewer intent its state for each of `viewers` (3.9.0).
+    @MainActor
+    public init(reading spec: WidgetIntentSpec, viewers: [WidgetCollaborator]?) {
+        self.init(reading: spec)
+        if spec.hasPerViewerState, let viewers {
+            self.viewers = viewers.map { ExtensionViewerIntentState(reading: spec, for: $0) }
+        }
     }
 }
 
@@ -168,9 +180,10 @@ final class ExtensionStatePusher {
 
     private var task: Task<Void, Never>?
 
-    /// A pusher for a widget instance (its intents and header labels).
-    static func widget(_ widget: any Work42Widget, channel: ExtensionChannel, sessionId: String, widgetId: String)
-        -> ExtensionStatePusher {
+    /// A pusher for a widget instance (its intents and header labels). `viewers` are the people the host draws the session's
+    /// per-viewer buttons for (3.9.0); they are read inside the observation, so new viewers push at once too.
+    static func widget(_ widget: any Work42Widget, channel: ExtensionChannel, sessionId: String, widgetId: String,
+                       viewers: @escaping @MainActor () -> [WidgetCollaborator]? = { nil }) -> ExtensionStatePusher {
         let pusher = ExtensionStatePusher()
         pusher.run(channel: channel, sessionId: sessionId, widgetId: widgetId, agent: false,
                    tick: { [weak widget] in widget?.intents.compactMap(\.livePeriodicTick).min() },
@@ -178,8 +191,9 @@ final class ExtensionStatePusher {
                        guard let widget else { return nil }
                        // `headerLabels` is an opt-in protocol (`Work42WidgetHeaderLabels`): a widget without it has none.
                        let labels = (widget as? any Work42WidgetHeaderLabels)?.headerLabels ?? []
+                       let people = viewers()
                        return ExtensionPayload.WidgetState(
-                           intents: widget.intents.map(ExtensionIntentState.init(reading:)),
+                           intents: widget.intents.map { ExtensionIntentState(reading: $0, viewers: people) },
                            headerLabels: labels.map(ExtensionHeaderLabel.init))
                    })
         return pusher
