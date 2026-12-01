@@ -128,6 +128,100 @@ extension CodePanel where Actions == EmptyView {
     }
 }
 
+// MARK: - Code
+
+extension CodePanel where Content == CodePanelCode {
+    /// A panel of selectable, commentable `code` (SDK 3.9.0): a selection gets the 42 capsule, a comment, dictation and, in a shared
+    /// widget, the others' highlights. With a `commentKey` a comment is anchored to the selected lines (1-based, in `code`) and the
+    /// lines with comments are marked; without, it is a comment on the widget. Copy copies `code`.
+    public init(
+        title: String,
+        titleTruncation: Text.TruncationMode = .tail,
+        meta: String? = nil,
+        metaColor: Color = .secondary,
+        code: String,
+        commentKey: String? = nil,
+        copyHelp: String = "Copy",
+        style: CodePanelStyle = .standalone,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        self.init(
+            title: title, titleTruncation: titleTruncation, meta: meta, metaColor: metaColor, copyText: code, copyHelp: copyHelp,
+            style: style, edgeToEdge: false, actions: actions, content: { CodePanelCode(code, commentKey: commentKey) }
+        )
+    }
+}
+
+extension CodePanel where Actions == EmptyView, Content == CodePanelCode {
+    /// A panel of selectable, commentable `code` with no secondary actions (see the form with `actions`).
+    public init(
+        title: String,
+        titleTruncation: Text.TruncationMode = .tail,
+        meta: String? = nil,
+        metaColor: Color = .secondary,
+        code: String,
+        commentKey: String? = nil,
+        copyHelp: String = "Copy",
+        style: CodePanelStyle = .standalone
+    ) {
+        self.init(
+            title: title, titleTruncation: titleTruncation, meta: meta, metaColor: metaColor, code: code, commentKey: commentKey,
+            copyHelp: copyHelp, style: style, actions: { EmptyView() }
+        )
+    }
+}
+
+/// Code a person can select and comment on, in a `CodePanel` (`CodePanel(title:code:commentKey:)`) or anywhere else. It goes through
+/// the text seam like every Work42 text component, and takes the width it is given: long lines wrap.
+public struct CodePanelCode: View {
+    private let code: String
+    private let commentKey: String?
+    private let firstLine: Int
+
+    /// - Parameter commentKey: a stable, session-scoped key for this code (`"diff/Widget.swift"`): comments are anchored to the
+    ///   selected lines. Nil: a selection comments on the widget.
+    public init(_ code: String, commentKey: String? = nil) {
+        self.init(code, commentKey: commentKey, firstLine: 1)
+    }
+
+    /// Code that is lines `firstLine…` of a larger source (a block of a markdown text).
+    init(_ code: String, commentKey: String?, firstLine: Int) {
+        self.code = code
+        self.commentKey = commentKey
+        self.firstLine = firstLine
+    }
+
+    public var body: some View {
+        #if canImport(AppKit)
+        TextCommentsReader { comments in
+            let marked = TextCommentSeam.ranges(commentKey: commentKey, environment: comments)
+                .map { $0.startLine...max($0.startLine, $0.endLine) }
+            Work42SelectableProse(
+                Self.attributed(code), comments: .init(commentKey: commentKey, lineMap: .code(firstLine: firstLine), marked: marked))
+                // A real width (WOR-937): the panel's, never a width of its own.
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        #else
+        Text(code)
+            .font(.system(size: DT.f13, design: .monospaced))
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        #endif
+    }
+
+    #if canImport(AppKit)
+    static func attributed(_ code: String) -> NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 2
+        return NSAttributedString(string: code, attributes: [
+            .font: NSFont.monospacedSystemFont(ofSize: DT.f13, weight: .regular),
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: style,
+        ])
+    }
+    #endif
+}
+
 // MARK: - Buttons
 
 /// A secondary action of a code panel ("Run", "Open in Files", "Open terminal"): one capsule, styled by the panel.

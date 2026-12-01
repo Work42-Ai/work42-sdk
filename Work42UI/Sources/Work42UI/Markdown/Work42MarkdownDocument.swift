@@ -12,11 +12,11 @@
 //     `SessionServices.sessionId`).
 //   - The shared pending-comment store + composer strip + dictation-to-
 //     comment, via the promoted `PendingCommentsStore` /
-//     `MarkdownPreviewCommentPresenter` / `AnnotationRegistry` (s5) — read
-//     automatically from `@Environment(\.pendingComments)`, the SAME
-//     environment key the host injects around every widget (built-in or
-//     plugin) in the session's widget grid, so no extra wiring is needed
-//     to join the shared strip.
+//     `MarkdownPreviewCommentPresenter` / `AnnotationRegistry` (s5) — reached
+//     through the text seam (`TextCommentSeam`, WOR-936 G), which reads the
+//     store the host injects around every widget (built-in or plugin) in
+//     the session's widget grid, or in an extension's scene, so no extra
+//     wiring is needed to join the shared strip.
 //
 // What this does NOT do: register the session with `ArtifactRuntime`
 // (`ArtifactRuntime.register(sessionId:directory:)`). That needs a
@@ -53,11 +53,6 @@ public struct Work42MarkdownDocument: View {
             self.icon = icon
         }
     }
-
-    @Environment(\.pendingComments) private var pendingComments
-    /// The window the document is in: its selection belongs to that window (WOR-752).
-    @Environment(\.windowFocusID) private var windowID
-    @State private var presenter = MarkdownPreviewCommentPresenter()
 
     private let text: String
     private let sessionId: String?
@@ -119,54 +114,49 @@ public struct Work42MarkdownDocument: View {
     }
 
     public var body: some View {
-        MarkdownPreview(
-            text: text,
-            baseURL: baseURL,
-            commentsEnabled: true,
-            comments: MarkdownPreviewCommentPresenter.ranges(for: target, in: pendingComments),
-            onAddComment: { view, rect, start, end, excerpt in
-                presenter.presentComposer(
-                    anchorView: view, anchorRect: rect, target: target,
-                    store: pendingComments, startLine: start, endLine: end, excerpt: excerpt
-                )
-            },
-            onViewComment: { view, rect, line in
-                presenter.presentViewer(
-                    anchorView: view, anchorRect: rect, target: target,
-                    store: pendingComments, line: line
-                )
-            },
-            onSelectionChanged: { start, end, excerpt in
-                publishAnnotation(start: start, end: end, excerpt: excerpt)
-            },
-            onSelectionCleared: { [windowID] in AnnotationRegistry.shared.clear(in: windowID) },
+        Work42MarkdownDocumentBody(
+            text: text, target: target,
             artifactURLResolver: (artifactsEnabled ? sessionId : nil).map { sid in
                 { (artifactId: String) in ArtifactRuntime.url(sessionId: sid, artifactId: artifactId) }
             },
-            autoHeight: autoHeight
-        )
+            baseURL: baseURL, autoHeight: autoHeight)
     }
+}
 
-    /// Publishes the live text selection to the shared `AnnotationRegistry`
-    /// (dictation-to-comment: highlight → push-to-talk → comment), mirroring
-    /// the built-in spec widget's `publishSpecAnnotation`. Uses only
-    /// already-promoted SDK types (`AnnotationRegistry`/`CommentableSelection`
-    /// /`PendingComment`/`PendingCommentsStore`, s5) — no Flow42Core
-    /// dependency.
-    private func publishAnnotation(start: Int, end: Int, excerpt: String) {
-        let store = pendingComments
-        let fileName = (commentKey as NSString).lastPathComponent
-        let lineSpan = start == end ? "\(start)" : "\(start)–\(end)"
-        AnnotationRegistry.shared.present(CommentableSelection(
-            sourceLabel: "\(fileName):\(lineSpan)",
-            excerpt: excerpt,
-            screenRect: nil,
-            makeComment: { body in
-                store.append(PendingComment(
-                    source: target.commentSource,
-                    startLine: start, endLine: end, excerpt: excerpt, body: body
-                ))
-            }
-        ), in: windowID)
+/// The document's view. The comment store, the window and the rest come through the text seam (WOR-936 G): the page's seam publishes
+/// the live selection for dictation-to-comment (highlight → push-to-talk → comment, the built-in spec widget's
+/// `publishSpecAnnotation`) with the same comment the composer adds, and draws the capsule that opens the composer here.
+private struct Work42MarkdownDocumentBody: View {
+    let text: String
+    let target: MarkdownPreviewCommentPresenter.Target
+    let artifactURLResolver: ((String) -> URL?)?
+    let baseURL: URL?
+    let autoHeight: Bool
+    @State private var presenter = MarkdownPreviewCommentPresenter()
+
+    var body: some View {
+        TextCommentsReader { comments in
+            MarkdownPreview(
+                text: text,
+                baseURL: baseURL,
+                commentsEnabled: true,
+                comments: MarkdownPreviewCommentPresenter.ranges(for: target, in: comments.store),
+                onAddComment: { view, rect, start, end, excerpt in
+                    presenter.presentComposer(
+                        anchorView: view, anchorRect: rect, target: target,
+                        store: comments.store, startLine: start, endLine: end, excerpt: excerpt, windowID: comments.windowID
+                    )
+                },
+                onViewComment: { view, rect, line in
+                    presenter.presentViewer(
+                        anchorView: view, anchorRect: rect, target: target,
+                        store: comments.store, line: line, windowID: comments.windowID
+                    )
+                },
+                artifactURLResolver: artifactURLResolver,
+                autoHeight: autoHeight
+            )
+            .environment(\.textCommentTarget, TextCommentTarget(target))
+        }
     }
 }

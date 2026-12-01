@@ -90,6 +90,11 @@ public final class MarkdownPreviewCommentPresenter {
         }
     }
 
+    /// The label a comment on `start…end` of `target` shows in the composer: `spec.md:3–5`.
+    static func label(for target: Target, startLine start: Int, endLine end: Int) -> String {
+        target.displayName + ":" + (start == end ? "\(start)" : "\(start)–\(end)")
+    }
+
     #if canImport(AppKit)
     /// The floating "add comment" button was clicked over a selection spanning
     /// `start…end` (1-based source lines). Open the composer next to it.
@@ -102,12 +107,42 @@ public final class MarkdownPreviewCommentPresenter {
         endLine: Int,
         excerpt rawExcerpt: String
     ) {
+        presentComposer(
+            anchorView: anchorView, anchorRect: anchorRect, target: target, store: store, startLine: startLine, endLine: endLine,
+            excerpt: rawExcerpt, windowID: nil)
+    }
+
+    /// As `presentComposer(anchorView:anchorRect:target:store:startLine:endLine:excerpt:)`, in the window `windowID`. The popover is
+    /// hosted outside the caller's views, so it does not inherit their environment: without the window, the composer's own
+    /// dictation selection lands in the shared slot instead of the caller's window (WOR-752), and an extension cannot tell which of
+    /// its scenes it came from (WOR-937).
+    public func presentComposer(
+        anchorView: NSView,
+        anchorRect: NSRect,
+        target: Target,
+        store: PendingCommentsStore,
+        startLine: Int,
+        endLine: Int,
+        excerpt rawExcerpt: String,
+        windowID: WindowFocus.ID?
+    ) {
         let start = max(1, startLine)
         let end = max(start, endLine)
         let excerpt = Self.firstLines(rawExcerpt, 3)
-        let label = target.displayName + ":" + (start == end ? "\(start)" : "\(start)–\(end)")
         let source = target.commentSource
+        presentComposer(
+            anchorView: anchorView, anchorRect: anchorRect, sourceLabel: Self.label(for: target, startLine: start, endLine: end),
+            excerpt: excerpt, windowID: windowID
+        ) { body in
+            store.append(PendingComment(source: source, startLine: start, endLine: end, excerpt: excerpt, body: body))
+        }
+    }
 
+    /// The composer itself, for any comment: what `onCommit` makes of the body is the caller's (the text seam's one `makeComment`).
+    func presentComposer(
+        anchorView: NSView, anchorRect: NSRect, sourceLabel: String, excerpt: String, windowID: WindowFocus.ID?,
+        onCommit: @escaping (String) -> Void
+    ) {
         let popover = NSPopover()
         popover.behavior = .transient
         let binding = Binding<Bool>(
@@ -115,22 +150,12 @@ public final class MarkdownPreviewCommentPresenter {
             set: { presented in if !presented { popover.performClose(nil) } }
         )
         let composer = CommentComposerPopover(
-            sourceLabel: label,
+            sourceLabel: sourceLabel,
             excerpt: excerpt,
-            onCommit: { body in
-                store.append(
-                    PendingComment(
-                        source: source,
-                        startLine: start,
-                        endLine: end,
-                        excerpt: excerpt,
-                        body: body
-                    )
-                )
-            },
+            onCommit: onCommit,
             isPresented: binding
         )
-        popover.contentViewController = NSHostingController(rootView: composer)
+        popover.contentViewController = NSHostingController(rootView: composer.environment(\.windowFocusID, windowID))
         popover.contentSize = NSSize(width: 340, height: 220)
         popover.show(relativeTo: anchorRect, of: anchorView, preferredEdge: .maxX)
         activePopover = popover
@@ -143,6 +168,18 @@ public final class MarkdownPreviewCommentPresenter {
         target: Target,
         store: PendingCommentsStore,
         line: Int
+    ) {
+        presentViewer(anchorView: anchorView, anchorRect: anchorRect, target: target, store: store, line: line, windowID: nil)
+    }
+
+    /// As `presentViewer(anchorView:anchorRect:target:store:line:)`, in the window `windowID`.
+    public func presentViewer(
+        anchorView: NSView,
+        anchorRect: NSRect,
+        target: Target,
+        store: PendingCommentsStore,
+        line: Int,
+        windowID: WindowFocus.ID?
     ) {
         let matching = store.comments.filter { comment in
             target.matches(comment) && line >= comment.startLine && line <= comment.endLine
@@ -160,11 +197,14 @@ public final class MarkdownPreviewCommentPresenter {
             onDelete: { id in store.remove(id: id) },
             isPresented: binding
         )
-        popover.contentViewController = NSHostingController(rootView: viewer)
+        popover.contentViewController = NSHostingController(rootView: viewer.environment(\.windowFocusID, windowID))
         popover.contentSize = NSSize(width: 340, height: 200)
         popover.show(relativeTo: anchorRect, of: anchorView, preferredEdge: .maxX)
         activePopover = popover
     }
+
+    /// The popover on screen now, if any (tests).
+    var shownPopover: NSPopover? { activePopover?.isShown == true ? activePopover : nil }
     #else
     // The AppKit popovers have no iPadOS equivalent; the iPad host presents its own comment UI.
     public func presentComposer(
@@ -172,12 +212,27 @@ public final class MarkdownPreviewCommentPresenter {
         startLine: Int, endLine: Int, excerpt rawExcerpt: String
     ) {}
 
+    public func presentComposer(
+        anchorView: PlatformView, anchorRect: CGRect, target: Target, store: PendingCommentsStore,
+        startLine: Int, endLine: Int, excerpt rawExcerpt: String, windowID: WindowFocus.ID?
+    ) {}
+
+    func presentComposer(
+        anchorView: PlatformView, anchorRect: CGRect, sourceLabel: String, excerpt: String, windowID: WindowFocus.ID?,
+        onCommit: @escaping (String) -> Void
+    ) {}
+
     public func presentViewer(
         anchorView: PlatformView, anchorRect: CGRect, target: Target, store: PendingCommentsStore, line: Int
     ) {}
+
+    public func presentViewer(
+        anchorView: PlatformView, anchorRect: CGRect, target: Target, store: PendingCommentsStore, line: Int,
+        windowID: WindowFocus.ID?
+    ) {}
     #endif
 
-    private static func firstLines(_ text: String, _ n: Int) -> String {
+    static func firstLines(_ text: String, _ n: Int) -> String {
         text.components(separatedBy: "\n").prefix(n).joined(separator: "\n")
     }
 }

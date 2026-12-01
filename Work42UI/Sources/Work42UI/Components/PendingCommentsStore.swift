@@ -711,6 +711,18 @@ public protocol PendingCommentsPersisting: AnyObject {
     func commentsCleared()
 }
 
+/// Told after each local mutation of a `PendingCommentsStore`, with the full comment (WOR-936 B). For hosts: Work42Extension sets it on
+/// the store it injects into extension scenes and sends each change to Work42, whose store stays the only source of truth; Work42 never
+/// sets one. What Work42 sends back is applied with `applyMirror(_:)`, which does not call it.
+@MainActor
+public protocol PendingCommentsMirroring: AnyObject {
+    func mirrorAppended(_ comment: PendingComment)
+    func mirrorRemoved(id: UUID)
+    func mirrorUpdated(id: UUID, body: String)
+    /// The store was cleared: these were its comments.
+    func mirrorCleared(ids: [UUID])
+}
+
 /// Shared, observable queue of pending comments for a single
 /// session. Injected via `.environmentObject(...)` on
 /// `SessionDetailPanel` so every widget and the chat composer talk
@@ -727,6 +739,9 @@ public final class PendingCommentsStore: ObservableObject {
     /// crashing. Settable so Flow42Core's session-aware convenience init can
     /// wire it without Work42UI needing to know `ChatSession` exists.
     public var persistence: (any PendingCommentsPersisting)?
+
+    /// For hosts (WOR-936 B): hears every local `append`, `remove`, `update` and `clear`, right after `persistence`. Nil in Work42.
+    public var mirror: (any PendingCommentsMirroring)?
 
     /// This device's own instance of a widget, by widget type (kind id): the person and device for a personal widget, nil for a shared
     /// or hosted one. The host sets it, since only it knows who is here and which widgets are personal; a comment appended without an
@@ -759,6 +774,7 @@ public final class PendingCommentsStore: ObservableObject {
             comments.append(comment)
         }
         persistence?.commentAdded(id: comment.id, serializedText: comment.serializedBlock)
+        mirror?.mirrorAppended(comment)
     }
 
     public func remove(id: UUID) {
@@ -766,11 +782,22 @@ public final class PendingCommentsStore: ObservableObject {
             comments.removeAll { $0.id == id }
         }
         persistence?.commentRemoved(id: id)
+        mirror?.mirrorRemoved(id: id)
     }
 
     public func update(id: UUID, body: String) {
         guard let idx = comments.firstIndex(where: { $0.id == id }) else { return }
         comments[idx].body = body
+        mirror?.mirrorUpdated(id: id, body: body)
+    }
+
+    /// For hosts (WOR-936 B): replaces the comments with what the source of truth holds now, animated like a local change. Neither
+    /// `persistence` nor `mirror` hears it: it came from them.
+    public func applyMirror(_ comments: [PendingComment]) {
+        guard comments != self.comments else { return }
+        withAnimation(.spring(response: 0.46, dampingFraction: 0.72)) {
+            self.comments = comments
+        }
     }
 
     /// Fill in the diff anchor (`line` + `change`) on a `.prWebView` comment
@@ -810,8 +837,10 @@ public final class PendingCommentsStore: ObservableObject {
     }
 
     public func clear() {
+        let ids = comments.map(\.id)
         comments.removeAll()
         persistence?.commentsCleared()
+        mirror?.mirrorCleared(ids: ids)
     }
 
     /// Header for the question section (AC6 — cozy-nimbus). `.prWebView`
