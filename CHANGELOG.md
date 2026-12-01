@@ -1,6 +1,37 @@
 # Changelog
 
-## Unreleased
+## 3.8.0 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 3.7.1), and an additive wire (frozen in
+`Fixtures/compat/3.8.0/extension`). Work42 owns and draws every browser-based widget's browser, in an extension as in
+process (WOR-931, WOR-933). A plugin built with 3.7.x runs unchanged; a 3.8.0 plugin is refused at load by an older host.
+
+- **`Work42HostBrowserWidget` and `HostBrowserDeclaration`.** A widget says on its type that it is browser-backed
+  (`static var hostBrowser`), so Work42 knows before any session or URL exists. `spotIDs` (default `["main"]`) lists the
+  `cacheKey`s of its `BrowserSurface`s; `dataStoreKey` (default `"browser"`, `HostBrowserDeclaration.sharedDataStoreKey`)
+  shares the Browser widget's login. `ExtensionWidgetDescription.hostBrowser` carries it in the handshake;
+  `isBrowserBacked` is kept for 3.7.x widgets.
+- **`extension.activate`.** Work42 makes and activates a widget's instance for each session that shows it
+  (`activate(services:)` with that session's services); `extension.resolveStartURL` with a session is answered by that
+  session's instance; `extension.releaseSession` also drops the session's spots.
+- **`BrowserSurface` in an extension is a spot.** When the host attaches a scene with `SessionContext.hostBrowser`, a
+  `BrowserSurface` builds no web view: it resolves its URL, then is a transparent spot that reports its frame and page with
+  `scene.browserSpot` (`ExtensionPayload.BrowserSpot`, `ExtensionPayload.SpotRect`) on the scene's connection, and Work42
+  stacks the instance's own browser over it. The last report of each spot is replayed when the scene is attached again. In
+  process, and with a host that does not set `hostBrowser`, `BrowserSurface` is unchanged. Its layout is unchanged too
+  (760 bytes): the new state lives in nested views. New in Work42PluginKit for this: `HostBrowserSpotReporter`,
+  `HostBrowserSpotSpec`, `EnvironmentValues.hostBrowserSpotReporter` (set by Work42Extension, never by plugins).
+- **Host side.** `ExtensionCallName.sceneBrowserSpot` (rule: open), and `ExtensionHostServer.browserSpots`, told each spot
+  with its widget and session.
+- **Scene pairing.** ExtensionKit gives a scene's view and its connection no shared id, so they are still paired in arrival
+  order. `scene.attach` now replies only once the scene's view has taken its model (or after 2 s), so a host that activates
+  one scene per extension process at a time, waiting for each `scene.attach` reply, can never cross two scenes. Two scenes
+  activated at once are logged (fault) and stop debug builds on an assertion instead of crossing silently.
+- **The standard is written down** in `AuthoringPlugins.md` ("Browser-based widgets"), `PublicAPI.md` and the
+  work42-plugin-creator skill: standalone tabs per widget instance, login shared with the Browser widget, Work42 owns the
+  web view, artifacts excepted, nothing drawn over the browser.
+
+## Xcode 27.2 (after 3.7.1, before 3.8.0)
 
 No API change and no wire change; building with Xcode 27.2 (Swift 6.4.2) is supported (WOR-922).
 

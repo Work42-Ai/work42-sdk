@@ -172,60 +172,7 @@ nonisolated struct Work42ProcessConnection: AppExtensionConfiguration {
 
 // MARK: - The widget scene
 
-/// One widget scene's state. A scene's view and its connection arrive in either order (WOR-861): whichever comes first
-/// parks a model and the other takes it.
-@MainActor
-final class Work42SceneModel: ObservableObject {
-    static var waitingForView: [Work42SceneModel] = []
-    static var waitingForConnection: [Work42SceneModel] = []
-
-    @Published var content: AnyView?
-    @Published var failure: String?
-
-    static func forView() -> Work42SceneModel {
-        if !waitingForView.isEmpty { return waitingForView.removeFirst() }
-        let model = Work42SceneModel(); waitingForConnection.append(model); return model
-    }
-
-    static func forConnection() -> Work42SceneModel {
-        if !waitingForConnection.isEmpty { return waitingForConnection.removeFirst() }
-        let model = Work42SceneModel(); waitingForView.append(model); return model
-    }
-
-    /// `scene.attach`: shows `widgetId`'s view for `sessionId`.
-    func attach(_ call: ExtensionCall) -> ExtensionReply {
-        do {
-            guard let runtime = Work42ExtensionHost.runtime else { throw WidgetServiceError.hostInterrupted }
-            guard let widgetId = call.widgetId, let sessionId = call.sessionId else {
-                throw WidgetServiceError(message: "scene.attach needs a widgetId and a sessionId",
-                                         suggestion: "the host must set both on the scene's first call")
-            }
-            let context = try ExtensionJSON.decode(ExtensionPayload.SessionContext.self, from: call.payload)
-            // The tile by default; since 3.4.0 the host may ask for the pill, the custom header or an action-area popover.
-            content = try runtime.view(widgetId: widgetId, sessionId: sessionId, worktreePath: context.worktreePath,
-                                       surface: context.surface)
-            failure = nil
-            return try .success(ExtensionEmpty())
-        } catch {
-            failure = (error as? WidgetServiceError)?.errorDescription ?? error.localizedDescription
-            return .failure(error)
-        }
-    }
-}
-
-struct Work42SceneView: View {
-    @StateObject private var model = Work42SceneModel.forView()
-
-    var body: some View {
-        if let content = model.content {
-            content
-        } else if let failure = model.failure {
-            Text(failure).foregroundStyle(.secondary).padding()
-        } else {
-            Color.clear
-        }
-    }
-}
+// The scene's state, its view and the pairing of the two live in `ExtensionScenes.swift`.
 
 struct Work42WidgetScene: AppExtensionScene {
     var body: some AppExtensionScene {
@@ -235,8 +182,11 @@ struct Work42WidgetScene: AppExtensionScene {
             connection.exportedInterface = NSXPCInterface(with: Work42ExtensionXPC.self)
             connection.remoteObjectInterface = NSXPCInterface(with: Work42HostXPC.self)
             connection.exportedObject = Work42ExtensionEndpoint(local: { call in
-                call.name == "scene.attach" ? model.attach(call) : nil
+                call.name == "scene.attach" ? await model.attach(call, runtime: Work42ExtensionHost.runtime) : nil
             })
+            // The scene's own way back to Work42: where its browser spots go (3.8.0, `scene.browserSpot`).
+            let channel = ExtensionChannel(transport: xpcTransport(connection), interruption: .hostInterrupted)
+            onMain { model.spots.channel = channel }
             connection.resume()
             return true
         })

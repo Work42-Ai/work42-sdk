@@ -87,16 +87,33 @@ Read [references/manifest-and-layout.md](references/manifest-and-layout.md) befo
 
 ## Browser-based widgets
 
-A widget that shows web pages in tabs (SDK 3.1.0 and later) uses two things and nothing else: a declaration of its surface, and `services.browser` for its tabs. `assets/plugin-template/widgets/example-browser/` is a complete example; copy it.
+A widget that shows web pages in tabs uses three things and nothing else: `Work42HostBrowserWidget` (SDK 3.8.0) to say so on its type, a `BrowserSurface` placed in its own SwiftUI, and `services.browser` for its tabs. `assets/plugin-template/widgets/example-browser/` is a complete example; copy it.
+
+**The standard (3.8.0).** Work42 owns and draws every widget browser, in process and in an extension alike:
+
+- **Standalone tabs per widget instance.** Each widget, in each session, has its own tabs, never shared with Work42's Browser widget, another widget or another session.
+- **One login.** Widget browsers use the `"browser"` data store, the Browser widget's: signed in there means signed in in every widget, and the reverse. Use `dataStoreKey: "browser"` (`HostBrowserDeclaration.sharedDataStoreKey`) unless the site must stay isolated.
+- **Work42 draws the web view.** In an extension the plugin never builds one: its `BrowserSurface` is an empty spot, and Work42 stacks the instance's browser over it at exactly that frame. So agents, the iPad mirror and snapshots see it as they see an in-process one. Artifacts are the one exception: Work42 draws them in their own isolated store.
+- **Nothing over the browser.** SwiftUI drawn over the `BrowserSurface` (a `ZStack` overlay, a banner, a toast) is hidden under Work42's browser. Put notices, attach bars and footers around it (above, below, beside), or present them as a popover, sheet or confirmation dialog (separate windows, drawn above it).
 
 ```swift
-final class MyBrowserWidget: Work42BrowserBacked {
-    // ... id, title, icon, linkIntents ...
-    var browserSurface: BrowserSurfaceDeclaration? {
-        BrowserSurfaceDeclaration(spec: BrowserSurfaceSpec(url: url, dataStoreKey: "my-plugin", title: "My page"), cacheKey: id)
+final class MyBrowserWidget: Work42HostBrowserWidget {
+    static var hostBrowser: HostBrowserDeclaration { HostBrowserDeclaration() }   // spot "main", the "browser" login
+    // ... id, title, icon, linkIntents; activate(services:) keeps services ...
+    var browserSurface: BrowserSurfaceDeclaration? {                               // nil while the session has no page yet
+        guard let url = pageURL else { return nil }                                // e.g. read from session storage
+        return BrowserSurfaceDeclaration(spec: BrowserSurfaceSpec(url: url, dataStoreKey: "browser", title: "My page"),
+                                         cacheKey: "main")
     }
     func makeView(services: SessionServices) -> AnyView {
-        AnyView(BrowserSurface(spec: browserSurface!.spec, cacheKey: id, services: services))
+        AnyView(VStack(spacing: 0) {
+            NoticeBar()                                                            // the widget's own SwiftUI, around the browser
+            if let surface = browserSurface {
+                BrowserSurface(spec: surface.spec, cacheKey: surface.cacheKey, services: services)
+            } else {
+                Text("No page yet")
+            }
+        })
     }
 }
 
@@ -105,9 +122,9 @@ try await services.browser.selectTab(tab.id)                                // b
 for await event in services.browser.events { /* .newTabRequested (+), .tabClosed(id) (x) */ }
 ```
 
-`services.browser` is already scoped to this widget in this session; it takes no widget id, and a widget cannot reach another widget's tabs. Switch over `BrowserEvent` with `@unknown default`, because a later 3.x release may add events. The plugin's `sdk_version` must be 3.1.0 or newer if it calls `services.browser` (`work42 plugin build` stamps it).
+`hostBrowser` is read from the type, so Work42 knows the widget is browser-backed before any session exists; it activates the widget for each session that shows it (`activate(services:)` runs with that session's services), so the page may come from session storage. `spotIDs` lists the `cacheKey` of every `BrowserSurface` the widget places (`"main"` for one). `services.browser` is already scoped to this widget in this session; it takes no widget id, and a widget cannot reach another widget's tabs. Switch over `BrowserEvent` with `@unknown default`, because a later 3.x release may add events. `work42 plugin build` stamps `sdk_version`; `Work42HostBrowserWidget` needs 3.8.0, `services.browser` 3.1.0. A widget that only conforms to `Work42BrowserBacked` (3.1.0–3.7.x) keeps working: Work42 draws its browser when its session-less `browserSurface` is set.
 
-**Do not use `configure:` or `BrowserWidgetModel`** (and not `BrowserSurface.model(forKey:)`): they are deprecated and compile with a warning that names the replacement call.
+**Do not use `configure:` or `BrowserWidgetModel`** (and not `BrowserSurface.model(forKey:)`): they are deprecated and compile with a warning that names the replacement call. **Do not build a `WKWebView`** (or `WebSectionView`) yourself in a widget: in an extension it would have its own empty login and be invisible to agents and the iPad.
 
 ## Guardrails
 
