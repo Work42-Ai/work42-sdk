@@ -99,6 +99,10 @@ nonisolated enum ExtensionHostCallName: String, CaseIterable, Sendable {
     case releaseSession = "extension.releaseSession"
     /// 3.8.0: makes and activates a widget's instance for a session that shows it, before its scene or start URL is asked for.
     case activate = "extension.activate"
+    /// 3.9.0: the label of a selection in the browser Work42 draws over a spot, from the spot's `selectionResolver`.
+    case resolveSelection = "extension.resolveSelection"
+    /// 3.9.0: whether a link the widget claims stays in the tab showing `pageURL` (`Work42Widget.isSamePage`).
+    case isSamePage = "extension.isSamePage"
 }
 
 @MainActor
@@ -232,6 +236,12 @@ public final class Work42ExtensionRuntime {
                 let context = try ExtensionJSON.decode(ExtensionPayload.SessionContext.self, from: call.payload)
                 _ = try instance(widgetId: key.widgetId, sessionId: key.sessionId, worktreePath: context.worktreePath)
                 return try .success(ExtensionEmpty())
+            case .resolveSelection:
+                let args = try ExtensionJSON.decode(ExtensionPayload.ResolveSelection.self, from: call.payload)
+                return try .success(ExtensionPayload.OptionalResolvedAnnotation(try await resolveSelection(call, args)))
+            case .isSamePage:
+                let args = try ExtensionJSON.decode(ExtensionPayload.SamePageQuery.self, from: call.payload)
+                return try .success(ExtensionPayload.SamePageAnswer(same: try isSamePage(call, args)))
             }
         } catch {
             return .failure(error)
@@ -453,6 +463,35 @@ public final class Work42ExtensionRuntime {
                 suggestion: "the host must use an index from the widget's description")
         }
         try await widget.linkIntents[args.index].perform(args.url)
+    }
+
+    /// Runs the resolver of the spot the selection was made in (3.9.0), on the main actor with the services the surface was built
+    /// with, as in process. The spot is looked up in the scenes attached for the call's widget and session, the call's surface
+    /// first. An unknown spot, or one without a resolver, answers nil: Work42 uses the page-title label.
+    private func resolveSelection(_ call: ExtensionCall,
+                                  _ args: ExtensionPayload.ResolveSelection) async throws -> ResolvedAnnotation? {
+        let key = try instanceKey(call)
+        sceneSpots.removeAll { $0.spots == nil }
+        let scenes = sceneSpots.compactMap(\.spots).filter {
+            $0.identity?.widgetId == key.widgetId && $0.identity?.sessionId == key.sessionId
+                && $0.selectionResolver(spotId: args.spotId) != nil
+        }
+        guard let scene = scenes.first(where: { $0.identity?.surface == args.surface }) ?? scenes.first,
+              let resolver = scene.selectionResolver(spotId: args.spotId) else { return nil }
+        return await resolver(args.selection)
+    }
+
+    /// The widget's `isSamePage` (3.9.0): the session's instance answers when it has one; otherwise a fresh instance, never
+    /// activated (as `resolveStartURL` without a session).
+    private func isSamePage(_ call: ExtensionCall, _ args: ExtensionPayload.SamePageQuery) throws -> Bool {
+        let widgetId = try required(call.widgetId, "widgetId", call)
+        if let sessionId = call.sessionId, let existing = instances[InstanceKey(widgetId: widgetId, sessionId: sessionId)] {
+            return existing.widget.isSamePage(args.url, as: args.pageURL)
+        }
+        guard let factory = factories.first(where: { $0.id == widgetId }) else {
+            throw WidgetServiceError(message: "this extension has no widget '\(widgetId)'", suggestion: nil)
+        }
+        return factory.make().isSamePage(args.url, as: args.pageURL)
     }
 
     private func resolveStartURL(_ call: ExtensionCall) async throws -> ExtensionPayload.BrowserStart? {

@@ -536,6 +536,12 @@ final class IssueWidget: Work42HostBrowserWidget {
   each spot when it is attached again. It never builds a `WKWebView`.
 - **Tabs.** `services.browser` reaches the widget instance's own browser in Work42 (scoped by widget and session), so
   `setTabs`, `selectTab`, `updateTab`, `tabs` and `events` act on the browser on screen.
+- **Selection labels and same-page links (3.9.0).** They behave as in process, with no change to the widget. A
+  `BrowserSurface(…, selectionResolver:)` spot reports `hasSelectionResolver: true`. Work42 then asks
+  `extension.resolveSelection` for a comment's label, and the resolver runs in the extension with its own `services`. A
+  link the widget claims asks `extension.isSamePage`, which runs the widget's `isSamePage(_:as:)`. Work42 waits up to 10 s
+  for a label and up to 300 ms for a link. After that, or when the extension fails or is older than 3.9.0, it uses the
+  page-title label and opens the link in a new tab.
 - **Older hosts and widgets.** A host older than 3.8.0 never sends `hostBrowser`, so a 3.8.0 extension's surfaces keep
   building their own web view there (and such a host does not load a 3.8.0 plugin anyway). A widget that only conforms to
   `Work42BrowserBacked` (3.1.0–3.7.x) keeps `isBrowserBacked`: Work42 draws its browser when its session-less

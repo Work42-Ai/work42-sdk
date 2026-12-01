@@ -108,8 +108,18 @@ private final class FrozenBrowserWidget: Work42HostBrowserWidget {
                                          cacheKey: "main")
     }
 
+    /// 3.9.0 (WOR-941): a link under the session's page stays in the tab.
+    func isSamePage(_ url: URL, as pageURL: URL) -> Bool {
+        url.host == pageURL.host && url.path.hasPrefix(pageURL.path)
+    }
+
     func makeView(services: SessionServices) -> AnyView { AnyView(EmptyView()) }
 }
+
+/// The browser widget's scene (3.9.0, WOR-941): its surface at spot "main" was built with a selection resolver, so
+/// `extension.resolveSelection` answers with a label. Held here: the runtime tracks scenes weakly.
+@MainActor
+private let frozenScene = ExtensionSceneSpots()
 
 /// The widget the host's tool and menu calls reach (3.7.1, WOR-916): one MCP tool and one action-area menu.
 @MainActor
@@ -147,6 +157,11 @@ private func frozenRuntime(_ host: FakeHost) -> Work42ExtensionRuntime {
                                                    ExtensionWidgetFactory("browser") { FrozenBrowserWidget() }],
                                          sessionHooks: RecordingHooks())
     runtime.connect(host.channel)
+    frozenScene.attached(widgetId: "browser", sessionId: "s-frozen", surface: nil)
+    frozenScene.setSelectionResolver({ selection in
+        ResolvedAnnotation(sourceLabel: "Page · \(selection.domContext["path"] ?? "?"):L12–L18", excerpt: selection.text)
+    }, spotId: "main")
+    runtime.track(frozenScene)
     return runtime
 }
 
@@ -176,6 +191,15 @@ private func hostCalls() throws -> [ExtensionCall] {
         // 3.8.0 (WOR-933): a host-browser widget activated for a session, then its start URL for that session.
         try call("extension", "activate", widgetId: "browser", ExtensionPayload.SessionContext(worktreePath: "/tmp/frozen")),
         try call("extension", "resolveStartURL", widgetId: "browser", ExtensionEmpty()),
+        // 3.9.0 (WOR-941): a selection's label from the browser widget's spot resolver, and whether a link stays in its tab.
+        try call("extension", "resolveSelection", widgetId: "browser",
+                 ExtensionPayload.ResolveSelection(spotId: "main", surface: nil, text: "let x = 1",
+                                                   viewRect: ExtensionPayload.SpotRect(x: 10, y: 20, width: 120, height: 16),
+                                                   pageURL: URL(string: "https://example.com/s-frozen"), pageTitle: "Page",
+                                                   domContext: ["path": "Sources/A.swift"])),
+        try call("extension", "isSamePage", widgetId: "browser",
+                 ExtensionPayload.SamePageQuery(url: URL(string: "https://example.com/s-frozen/files")!,
+                                                pageURL: URL(string: "https://example.com/s-frozen")!)),
         try call("extension", "backgroundStart", ExtensionPayload.BackgroundStart(taskId: "t-frozen")),
         try call("extension", "backgroundStop", ExtensionEmpty()),
         try call("extension", "hook", widgetId: nil,
@@ -193,6 +217,10 @@ private func readHostReply(_ name: ExtensionHostCallName, _ payload: Data) throw
         _ = try ExtensionJSON.decode(ExtensionPayload.ToolOutcome.self, from: payload)
     case .resolveStartURL:
         _ = try ExtensionJSON.decode(ExtensionPayload.OptionalBrowserStart.self, from: payload)
+    case .resolveSelection:
+        _ = try ExtensionJSON.decode(ExtensionPayload.OptionalResolvedAnnotation.self, from: payload)
+    case .isSamePage:
+        _ = try ExtensionJSON.decode(ExtensionPayload.SamePageAnswer.self, from: payload)
     case .cancelTool, .performIntent, .selectMenuOption, .openLink, .backgroundStart, .backgroundStop, .hook, .releaseSession,
          .activate:
         _ = try ExtensionJSON.decode(ExtensionEmpty.self, from: payload)

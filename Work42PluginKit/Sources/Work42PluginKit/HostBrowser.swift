@@ -81,9 +81,20 @@ nonisolated public struct HostBrowserSpotReporter: Sendable {
     /// `spotId` is the surface's `cacheKey`. `frame` is in the scene's coordinate space (points, top-left origin); nil when the
     /// spot left the view or has nothing to show. `spec` is nil until the surface knows its URL.
     public let report: @MainActor @Sendable (_ spotId: String, _ spec: HostBrowserSpotSpec?, _ frame: CGRect?) -> Void
+    /// 3.9.0: the `selectionResolver` the surface at `spotId` was built with (nil: none), told before each `report`. Work42Extension
+    /// keeps it, so Work42's browser over the spot asks the extension for the plugin's label (`extension.resolveSelection`).
+    /// Nil on a reporter made with `init(report:)`.
+    public let selectionResolver: (@MainActor @Sendable (_ spotId: String, _ resolver: WebSelectionResolver?) -> Void)?
 
     public init(report: @escaping @MainActor @Sendable (_ spotId: String, _ spec: HostBrowserSpotSpec?, _ frame: CGRect?) -> Void) {
         self.report = report
+        self.selectionResolver = nil
+    }
+
+    public init(report: @escaping @MainActor @Sendable (_ spotId: String, _ spec: HostBrowserSpotSpec?, _ frame: CGRect?) -> Void,
+                selectionResolver: @escaping @MainActor @Sendable (_ spotId: String, _ resolver: WebSelectionResolver?) -> Void) {
+        self.report = report
+        self.selectionResolver = selectionResolver
     }
 }
 
@@ -113,11 +124,13 @@ struct BrowserSurfaceHostReader<Content: View>: View {
 
 /// What a `BrowserSurface` draws in an extension whose host draws its browser: no web view. While the URL is resolving it shows
 /// the opening indicator, and a failure shows the error card with Retry, as in process (Work42 draws nothing there yet). Once the
-/// URL is known it is an empty, transparent spot that reports its frame, and Work42 stacks the browser over it.
+/// URL is known it is an empty, transparent spot that reports its frame, and Work42 stacks the browser over it. The surface's
+/// `selectionResolver` goes to the reporter with every report (3.9.0), so Work42's browser gets the plugin's label.
 struct BrowserSurfaceSpot: View {
     let spec: BrowserSurfaceSpec
     let spotId: String
     let reporter: HostBrowserSpotReporter
+    var selectionResolver: WebSelectionResolver? = nil
 
     /// A provider's progress. A static URL needs none: it is read from `spec` on every render.
     @State private var phase: Phase = .resolving
@@ -204,6 +217,8 @@ struct BrowserSurfaceSpot: View {
             Color.clear
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
+                    // The resolver first, so the report that shows the browser already says whether it has one.
+                    reporter.selectionResolver?(spotId, selectionResolver)
                     reporter.report(spotId, start, frame)
                 }
                 .onDisappear { reporter.report(spotId, start, nil) }

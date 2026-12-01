@@ -20,6 +20,17 @@ private final class SpotLog {
     var reporter: HostBrowserSpotReporter {
         HostBrowserSpotReporter { [weak self] spotId, spec, frame in self?.entries.append(Entry(spotId: spotId, spec: spec, frame: frame)) }
     }
+
+    /// 3.9.0: each resolver the surface handed over, in order with the reports (`entries.count` when it came).
+    var resolvers: [(spotId: String, resolver: WebSelectionResolver?, reportsBefore: Int)] = []
+    var reporterWithResolvers: HostBrowserSpotReporter {
+        HostBrowserSpotReporter(
+            report: { [weak self] spotId, spec, frame in self?.entries.append(Entry(spotId: spotId, spec: spec, frame: frame)) },
+            selectionResolver: { [weak self] spotId, resolver in
+                guard let self else { return }
+                self.resolvers.append((spotId, resolver, self.entries.count))
+            })
+    }
 }
 
 @MainActor
@@ -202,6 +213,33 @@ struct HostBrowserSurfaceTests {
         let scoped = BrowserSurfaceCache.scopedKey(key, scope: Self.scope)
         #expect(await wait { BrowserSurfaceCache.shared.existingModel(forKey: scoped)?.tabs.count == 1 })
         #expect(await wait { !webViews(in: host).isEmpty })
+    }
+
+    @Test("3.9.0: the spot hands the surface's selectionResolver to the reporter before each report; none hands nil")
+    func spotHandsOverTheResolver() async throws {
+        let key = "spot-resolver-\(UUID().uuidString)"
+        let log = SpotLog()
+        let resolver: WebSelectionResolver = { selection in
+            ResolvedAnnotation(sourceLabel: "PR #42 · \(selection.domContext["path"] ?? ""):L12–L18")
+        }
+        let host = mount(BrowserSurface(spec: spec("r"), cacheKey: key, selectionResolver: resolver)
+            .environment(\.hostBrowserSpotReporter, log.reporterWithResolvers))
+        defer { host.removeFromSuperview(); tearDown(key) }
+        #expect(await wait { log.entries.last?.frame != nil })
+        let first = try #require(log.resolvers.first)
+        #expect(first.spotId == key && first.reportsBefore == 0, "the resolver must come before the first report")
+        #expect(log.resolvers.count == log.entries.filter { $0.frame != nil }.count)
+        // It is the plugin's own closure.
+        let selection = WebSelection(text: "x", viewRect: .zero, pageURL: nil, pageTitle: nil, domContext: ["path": "A.swift"])
+        #expect(await first.resolver?(selection)?.sourceLabel == "PR #42 · A.swift:L12–L18")
+
+        let plainKey = "spot-no-resolver-\(UUID().uuidString)"
+        let plainLog = SpotLog()
+        let plain = mount(BrowserSurface(spec: spec("p"), cacheKey: plainKey).environment(\.hostBrowserSpotReporter,
+                                                                                         plainLog.reporterWithResolvers))
+        defer { plain.removeFromSuperview(); tearDown(plainKey) }
+        #expect(await wait { plainLog.entries.last?.frame != nil })
+        #expect(!plainLog.resolvers.isEmpty && plainLog.resolvers.allSatisfy { $0.resolver == nil })
     }
 
     @Test("BrowserSurface keeps its 760-byte layout: the spot's state lives in nested views")
