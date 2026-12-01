@@ -43,10 +43,21 @@ extension ExtensionPayload {
         /// `scene.attach` only (3.8.0): Work42 draws this scene's browsers itself, stacked over the spots its `BrowserSurface`s
         /// report (`scene.browserSpot`). Absent or false (every older host): a surface builds its own web view, as before.
         public var hostBrowser: Bool?
+        /// `scene.attach` only (3.9.0): where the scene's text surfaces share highlights (`SharedSelectionPlace`), the value Work42's
+        /// tile would set. Absent: the scene shares none. A widget that is not `.shared` shares none whatever this says.
+        public var place: ExtensionSharedPlace?
+        /// `scene.attach` only (3.9.0): the widget the scene's comments name (`\.widgetCommentContext`). Absent (older hosts): the
+        /// widget's own id, title and icon.
+        public var commentContext: WidgetCommentContext?
         public init(worktreePath: String?) { self.worktreePath = worktreePath }
         public init(worktreePath: String?, surface: String?) { self.worktreePath = worktreePath; self.surface = surface }
         public init(worktreePath: String?, surface: String?, hostBrowser: Bool?) {
             self.worktreePath = worktreePath; self.surface = surface; self.hostBrowser = hostBrowser
+        }
+        public init(worktreePath: String?, surface: String?, hostBrowser: Bool?, place: ExtensionSharedPlace?,
+                    commentContext: WidgetCommentContext?) {
+            self.init(worktreePath: worktreePath, surface: surface, hostBrowser: hostBrowser)
+            self.place = place; self.commentContext = commentContext
         }
     }
     /// `extension.performIntent` arguments: the intent's last name component and its parameters.
@@ -118,6 +129,8 @@ nonisolated enum ExtensionHostCallName: String, CaseIterable, Sendable {
     case isSamePage = "extension.isSamePage"
     /// 3.9.0: the people a session's per-viewer buttons are drawn for (`ExtensionPayload.Viewers`).
     case viewers = "extension.viewers"
+    /// 3.9.0: dictation made a comment on a selection a scene presented (`comments.presentSelection`): run its `makeComment`.
+    case commitSelection = "extension.commitSelection"
 }
 
 @MainActor
@@ -145,6 +158,12 @@ public final class Work42ExtensionRuntime {
     /// The spots of every scene whose host draws its browsers (3.8.0), so releasing a session drops that session's spots.
     private var sceneSpots: [WeakSceneSpots] = []
     private struct WeakSceneSpots { weak var spots: ExtensionSceneSpots? }
+    /// Each session's comment store, mirrored with Work42's (3.9.0): what every scene of the session gets as `\.pendingComments`.
+    let comments = ExtensionSessionComments()
+    /// The shared highlights of each session a sharing scene shows (3.9.0).
+    let collab = ExtensionSessionCollab()
+    /// Where the scenes' selections go for dictation (3.9.0): one per process, like the registry it forwards.
+    var annotations: ExtensionAnnotationForwarder { .shared }
 
     public init(widgets: [ExtensionWidgetFactory], sessionHooks: (any Work42SessionHooks)?) {
         self.factories = widgets
@@ -163,10 +182,15 @@ public final class Work42ExtensionRuntime {
     public func connect(_ channel: ExtensionChannel) {
         self.channel = channel
         ExtensionServices.installRegistries(channel: channel)
+        // 3.9.0: the scenes' selections go to Work42's dictation, and their comments and highlights to Work42's session (again,
+        // after a lost connection: changes lost on the way are sent, and every watch starts over).
+        AnnotationRegistry.shared.forwarder = annotations
+        comments.connect(channel)
+        collab.connect(channel)
     }
 
     /// The connection to Work42 is gone: background agents stop and widgets deactivate. Work42 restarts the extension and
-    /// starts over; nothing here is resent.
+    /// starts over; nothing here is resent, except the comment changes the connection was lost under (`comments`).
     public func disconnect() {
         channel?.close()
         for pusher in widgetPushers.values { pusher.cancel() }
@@ -264,6 +288,10 @@ public final class Work42ExtensionRuntime {
                 let args = try ExtensionJSON.decode(ExtensionPayload.Viewers.self, from: call.payload)
                 viewers.set(args.viewers, sessionId: try required(call.sessionId, "sessionId", call))
                 return try .success(ExtensionEmpty())
+            case .commitSelection:
+                let args = try ExtensionJSON.decode(ExtensionPayload.SelectionCommit.self, from: call.payload)
+                try annotations.commit(token: args.token, body: args.body, sessionId: call.sessionId)
+                return try .success(ExtensionEmpty())
             }
         } catch {
             return .failure(error)
@@ -352,6 +380,26 @@ public final class Work42ExtensionRuntime {
         viewers.set(nil, sessionId: sessionId)
         sceneSpots.removeAll { $0.spots == nil }
         for entry in sceneSpots { entry.spots?.releaseSession(sessionId) }
+        comments.release(sessionId)
+        collab.release(sessionId)
+        annotations.release(sessionId)
+    }
+
+    /// What a scene of `widgetId` in `sessionId` is wired to (3.9.0): the session's mirrored store, the widget's services, where it
+    /// shares highlights and the widget its comments name. Only a `.shared` widget shares: a `.personal` one is each person's own
+    /// (nobody else sees its text), and a `.hosted` one shows no text surface of its own.
+    func sceneWiring(widgetId: String, sessionId: String, context: ExtensionPayload.SessionContext) throws -> Work42SceneModel.Attachment {
+        let (widget, services) = try instance(widgetId: widgetId, sessionId: sessionId, worktreePath: context.worktreePath)
+        let shares: Bool
+        if case .shared = widget.collaboration { shares = true } else { shares = false }
+        let place = shares ? context.place.map(\.place) : nil
+        var commentContext = context.commentContext
+            ?? WidgetCommentContext(slug: widgetId, title: widget.title, icon: widget.icon, sessionId: sessionId)
+        if !shares { commentContext.sharesHighlights = false }
+        let store = comments.store(sessionId: sessionId, widgetId: widgetId)
+        if let place { collab.retain(place: place, widgetId: widgetId) }
+        return Work42SceneModel.Attachment(widgetId: widgetId, sessionId: sessionId, surface: context.surface, store: store,
+                                           services: services, place: place, commentContext: commentContext)
     }
 
     /// Keeps track of a scene's spots, so `releaseSession` drops them (3.8.0).

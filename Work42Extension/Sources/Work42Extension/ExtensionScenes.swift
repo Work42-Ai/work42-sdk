@@ -71,6 +71,26 @@ final class Work42SceneModel: ObservableObject {
     @Published var failure: String?
     let spots = ExtensionSceneSpots()
 
+    /// What the scene's content was last attached with (3.9.0): every scene, browser or not, gets the session's comment store, the
+    /// widget's services, a window of its own, its place and its widget, so every SDK text surface in it comments, dictates and shares
+    /// as in process (WOR-936 B, G, H).
+    struct Attachment {
+        let widgetId: String
+        let sessionId: String
+        let surface: String?
+        let store: PendingCommentsStore
+        let services: SessionServices
+        let place: SharedSelectionPlace?
+        let commentContext: WidgetCommentContext?
+    }
+    private(set) var attachment: Attachment?
+    /// The scene's window for the registry (`\.windowFocusID`): a selection forwarded from it says which scene it came from.
+    var windowID: WindowFocus.ID { ObjectIdentifier(self) }
+    /// The scene's own connection to Work42 (its spots and its selections go on it), once ExtensionKit gave it.
+    var sceneChannel: ExtensionChannel? { spots.channel }
+    /// The runtime the scene was attached by: its connection is the fallback for the scene's.
+    private(set) weak var runtime: Work42ExtensionRuntime?
+
     private(set) var hasView = false
     private var viewWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
 
@@ -119,14 +139,26 @@ final class Work42SceneModel: ObservableObject {
             // The tile by default; since 3.4.0 the host may ask for the pill, the custom header or an action-area popover.
             let view = try runtime.view(widgetId: widgetId, sessionId: sessionId, worktreePath: context.worktreePath,
                                         surface: context.surface)
+            // 3.9.0: the session's comments, dictation and shared highlights, for every scene.
+            let wired = try runtime.sceneWiring(widgetId: widgetId, sessionId: sessionId, context: context)
+            self.runtime = runtime
+            attachment = wired
+            runtime.annotations.register(self)
+            let session = AnyView(view
+                .environment(\.pendingComments, wired.store)
+                .environmentObject(wired.store)
+                .environment(\.widgetSessionServices, wired.services)
+                .environment(\.windowFocusID, windowID)
+                .environment(\.sharedSelectionPlace, wired.place)
+                .environment(\.widgetCommentContext, wired.commentContext))
             if context.hostBrowser == true {
                 // 3.8.0: every BrowserSurface in this scene is a spot Work42 draws over.
                 spots.attached(widgetId: widgetId, sessionId: sessionId, surface: context.surface)
                 runtime.track(spots)
-                content = AnyView(view.environment(\.hostBrowserSpotReporter, spots.reporter))
+                content = AnyView(session.environment(\.hostBrowserSpotReporter, spots.reporter))
             } else {
                 spots.reset()
-                content = view
+                content = session
             }
             failure = nil
             reply = try .success(ExtensionEmpty())

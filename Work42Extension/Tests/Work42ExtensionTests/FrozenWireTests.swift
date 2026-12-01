@@ -85,9 +85,28 @@ private func sceneCalls() throws -> [ExtensionCall] {
     let context = try ExtensionJSON.encode(ExtensionPayload.SessionContext(worktreePath: "/tmp/frozen"))
     let hostBrowser = try ExtensionJSON.encode(ExtensionPayload.SessionContext(worktreePath: "/tmp/frozen", surface: nil,
                                                                                hostBrowser: true))
+    // 3.9.0 (WOR-939): the scene's place for shared highlights and the widget its comments name.
+    let shared = try ExtensionJSON.encode(ExtensionPayload.SessionContext(
+        worktreePath: "/tmp/frozen", surface: nil, hostBrowser: nil,
+        place: ExtensionSharedPlace(session: "s-frozen", widget: "layout-counter"),
+        commentContext: WidgetCommentContext(slug: "counter", title: "Counter", icon: "number", sessionId: "s-frozen")))
     return [ExtensionCall(service: "scene", method: "attach", sessionId: "s-frozen", widgetId: "counter", payload: context),
-            ExtensionCall(service: "scene", method: "attach", sessionId: "s-frozen", widgetId: "browser", payload: hostBrowser)]
+            ExtensionCall(service: "scene", method: "attach", sessionId: "s-frozen", widgetId: "browser", payload: hostBrowser),
+            ExtensionCall(service: "scene", method: "attach", sessionId: "s-frozen", widgetId: "counter", payload: shared)]
 }
+
+/// The selection the frozen `extension.commitSelection` commits (3.9.0, WOR-939): as if the counter's scene had presented it.
+nonisolated private let frozenSelectionToken = UUID(uuidString: "00000000-0000-0000-0000-000000000939")!
+
+/// A document comment and a remote highlight, as the frozen replies carry them (3.9.0, WOR-939).
+nonisolated private let frozenDocumentComment = ExtensionDocumentComment(
+    id: UUID(uuidString: "00000000-0000-0000-0000-000000000391")!, kind: ExtensionDocumentComment.widgetDocumentKind,
+    path: "s-frozen/plan/spec", slug: "counter", title: "Counter", icon: "number", startLine: 3, endLine: 5,
+    excerpt: "Alpha bravo", body: "Why?")
+nonisolated private let frozenRemoteSelection = ExtensionRemoteSelection(
+    id: "p-frozen", name: "Reviewer", red: 0.2, green: 0.4, blue: 0.8,
+    place: ExtensionSharedPlace(session: "s-frozen", widget: "layout-counter"),
+    start: ExtensionQuote(quote: "Alpha", prefix: "", suffix: " bravo"), end: nil, backward: false, followed: true, activity: "typing")
 
 /// The widget the host's 3.8.0 calls reach (WOR-933): browser-backed by its type, its page picked from its session.
 @MainActor
@@ -162,6 +181,10 @@ private func frozenRuntime(_ host: FakeHost) -> Work42ExtensionRuntime {
         ResolvedAnnotation(sourceLabel: "Page · \(selection.domContext["path"] ?? "?"):L12–L18", excerpt: selection.text)
     }, spotId: "main")
     runtime.track(frozenScene)
+    // 3.9.0 (WOR-939): a selection the counter's scene presented, for dictation to commit.
+    runtime.annotations.hold(frozenSelectionToken, ExtensionAnnotationForwarder.Held(
+        selection: CommentableSelection(sourceLabel: "Counter", excerpt: "Alpha bravo", screenRect: nil, makeComment: { _ in }),
+        window: nil, sessionId: "s-frozen", widgetId: "counter"))
     return runtime
 }
 
@@ -210,6 +233,9 @@ private func hostCalls() throws -> [ExtensionCall] {
                  ExtensionPayload.PerformIntent(name: "run", params: [:], worktreePath: "/tmp/frozen", actor: frozenReviewer,
                                                 confirmedTap: false,
                                                 invocation: UUID(uuidString: "00000000-0000-0000-0000-000000000940")!)),
+        // 3.9.0 (WOR-939): dictation commits a comment on a selection the counter's scene presented.
+        try call("extension", "commitSelection",
+                 ExtensionPayload.SelectionCommit(token: frozenSelectionToken, body: "dictated")),
         try call("extension", "backgroundStart", ExtensionPayload.BackgroundStart(taskId: "t-frozen")),
         try call("extension", "backgroundStop", ExtensionEmpty()),
         try call("extension", "hook", widgetId: nil,
@@ -232,7 +258,7 @@ private func readHostReply(_ name: ExtensionHostCallName, _ payload: Data) throw
     case .isSamePage:
         _ = try ExtensionJSON.decode(ExtensionPayload.SamePageAnswer.self, from: payload)
     case .cancelTool, .performIntent, .selectMenuOption, .openLink, .backgroundStart, .backgroundStop, .hook, .releaseSession,
-         .activate, .viewers:
+         .activate, .viewers, .commitSelection:
         _ = try ExtensionJSON.decode(ExtensionEmpty.self, from: payload)
     }
 }
@@ -264,8 +290,16 @@ private func representativeReply(_ name: ExtensionCallName) throws -> FrozenRepl
          .shellStop, .intentsExecute, .storageSet, .storageDelete, .storageSetPerson, .storageDeletePerson,
          .widgetState, .widgetDismissPopover, .toolProgress, .pillPresent, .pillDismiss,
          .filesWrite, .filesRemove, .collaborationReport, .activityPing,
-         .browserSetTabs, .browserSelectTab, .browserUpdateTab, .sceneBrowserSpot, .notificationsRemove, .streamCancel:
+         .browserSetTabs, .browserSelectTab, .browserUpdateTab, .sceneBrowserSpot, .notificationsRemove, .streamCancel,
+         .commentsAppend, .commentsRemove, .commentsUpdate, .commentsClear, .commentsPresentSelection, .commentsClearSelection,
+         .collabReport:
         return try reply(empty)
+
+    // comments and shared highlights (3.9.0)
+    case .commentsWatch:
+        return try reply(empty, items: [ExtensionPayload.CommentSnapshot(comments: [frozenDocumentComment])])
+    case .collabWatch:
+        return try reply(empty, items: [ExtensionRemoteSelections(selections: [frozenRemoteSelection])])
 
     // shell, storage, pill, tools, files
     case .shellRun:
@@ -627,7 +661,29 @@ private func driveEveryProxy(_ host: FakeHost, replies: [String: FrozenReply]) a
     _ = await call(.accessibilityTree) { try await native.focusedWindowTree(AXTreeRequest(maxDepth: 2, maxNodes: 10, includeValues: true)) }
     let presenceState: PresenceState? = await call(.presenceState) { try await native.state() }
     _ = presenceState
+    // 3.9.0 (WOR-939): a scene's document comments, its selection for dictation and this person's highlight, as the SDK sends them.
+    let comments = ExtensionCommentsProxy(scope: scope)
+    let documentId = frozenDocumentComment.id
+    await call(.commentsAppend) { try await comments.append(frozenDocumentComment) }
+    await call(.commentsUpdate) { try await comments.update(id: documentId, body: "Why not?") }
+    await call(.commentsRemove) { try await comments.remove(id: documentId) }
+    await call(.commentsClear) { try await comments.clear(ids: [documentId]) }
+    await call(.commentsPresentSelection) {
+        try await comments.presentSelection(ExtensionPayload.SelectionPresent(token: frozenSelectionToken, sourceLabel: "spec:3–5",
+                                                                              excerpt: "Alpha bravo", surface: nil))
+    }
+    await call(.commentsClearSelection) { try await comments.clearSelection(token: frozenSelectionToken) }
+    let collab = ExtensionCollabProxy(scope: scope)
+    await call(.collabReport) {
+        try await collab.report(ExtensionPayload.CollabReport(
+            selection: ExtensionSharedSelection(place: ExtensionSharedPlace(session: "s-frozen", widget: "layout-counter"),
+                                                start: ExtensionQuote(quote: "Alpha", prefix: "", suffix: " bravo")),
+            activity: "typing"))
+    }
+    await call(.collabReport) { try await collab.report(ExtensionPayload.CollabReport(selection: nil, activity: nil)) }
     // Streams: subscribing sends the call; each is read, then dropped, which sends `stream.cancel`.
+    await read(.commentsWatch, comments.watch())
+    await read(.collabWatch, collab.watch())
     let recordingId = UUID(uuidString: "00000000-0000-0000-0000-000000000043")!
     await read(.filesWatch, services.files.watch("docs"))
     await read(.collaborationCursors, services.collaboration.cursors())
