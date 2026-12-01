@@ -41,7 +41,7 @@ digester_common() {
   local target
   target="$(swift -print-target-info | sed -n 's/.*"unversionedTriple" *: *"\([^"]*\)".*/\1/p' | head -1)"
   [[ -n "$target" ]] || die "cannot read the compiler's target triple"
-  echo "-sdk" "$(xcrun --show-sdk-path)" "-target" "${target/macosx/macosx15.0}" "-swift-only"
+  echo "-sdk" "$(xcrun --show-sdk-path)" "-target" "${target/macosx/macosx26.0}" "-swift-only"
 }
 
 dump_to() {

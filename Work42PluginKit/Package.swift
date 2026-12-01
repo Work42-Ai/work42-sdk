@@ -29,7 +29,7 @@ let concurrencySettings: [SwiftSetting] = [
 let package = Package(
     name: "Work42PluginKit",
     platforms: [
-        .macOS(.v15),
+        .macOS(.v26),
         .iOS(.v26),
     ],
     products: [
