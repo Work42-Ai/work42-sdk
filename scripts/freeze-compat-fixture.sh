@@ -65,7 +65,7 @@ compile() {
   local module="$1" output="$2"
   shift 2
   xcrun swiftc -emit-library -o "$output" -module-name "$module" \
-    -sdk "$SDK_PATH" -target arm64-apple-macosx15.0 -swift-version 6 -disable-sandbox \
+    -sdk "$SDK_PATH" -target arm64-apple-macosx26.0 -swift-version 6 -disable-sandbox \
     -enable-upcoming-feature ExistentialAny -Xfrontend -default-isolation -Xfrontend MainActor \
     -F "$FRAMEWORKS" -framework Work42UI -framework Work42PluginKit \
     -module-cache-path "$CACHE" -Xlinker -rpath -Xlinker "$FRAMEWORKS" "$@"
