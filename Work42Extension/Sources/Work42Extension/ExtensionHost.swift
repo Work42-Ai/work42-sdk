@@ -67,6 +67,10 @@ public final class ExtensionHostServer {
     /// Told when a running tool reports progress (3.5.0): the progress and the session it is for. Work42 sets it per link and
     /// passes it on to the agent that called the tool; unset, progress is accepted and dropped.
     public var toolProgress: (@MainActor (_ progress: ExtensionPayload.ToolProgress, _ sessionId: String?) -> Void)?
+    /// Told where a scene's `BrowserSurface` is and what it shows (3.8.0, `scene.browserSpot`), so Work42 stacks that widget
+    /// instance's browser over the scene at `spot.frame` (hidden when nil). The scene sends it on its own connection; Work42
+    /// answers that connection with a server that sets this. Unset, spots are accepted and dropped.
+    public var browserSpots: (@MainActor (_ spot: ExtensionPayload.BrowserSpot, _ widgetId: String, _ sessionId: String) -> Void)?
 
     public init(ledger: ExtensionRequestLedger) {
         self.ledger = ledger
@@ -419,6 +423,14 @@ public final class ExtensionHostServer {
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
             let source = try session(call).browser.events
             open(sub.streamId) { yield in for await event in source { yield(try? ExtensionJSON.encode(event)) } }
+            return empty
+        case .sceneBrowserSpot:
+            let spot = try args(ExtensionPayload.BrowserSpot.self)
+            guard let sessionId = call.sessionId, let widgetId = call.widgetId else {
+                throw WidgetServiceError(message: "scene.browserSpot needs a widgetId and a sessionId",
+                                         suggestion: "send it on the scene's connection, after scene.attach")
+            }
+            browserSpots?(spot, widgetId, sessionId)
             return empty
 
         // permissions, audio, speech, calendar (3.3.0)

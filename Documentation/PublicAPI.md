@@ -48,6 +48,23 @@ Supported contracts include:
   `BluetoothPeripheral`, `BluetoothLimits`), `services.accessibility` (`WidgetAccessibilityService`, `AXSnapshot`,
   `AXNode`, `AXTreeRequest`, `AccessibilityLimits`) and `services.presence` (`WidgetPresenceService`, `PresenceState`,
   `PresenceEvent`, `PresenceLimits`)
+- browser-based widgets (3.8.0): `Work42HostBrowserWidget` and `HostBrowserDeclaration` (with
+  `HostBrowserDeclaration.sharedDataStoreKey`). The standard: Work42 owns and draws every widget browser, in process and in
+  an extension; each widget instance (widget, session) has standalone tabs; widget browsers share the Browser widget's login
+  (`"browser"`); artifacts are excepted (Work42 draws them in their own isolated store); SwiftUI drawn over a
+  `BrowserSurface` is hidden under Work42's browser, so widgets put notices around it or use popovers, sheets and dialogs.
+  `HostBrowserSpotReporter`, `HostBrowserSpotSpec` and `EnvironmentValues.hostBrowserSpotReporter` are set by
+  `Work42Extension` in a scene whose host draws its browsers; plugins never set them. See "Browser-based widgets" in
+  `AuthoringPlugins.md`.
+
+## Work42Extension
+
+The wire between Work42 and an extension plugin is frozen per release (`Fixtures/compat/<version>/extension`). From 3.8.0
+it includes, additively: `ExtensionWidgetDescription.hostBrowser`; the host call `extension.activate` (`SessionContext`
+payload, `ExtensionEmpty` reply); `extension.resolveStartURL` answered per session; `SessionContext.hostBrowser` on
+`scene.attach`; and the extension call `scene.browserSpot` (`ExtensionCallName.sceneBrowserSpot`, payload
+`ExtensionPayload.BrowserSpot` with `ExtensionPayload.SpotRect`, reply `ExtensionEmpty`), sent on the scene's connection
+and handed to the host by `ExtensionHostServer.browserSpots`.
 
 ## Work42UI
 

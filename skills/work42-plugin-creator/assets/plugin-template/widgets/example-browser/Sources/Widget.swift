@@ -1,11 +1,15 @@
 import SwiftUI
 import Work42PluginKit
 
-// A browser-based widget uses two things and nothing else: a `BrowserSurfaceDeclaration` (what to show) and
-// `services.browser` (its tabs). `services.browser` is already scoped to this widget in this session, so it takes no widget id.
+// A browser-based widget uses three things and nothing else: `Work42HostBrowserWidget` (SDK 3.8.0: Work42 owns and draws the
+// browser, with its own tabs per widget instance and the Browser widget's login), a `BrowserSurface` placed in the widget's own
+// SwiftUI, and `services.browser` (its tabs). `services.browser` is already scoped to this widget in this session, so it takes
+// no widget id. Put notices around the surface, never over it: Work42's browser covers anything drawn on top of the spot.
 // Do not use `configure:` or `BrowserWidgetModel`: they are deprecated.
 
-final class ExampleBrowserWidget: Work42BrowserBacked {
+final class ExampleBrowserWidget: Work42HostBrowserWidget {
+    static var hostBrowser: HostBrowserDeclaration { HostBrowserDeclaration() }
+
     let id = "example-browser"
     let title = "Example browser"
     let icon = "globe"
@@ -14,15 +18,21 @@ final class ExampleBrowserWidget: Work42BrowserBacked {
     var browserSurface: BrowserSurfaceDeclaration? {
         BrowserSurfaceDeclaration(
             spec: BrowserSurfaceSpec(
-                url: URL(string: "https://example.com")!, dataStoreKey: "example-browser", title: "Example"),
-            cacheKey: id)
+                url: URL(string: "https://example.com")!, dataStoreKey: HostBrowserDeclaration.sharedDataStoreKey,
+                title: "Example"),
+            cacheKey: "main")
     }
 
     func makeView(services: SessionServices) -> AnyView {
-        guard let declaration = browserSurface else { return AnyView(EmptyView()) }
+        guard let declaration = browserSurface else { return AnyView(Text("No page yet").foregroundStyle(.secondary)) }
         return AnyView(
-            BrowserSurface(spec: declaration.spec, cacheKey: declaration.cacheKey, services: services)
-                .task { await Self.answerTabBar(services) })
+            VStack(spacing: 0) {
+                Text("Example notice: the widget's own SwiftUI goes around the browser.")
+                    .font(.caption)
+                    .padding(6)
+                BrowserSurface(spec: declaration.spec, cacheKey: declaration.cacheKey, services: services)
+            }
+            .task { await Self.answerTabBar(services) })
     }
 
     /// The "+" button asks for a tab and the widget decides what a new tab is; here, an empty one.

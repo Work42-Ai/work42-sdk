@@ -66,6 +66,8 @@ nonisolated public enum ExtensionCallName: String, CaseIterable, Sendable {
     case browserUpdateTab = "browser.updateTab"
     case browserTabs = "browser.tabs"
     case browserEvents = "browser.events"
+    // where a scene's BrowserSurface is, so Work42 draws the browser over it (3.8.0; sent on the scene's connection)
+    case sceneBrowserSpot = "scene.browserSpot"
     // permissions, audio, speech, calendar (3.3.0); input devices and microphone activity (3.6.0)
     case permissionsStatus = "permissions.status"
     case permissionsRequest = "permissions.request"
@@ -259,7 +261,7 @@ nonisolated extension ExtensionCallName {
              .filesRead, .filesList, .filesWrite, .filesRemove, .filesWatch,
              .accountCurrentUser, .collaborationMembers, .collaborationReport, .collaborationCursors, .activityPing,
              .streamsSubscribe,
-             .browserSetTabs, .browserSelectTab, .browserUpdateTab, .browserTabs, .browserEvents,
+             .browserSetTabs, .browserSelectTab, .browserUpdateTab, .browserTabs, .browserEvents, .sceneBrowserSpot,
              .permissionsStatus, .permissionsRequest,
              .audioStop, .audioInputDevices, .audioInputDeviceChanges, .microphoneActivityWatch,
              .cameraDevices, .pickerPickPhotos, .pickerPickFiles, .screenCapturePick,
@@ -307,6 +309,8 @@ nonisolated extension ExtensionCallName {
             "a stream another widget publishes in Work42"
         case .browserSetTabs, .browserSelectTab, .browserUpdateTab, .browserTabs, .browserEvents:
             "the widget's own browser tabs"
+        case .sceneBrowserSpot:
+            "where the widget's own browser goes in its scene"
         case .permissionsStatus, .permissionsRequest:
             "reads or asks through the same broker; grants nothing by itself"
         case .audioStartRecording:

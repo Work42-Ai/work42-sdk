@@ -41,6 +41,11 @@ extension's reply (`host-calls.json`). `FrozenWireTests` replays every frozen ve
 or a reply no longer says what it said (a renamed, removed or retyped key; added keys pass), when a frozen reply no longer
 decodes, or when a call, a stream or a host call is left out of the freeze.
 
+The wire may be frozen first, by the SDK change that adds the calls (3.8.0 froze `extension.activate` and
+`scene.browserSpot` that way, with the frozen-wire test alone). The script then sees `extension/` already frozen, replays it
+against the checkout instead of rewriting it, and adds only the native half. Add the native half before the app's
+`SDK_VERSION` reaches that release: from then on `Work42CompatibilityLoadTests` loads the directory and needs it.
+
 Freeze a release of a new major version the same way; the older major's directories stay, and the host skips them because it
 does not accept them.
 

@@ -35,15 +35,28 @@ app_sdk="$("$APP/Contents/MacOS/work42" sdk --version-only 2>/dev/null || true)"
 [[ "$app_sdk" == "$version" ]] || die "the app hosts SDK '${app_sdk:-unknown}', this checkout is $version; build the app from this checkout first"
 
 OUT="$FIXTURE/$version"
-[[ -e "$OUT" ]] && die "$OUT already exists; a frozen fixture is never rebuilt"
+# The extension wire can be frozen first, in the release's SDK change, by the frozen-wire test alone (3.8.0: the change that
+# adds the calls freezes them); this script then adds the native half next to it and leaves the wire as it is. Anything
+# else already there means the release is frozen: a frozen fixture is never rebuilt.
+wire_frozen=0
+if [[ -e "$OUT" ]]; then
+  if [[ -s "$OUT/extension/host-calls.json" && ! -e "$OUT/widget" && ! -e "$OUT/plugin" && ! -e "$OUT/plugin.yaml" ]]; then
+    wire_frozen=1
+    echo "freeze-compat-fixture: $OUT/extension is frozen already; adding the native half only"
+  else
+    die "$OUT already exists; a frozen fixture is never rebuilt"
+  fi
+fi
 
 SDK_PATH="$(xcrun --sdk macosx --show-sdk-path)"
 CACHE="$(mktemp -d)"
-# A freeze that fails part way leaves nothing behind, so it can be run again.
+# A freeze that fails part way leaves nothing behind, so it can be run again. A wire frozen before this run is kept.
 frozen=0
 cleanup() {
   rm -rf "$CACHE"
-  if [[ "$frozen" != 1 ]]; then rm -rf "$OUT"; fi
+  if [[ "$frozen" != 1 ]]; then
+    if [[ "$wire_frozen" == 1 ]]; then rm -rf "$OUT/widget" "$OUT/plugin" "$OUT/plugin.yaml"; else rm -rf "$OUT"; fi
+  fi
 }
 trap cleanup EXIT
 
@@ -82,9 +95,14 @@ requires: []
 YAML
 
 # The extension half: the frozen-wire test writes $OUT/extension/ when WORK42_FREEZE_WIRE=1, and its coverage tests fail
-# when a call, a stream or a reply is left out of it.
-(cd "$SDK_ROOT/Work42Extension" && WORK42_FREEZE_WIRE=1 swift test --no-parallel --filter FrozenWire) \
-  || die "the extension wire freeze failed (swift test --filter FrozenWire)"
+# when a call, a stream or a reply is left out of it. Already frozen: replayed against this checkout instead.
+if [[ "$wire_frozen" == 1 ]]; then
+  (cd "$SDK_ROOT/Work42Extension" && swift test --no-parallel --filter FrozenWire) \
+    || die "the frozen extension wire does not replay against this checkout (swift test --filter FrozenWire)"
+else
+  (cd "$SDK_ROOT/Work42Extension" && WORK42_FREEZE_WIRE=1 swift test --no-parallel --filter FrozenWire) \
+    || die "the extension wire freeze failed (swift test --filter FrozenWire)"
+fi
 for wire in extension-calls.json extension-replies.json host-calls.json scene-calls.json; do
   [[ -s "$OUT/extension/$wire" ]] || die "the wire freeze did not write $OUT/extension/$wire"
 done

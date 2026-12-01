@@ -62,7 +62,8 @@ nonisolated public struct ExtensionWidgetDescription: Codable, Sendable, Equatab
     public var linkIntents: [[ExtensionLinkMatcherDescription]]
     /// The widget conforms to `Work42WidgetBackground`.
     public var hasBackgroundAgent: Bool
-    /// The widget conforms to `Work42BrowserBacked` with a surface: the host draws its browser and needs no scene.
+    /// The widget conforms to `Work42BrowserBacked` with a surface: the host draws its browser and needs no scene. Read from a
+    /// fresh, session-less instance (3.2.0); kept for 3.7.x widgets. A 3.8.0 host prefers `hostBrowser` when it is set.
     public var isBrowserBacked: Bool
     /// `Work42BrowserWidgetOptions.prefersDefaultWidgetHeader` (false when the widget does not conform).
     public var prefersDefaultWidgetHeader: Bool
@@ -77,6 +78,10 @@ nonisolated public struct ExtensionWidgetDescription: Codable, Sendable, Equatab
     public var popoverIntents: [String]?
     /// The MCP servers whose tools this widget brings into every session it is in (`Work42WidgetMCPs`, 3.5.0). Nil: none.
     public var mcps: [PluginMCPDescription]?
+    /// The widget conforms to `Work42HostBrowserWidget` (3.8.0): read from its type, so it is known before any session or URL.
+    /// Work42 activates the widget per session (`extension.activate`), attaches its scene with `hostBrowser`, and draws each
+    /// instance's own browser over the spots the scene reports (`scene.browserSpot`). Nil: as before (`isBrowserBacked`).
+    public var hostBrowser: HostBrowserDeclaration?
 
     public init(id: String, title: String, icon: String, iconImageData: Data? = nil, minSize: WidgetMinSize = .zero,
                 storageNamespace: String? = nil, collaboration: WidgetCollaboration = .default,
@@ -124,6 +129,7 @@ extension ExtensionWidgetDescription {
         if let declared = (widget as? any Work42WidgetMCPs)?.mcpTools, !declared.isEmpty {
             self.mcps = declared.map(PluginMCPDescription.init(describing:))
         }
+        self.hostBrowser = (type(of: widget) as? any Work42HostBrowserWidget.Type)?.hostBrowser
     }
 }
 

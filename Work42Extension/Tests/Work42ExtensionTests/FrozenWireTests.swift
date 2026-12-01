@@ -79,10 +79,36 @@ private func replyingHost(_ replies: [String: FrozenReply]) -> FakeHost {
     return host
 }
 
-/// The scene's first call. The scene endpoint answers it, not the runtime, so it is frozen without a reply.
+/// The scene's first call. The scene endpoint answers it, not the runtime, so it is frozen without a reply. From 3.8.0 also the
+/// attach of a scene whose host draws its browsers (`hostBrowser`).
 private func sceneCalls() throws -> [ExtensionCall] {
     let context = try ExtensionJSON.encode(ExtensionPayload.SessionContext(worktreePath: "/tmp/frozen"))
-    return [ExtensionCall(service: "scene", method: "attach", sessionId: "s-frozen", widgetId: "counter", payload: context)]
+    let hostBrowser = try ExtensionJSON.encode(ExtensionPayload.SessionContext(worktreePath: "/tmp/frozen", surface: nil,
+                                                                               hostBrowser: true))
+    return [ExtensionCall(service: "scene", method: "attach", sessionId: "s-frozen", widgetId: "counter", payload: context),
+            ExtensionCall(service: "scene", method: "attach", sessionId: "s-frozen", widgetId: "browser", payload: hostBrowser)]
+}
+
+/// The widget the host's 3.8.0 calls reach (WOR-933): browser-backed by its type, its page picked from its session.
+@MainActor
+private final class FrozenBrowserWidget: Work42HostBrowserWidget {
+    static var hostBrowser: HostBrowserDeclaration { HostBrowserDeclaration() }
+    let id = "browser"
+    let title = "Browser"
+    let icon = "globe"
+    let linkIntents: [WidgetLinkIntentSpec] = []
+    private var sessionId: String?
+
+    func activate(services: SessionServices) { sessionId = services.sessionId }
+
+    var browserSurface: BrowserSurfaceDeclaration? {
+        guard let sessionId else { return nil }
+        return BrowserSurfaceDeclaration(spec: BrowserSurfaceSpec(url: URL(string: "https://example.com/\(sessionId)")!,
+                                                                  dataStoreKey: "browser", title: "Page"),
+                                         cacheKey: "main")
+    }
+
+    func makeView(services: SessionServices) -> AnyView { AnyView(EmptyView()) }
 }
 
 /// The widget the host's tool and menu calls reach (3.7.1, WOR-916): one MCP tool and one action-area menu.
@@ -113,11 +139,12 @@ private final class FrozenToolsWidget: Work42Widget, Work42WidgetMCPs {
     func makeView(services: SessionServices) -> AnyView { AnyView(EmptyView()) }
 }
 
-/// The runtime the host calls are sent to: a `counter` widget, the `tools` widget and session hooks.
+/// The runtime the host calls are sent to: a `counter` widget, the `tools` widget, the `browser` widget (3.8.0) and session hooks.
 @MainActor
 private func frozenRuntime(_ host: FakeHost) -> Work42ExtensionRuntime {
     let runtime = Work42ExtensionRuntime(widgets: [ExtensionWidgetFactory("counter") { CountingWidget() },
-                                                   ExtensionWidgetFactory("tools") { FrozenToolsWidget() }],
+                                                   ExtensionWidgetFactory("tools") { FrozenToolsWidget() },
+                                                   ExtensionWidgetFactory("browser") { FrozenBrowserWidget() }],
                                          sessionHooks: RecordingHooks())
     runtime.connect(host.channel)
     return runtime
@@ -146,6 +173,9 @@ private func hostCalls() throws -> [ExtensionCall] {
         try call("extension", "cancelTool", sessionId: nil, widgetId: nil, ExtensionPayload.CancelTool(invocationId: "i-frozen")),
         try call("extension", "selectMenuOption", widgetId: "tools", ExtensionPayload.MenuSelect(name: "mic", optionId: "usb")),
         try call("extension", "resolveStartURL", sessionId: nil, ExtensionEmpty()),
+        // 3.8.0 (WOR-933): a host-browser widget activated for a session, then its start URL for that session.
+        try call("extension", "activate", widgetId: "browser", ExtensionPayload.SessionContext(worktreePath: "/tmp/frozen")),
+        try call("extension", "resolveStartURL", widgetId: "browser", ExtensionEmpty()),
         try call("extension", "backgroundStart", ExtensionPayload.BackgroundStart(taskId: "t-frozen")),
         try call("extension", "backgroundStop", ExtensionEmpty()),
         try call("extension", "hook", widgetId: nil,
@@ -163,7 +193,8 @@ private func readHostReply(_ name: ExtensionHostCallName, _ payload: Data) throw
         _ = try ExtensionJSON.decode(ExtensionPayload.ToolOutcome.self, from: payload)
     case .resolveStartURL:
         _ = try ExtensionJSON.decode(ExtensionPayload.OptionalBrowserStart.self, from: payload)
-    case .cancelTool, .performIntent, .selectMenuOption, .openLink, .backgroundStart, .backgroundStop, .hook, .releaseSession:
+    case .cancelTool, .performIntent, .selectMenuOption, .openLink, .backgroundStart, .backgroundStop, .hook, .releaseSession,
+         .activate:
         _ = try ExtensionJSON.decode(ExtensionEmpty.self, from: payload)
     }
 }
@@ -195,7 +226,7 @@ private func representativeReply(_ name: ExtensionCallName) throws -> FrozenRepl
          .shellStop, .intentsExecute, .storageSet, .storageDelete, .storageSetPerson, .storageDeletePerson,
          .widgetState, .widgetDismissPopover, .toolProgress, .pillPresent, .pillDismiss,
          .filesWrite, .filesRemove, .collaborationReport, .activityPing,
-         .browserSetTabs, .browserSelectTab, .browserUpdateTab, .notificationsRemove, .streamCancel:
+         .browserSetTabs, .browserSelectTab, .browserUpdateTab, .sceneBrowserSpot, .notificationsRemove, .streamCancel:
         return try reply(empty)
 
     // shell, storage, pill, tools, files
@@ -469,6 +500,19 @@ private func driveEveryProxy(_ host: FakeHost, replies: [String: FrozenReply]) a
     await call(.browserSelectTab) { try await browser.selectTab(tab) }
     await call(.browserUpdateTab) { try await browser.updateTab(tab, title: "Docs", url: URL(string: "https://example.com"), icon: "globe") }
     await call(.browserSetTabs) { try await browser.setTabs([]) }
+    // 3.8.0 (WOR-933): a scene's BrowserSurface reports its spot, as the scene sends it on its own connection; then the spot
+    // leaves the view. Sent by the SDK, not a proxy: the scene's spots report through `channel`.
+    let spots = ExtensionSceneSpots()
+    spots.channel = host.channel
+    spots.attached(widgetId: "counter", sessionId: "s-frozen", surface: nil)
+    let page = HostBrowserSpotSpec(url: URL(string: "https://example.com/s-frozen")!, selector: "", dataStoreKey: "browser",
+                                   title: "Page", icon: "globe")
+    spots.report(spotId: "main", spec: page, frame: CGRect(x: 0, y: 44, width: 640, height: 400))
+    spots.report(spotId: "main", spec: page, frame: nil)
+    await spots.flush()
+    for sent in host.calls where sent.name == ExtensionCallName.sceneBrowserSpot.rawValue {
+        _ = await call(.sceneBrowserSpot) { try ExtensionJSON.decode(ExtensionEmpty.self, from: replies[sent.name]?.reply.payload ?? Data()) }
+    }
     // 3.3.0–3.6.0 capability services (frozen from 3.7.0 on, WOR-909): permissions, audio, speech, calendar, disk, automation.
     let permissions = ExtensionPermissionProxy(scope: scope)
     _ = await call(.permissionsStatus) { try await permissions.status(.microphone) }

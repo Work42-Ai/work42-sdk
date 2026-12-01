@@ -674,8 +674,22 @@ public struct BrowserSurface: View {
     }
 
     public var body: some View {
-        // The state and the scope are held by nested views: a stored `@State` or `@Environment` here would make this struct's
-        // size depend on SwiftUI's storage for them (`@State` grew it by 16 bytes between the Xcode 26.4 and 27.2 SDKs).
+        // The state, the scope and the host's spot reporter are held by nested views: a stored `@State` or `@Environment` here
+        // would make this struct's size depend on SwiftUI's storage for them (`@State` grew it by 16 bytes between the Xcode 26.4
+        // and 27.2 SDKs).
+        BrowserSurfaceHostReader { reporter in
+            if let reporter {
+                // In an extension whose host draws the browser (3.8.0): a spot, never a web view in this process.
+                BrowserSurfaceSpot(spec: spec, spotId: cacheKey, reporter: reporter)
+            } else {
+                inProcessBody
+            }
+        }
+    }
+
+    /// The surface as it has always been: the model, the chrome and the web views, built in this process.
+    @ViewBuilder
+    private var inProcessBody: some View {
         BrowserSurfaceStateReader { state in
             BrowserSurfaceScopeReader { environmentScope in
                 // Every instance is its session's own (WOR-794). A surface the host gave no scope is a bug in the host: debug builds say so,

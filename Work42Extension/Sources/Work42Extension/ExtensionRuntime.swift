@@ -40,8 +40,14 @@ extension ExtensionPayload {
         public var worktreePath: String?
         /// Which of the widget's views the scene draws (`ExtensionSurface`, 3.4.0). Absent: the tile.
         public var surface: String?
+        /// `scene.attach` only (3.8.0): Work42 draws this scene's browsers itself, stacked over the spots its `BrowserSurface`s
+        /// report (`scene.browserSpot`). Absent or false (every older host): a surface builds its own web view, as before.
+        public var hostBrowser: Bool?
         public init(worktreePath: String?) { self.worktreePath = worktreePath }
         public init(worktreePath: String?, surface: String?) { self.worktreePath = worktreePath; self.surface = surface }
+        public init(worktreePath: String?, surface: String?, hostBrowser: Bool?) {
+            self.worktreePath = worktreePath; self.surface = surface; self.hostBrowser = hostBrowser
+        }
     }
     /// `extension.performIntent` arguments: the intent's last name component and its parameters.
     nonisolated public struct PerformIntent: Codable, Sendable {
@@ -91,6 +97,8 @@ nonisolated enum ExtensionHostCallName: String, CaseIterable, Sendable {
     case backgroundStop = "extension.backgroundStop"
     case hook = "extension.hook"
     case releaseSession = "extension.releaseSession"
+    /// 3.8.0: makes and activates a widget's instance for a session that shows it, before its scene or start URL is asked for.
+    case activate = "extension.activate"
 }
 
 @MainActor
@@ -113,6 +121,9 @@ public final class Work42ExtensionRuntime {
     /// What sends each widget's and agent's live state to Work42 (see `ExtensionStatePusher`).
     private var widgetPushers: [InstanceKey: ExtensionStatePusher] = [:]
     private var agentPushers: [InstanceKey: ExtensionStatePusher] = [:]
+    /// The spots of every scene whose host draws its browsers (3.8.0), so releasing a session drops that session's spots.
+    private var sceneSpots: [WeakSceneSpots] = []
+    private struct WeakSceneSpots { weak var spots: ExtensionSceneSpots? }
 
     public init(widgets: [ExtensionWidgetFactory], sessionHooks: (any Work42SessionHooks)?) {
         self.factories = widgets
@@ -216,6 +227,11 @@ public final class Work42ExtensionRuntime {
             case .releaseSession:
                 releaseSession(try required(call.sessionId, "sessionId", call))
                 return try .success(ExtensionEmpty())
+            case .activate:
+                let key = try instanceKey(call)
+                let context = try ExtensionJSON.decode(ExtensionPayload.SessionContext.self, from: call.payload)
+                _ = try instance(widgetId: key.widgetId, sessionId: key.sessionId, worktreePath: context.worktreePath)
+                return try .success(ExtensionEmpty())
             }
         } catch {
             return .failure(error)
@@ -299,6 +315,20 @@ public final class Work42ExtensionRuntime {
         for key in sessionTypeInstances.keys where key.sessionId == sessionId {
             sessionTypeInstances.removeValue(forKey: key)
         }
+        sceneSpots.removeAll { $0.spots == nil }
+        for entry in sceneSpots { entry.spots?.releaseSession(sessionId) }
+    }
+
+    /// Keeps track of a scene's spots, so `releaseSession` drops them (3.8.0).
+    func track(_ spots: ExtensionSceneSpots) {
+        sceneSpots.removeAll { $0.spots == nil }
+        guard !sceneSpots.contains(where: { $0.spots === spots }) else { return }
+        sceneSpots.append(WeakSceneSpots(spots: spots))
+    }
+
+    /// Whether `widgetId` in `sessionId` has an activated instance.
+    public func isActive(widgetId: String, sessionId: String) -> Bool {
+        instances[InstanceKey(widgetId: widgetId, sessionId: sessionId)] != nil
     }
 
     public var activeInstanceCount: Int { instances.count }
@@ -430,8 +460,20 @@ public final class Work42ExtensionRuntime {
         guard let factory = factories.first(where: { $0.id == widgetId }) else {
             throw WidgetServiceError(message: "this extension has no widget '\(widgetId)'", suggestion: nil)
         }
-        // A fresh instance: resolving the start URL needs no session, and must not activate one.
-        guard let backed = factory.make() as? any Work42BrowserBacked, let surface = backed.browserSurface else { return nil }
+        // Session-less (every host before 3.8.0, and 3.7.x widgets): a fresh instance, which must not activate one. With a
+        // session (3.8.0), the session's activated instance answers, so the widget picks its page from that session's data; a
+        // `Work42HostBrowserWidget` is activated for it if `extension.activate` has not done so yet.
+        let fresh = factory.make()
+        var widget = fresh
+        if let sessionId = call.sessionId, !sessionId.isEmpty {
+            if let existing = instances[InstanceKey(widgetId: widgetId, sessionId: sessionId)] {
+                widget = existing.widget
+            } else if type(of: fresh) is any Work42HostBrowserWidget.Type {
+                let context = try? ExtensionJSON.decode(ExtensionPayload.SessionContext.self, from: call.payload)
+                widget = try instance(widgetId: widgetId, sessionId: sessionId, worktreePath: context?.worktreePath).widget
+            }
+        }
+        guard let backed = widget as? any Work42BrowserBacked, let surface = backed.browserSurface else { return nil }
         let url: URL
         switch surface.spec.source {
         case .url(let value): url = value

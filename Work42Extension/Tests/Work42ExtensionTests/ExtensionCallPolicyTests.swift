@@ -313,9 +313,9 @@ struct ExtensionCallPolicyTests {
 
     // MARK: The table
 
-    @Test("one ExtensionCallName per wire call the host answers: 53 of 3.5.1, three 3.6.0 audio calls, 44 3.7.0 native calls")
+    @Test("one ExtensionCallName per wire call the host answers: 53 of 3.5.1, three 3.6.0 audio calls, 44 3.7.0 native calls, scene.browserSpot (3.8.0)")
     func everyCallHasAName() {
-        #expect(ExtensionCallName.allCases.count == 100)
+        #expect(ExtensionCallName.allCases.count == 101)
         #expect(nativeCallNames.count == 44)
         for name in ExtensionCallName.allCases {
             #expect("\(name.service).\(name.method)" == name.rawValue)

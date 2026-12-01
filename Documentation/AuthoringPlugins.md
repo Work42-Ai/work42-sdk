@@ -463,3 +463,84 @@ permissions:
 - **Removal** deregisters first: the plugin's sessions become plain chat sessions (transcript, artifacts,
   storage and layout kept, minus the plugin's widgets), its widgets leave every session, and only then are its
   session types, workflows, widgets and skills deleted.
+
+## Browser-based widgets (SDK 3.8.0)
+
+A widget that shows web pages conforms to `Work42HostBrowserWidget`, places a `BrowserSurface` in its own SwiftUI, and
+drives its tabs with `services.browser`. The code is the same in process and in an extension.
+
+### The standard
+
+- **Work42 owns and draws the web view.** In process the surface builds its web view in Work42's process, as always. In an
+  extension the plugin never builds one: its `BrowserSurface` is an empty spot in the widget's scene, and Work42 stacks the
+  widget instance's own browser over the scene at exactly that frame. Agents, the iPad mirror and snapshots therefore reach
+  an extension widget's browser exactly as an in-process one's.
+- **Standalone tabs per widget instance.** Each widget instance (one widget in one session) has its own tabs. They are
+  never shared with Work42's Browser widget, with another widget, or with the same widget in another session.
+- **One login, shared with the Browser widget.** Widget browsers use the `"browser"` data store
+  (`HostBrowserDeclaration.sharedDataStoreKey`, the default `dataStoreKey`): signed in to a site in the Browser widget means
+  signed in in every widget browser, and the reverse. Use the same key in the `BrowserSurfaceSpec`.
+- **Artifacts are the exception.** Work42 draws artifact surfaces itself, in their own isolated store; they are not plugin
+  code and do not share this login.
+- **Nothing over the browser (the "over" layout, WOR-932).** Work42's browser is stacked above the widget's scene, so SwiftUI
+  drawn over the `BrowserSurface` (a `ZStack` overlay, an in-scene banner or toast) is hidden under it. Put notices, attach
+  bars, footers and side columns around the surface, or present them as a popover, sheet or confirmation dialog: those
+  are separate windows and show above the browser. Everything around the spot stays the widget's and stays interactive.
+
+```swift
+final class IssueWidget: Work42HostBrowserWidget {
+    static var hostBrowser: HostBrowserDeclaration { HostBrowserDeclaration() }      // spot "main", the "browser" login
+    private var services: SessionServices?
+    private var pageURL: URL?                                                          // read from session storage
+
+    func activate(services: SessionServices) {
+        self.services = services
+        Task { pageURL = await IssueStore.url(services.storage) }
+    }
+
+    var browserSurface: BrowserSurfaceDeclaration? {
+        guard let pageURL else { return nil }                                          // no page yet: say so around it
+        return BrowserSurfaceDeclaration(spec: BrowserSurfaceSpec(url: pageURL, dataStoreKey: "browser", title: "Issue"),
+                                         cacheKey: "main")
+    }
+
+    func makeView(services: SessionServices) -> AnyView {
+        AnyView(VStack(spacing: 0) {
+            AttachBar(services: services)                                              // above the browser, never over it
+            if let surface = browserSurface {
+                BrowserSurface(spec: surface.spec, cacheKey: surface.cacheKey, services: services)
+            } else {
+                Text("No page yet").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        })
+    }
+}
+```
+
+### How it works
+
+- **The declaration is static.** `Work42HostBrowserWidget.hostBrowser` is read from the widget's type
+  (`ExtensionWidgetDescription.hostBrowser` in the handshake), so Work42 knows the widget is browser-backed before any
+  session exists or any URL is known. `spotIDs` lists the `cacheKey` of every `BrowserSurface` the widget places (`"main"`
+  for one surface); `dataStoreKey` is the login store (default `"browser"`).
+- **Activation per session.** For each session that shows the widget, Work42 sends `extension.activate` (widget and session
+  in the envelope, `{worktreePath}` as payload; reply `{}`): the extension makes that session's instance and runs
+  `activate(services:)` with that session's services. `extension.resolveStartURL` with a session is answered by that
+  session's instance, so the page may come from session data. `extension.releaseSession` deactivates the session's instances
+  and drops their spots, without touching other sessions.
+- **The spot.** Work42 attaches the scene with `hostBrowser: true` in `scene.attach`. Every `BrowserSurface` in the scene then
+  resolves its URL (a provider runs in the extension, with the opening indicator and the error card as in process), and
+  becomes a transparent spot that sends `scene.browserSpot` on the scene's connection whenever its frame changes:
+  `{spotId, surface?, frame?, spec?}`, with `frame` in the scene's points (top-left origin; nil when the spot left the view)
+  and `spec` the page (`url`, `selector`, `dataStoreKey`, `title`, `icon`, `cacheKey`). The scene replays the last report of
+  each spot when it is attached again. It never builds a `WKWebView`.
+- **Tabs.** `services.browser` reaches the widget instance's own browser in Work42 (scoped by widget and session), so
+  `setTabs`, `selectTab`, `updateTab`, `tabs` and `events` act on the browser on screen.
+- **Older hosts and widgets.** A host older than 3.8.0 never sends `hostBrowser`, so a 3.8.0 extension's surfaces keep
+  building their own web view there (and such a host does not load a 3.8.0 plugin anyway). A widget that only conforms to
+  `Work42BrowserBacked` (3.1.0–3.7.x) keeps `isBrowserBacked`: Work42 draws its browser when its session-less
+  `browserSurface` is set, as before.
+- **Scenes activate one at a time.** ExtensionKit gives a scene's view and its connection no shared id, so the extension
+  pairs them in arrival order. Work42 activates one scene per extension process at a time and configures the next only
+  after the previous `scene.attach` replied; from 3.8.0 that reply comes once the scene's view has met its connection.
+  Two scenes activated at once are logged (and stop debug builds) instead of silently crossing.

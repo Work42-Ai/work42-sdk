@@ -77,6 +77,7 @@ reminders.delete | requires reminders | deletes one of the person's reminders, w
 reminders.list | requires reminders | reads the person's reminders
 reminders.lists | requires reminders | reads the person's reminders
 reminders.update | requires reminders | adds, edits or completes the person's reminders
+scene.browserSpot | open | where the widget's own browser goes in its scene
 screenCapture.capture | requires screen-recording | lists windows and captures a still of a window or display
 screenCapture.pick | open | the person picks the window to capture; the pick is the consent
 screenCapture.windows | requires screen-recording | lists windows and captures a still of a window or display
