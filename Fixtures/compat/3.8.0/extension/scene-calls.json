@@ -1,0 +1,18 @@
+[
+  {
+    "method" : "attach",
+    "payload" : "eyJ3b3JrdHJlZVBhdGgiOiJcL3RtcFwvZnJvemVuIn0=",
+    "sdkVersion" : "3.8.0",
+    "service" : "scene",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "attach",
+    "payload" : "eyJob3N0QnJvd3NlciI6dHJ1ZSwid29ya3RyZWVQYXRoIjoiXC90bXBcL2Zyb3plbiJ9",
+    "sdkVersion" : "3.8.0",
+    "service" : "scene",
+    "sessionId" : "s-frozen",
+    "widgetId" : "browser"
+  }
+]
