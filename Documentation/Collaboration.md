@@ -73,6 +73,12 @@ refusal comes with a code and a sentence. `permits(_:)`, `title(for:)`,
 `isEnabled(for:)` and `isConfirmed(for:)` read the same rules, so a button
 reads differently for each person.
 
+An extension widget (SDK 3.9.0) gets all of this unchanged: Work42 tells the
+extension who is looking at the session, reads each person's button from the
+`perViewer` closures, and runs a press, or `onConfirmedTap`, with
+`services.actor` set to whoever pressed, so per-person storage lands under
+them. The extension checks the audience again before it runs a press.
+
 ## Who is acting, and who is here
 
 `services.actor` is the `WidgetCollaborator` that pressed: `id` (the person's

@@ -1,5 +1,65 @@
 # Changelog
 
+## 3.9.0 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 3.8.0), and an additive wire (frozen in
+`Fixtures/compat/3.9.0/extension`). Extension widgets reach parity with in-process ones for inline comments,
+highlight-to-comment, dictation, shared highlights, a browser's selection labels and same-page links, and per-person intents
+(WOR-936). Plugins change no code; they get it by rebuilding with 3.9.0. A plugin built with 3.8.0 runs unchanged, and a 3.9.0
+plugin is refused at load by an older host.
+
+- **One text seam (WOR-938).** Every SDK text surface reaches the comment store, dictation, shared highlights and its widget
+  through `TextCommentSeam` (`@_spi(Work42Host)`; `Documentation/TextCommentSeam.md`). New public API: `Work42MarkdownText(_:theme:commentKey:)`,
+  `CodePanel(title:…, code:, commentKey:, …)`, `CodePanelCode(_:commentKey:)`; for the host, `WidgetCommentContext` and
+  `EnvironmentValues.widgetCommentContext`, `PendingCommentsMirroring` (`PendingCommentsStore.mirror`, `applyMirror(_:)`),
+  `AnnotationForwarding` (`AnnotationRegistry.forwarder`) and the presenter's `presentComposer`/`presentViewer(…, windowID:)`.
+- **Comments, dictation and shared highlights across the boundary (WOR-939).** Extension calls `comments.watch`, `append`,
+  `remove`, `update`, `clear`, `presentSelection`, `clearSelection`, `collab.report` and `collab.watch` (rule open), answered by
+  `ExtensionHostServer.comments` and `.collaboration`; the host call `extension.commitSelection`
+  (`ExtensionHostLink.commitSelection`, bounded by `commitSelectionTimeout`, 10 s); `scene.attach`'s `SessionContext` gains
+  `place` and `commentContext`.
+- **Per-person intents out of process (WOR-940).** The handshake describes each intent's `audience`, `agentsAllowed`,
+  `hasConfirmedTap` and `perViewer`; the host call `extension.viewers` and `widget.state`'s `ExtensionIntentState.viewers`
+  give each viewer their own button; `extension.performIntent` carries `actor`, `confirmedTap` and a one-time `invocation`
+  token that every call made during the press carries, and `ExtensionHostServer.runAs` runs those calls as the person who
+  pressed. Work42PluginKit: `WidgetIntentSpec.hasPerViewerState`.
+- **Selection resolver and same-page links (WOR-941).** `BrowserSpot.hasSelectionResolver`; the host calls
+  `extension.resolveSelection` and `extension.isSamePage` (`ExtensionHostLink.resolveSelection`, `isSamePage`,
+  `selectionResolver(spotId:…)`); `HostBrowserSpotReporter.selectionResolver`. `BrowserSurface` is still 760 bytes.
+- **Frozen.** `Fixtures/compat/3.9.0/extension` records the request and the reply of every new call, the items of both new
+  streams, and the changed payloads (the intent description fields, a call carrying `invocation`, `widget.state` with
+  `viewers`, a spot with `hasSelectionResolver`, `scene.attach` with `place` and `commentContext`). `FrozenWireTests` also checks
+  this release against the one before it in both directions: each new host call answered "not supported" by an older
+  extension falls back, and each new extension call answered "not supported" by an older host fails at once, naming the call.
+- **Docs.** `AuthoringPlugins.md` ("Text" and "In an extension, as in process"), `PublicAPI.md`, `Collaboration.md` and the
+  work42-plugin-creator skill state the rule: show text with Work42 components, and comments, the resolver, `isSamePage` and
+  per-person intents behave in an extension as in process.
+
+### Behaviour changes
+
+- **`CodePanel` and `Work42MarkdownText` are selectable and commentable, in process too.** `Work42MarkdownText(...)` renders as
+  selectable prose (a drag selects across paragraphs, ⌘C copies) with the 42 capsule, dictation and shared highlights; its code
+  blocks are commentable `CodePanel`s; images and raw HTML still render with MarkdownUI, and links open through `openURL` as
+  before. `CodePanel(title:code:commentKey:)` wraps code to the panel's width. The existing `CodePanel(…, content:)` form is
+  unchanged. On iPadOS the public `Work42MarkdownText` is MarkdownUI with `.textSelection(.enabled)`.
+- **Any `.shared` widget shares highlights**, whatever its cursor kind (also the default `.shared(cursors: .none)`). A
+  `.personal` or `.hosted` widget shares none, even when the host sends a place; comments and dictation still work there.
+  **Browsers share no highlights**; their comments work as in the Browser.
+- **Extension scenes get what an in-process tile gets.** Every scene, browser or not, now has the session's comment store
+  (mirrored with Work42's), the widget's `SessionServices` (`\.widgetSessionServices`), a window of its own for dictation
+  (`\.windowFocusID`), its place and its widget (`\.widgetCommentContext`). Pushed snapshots and highlights reach the views at
+  most once every 50 ms.
+- **The selection resolver is bounded.** In an extension, Work42 waits up to 10 s for a browser selection's label; after that,
+  or when the extension fails or is older than 3.9.0, the comment is labelled with the page title. (In process there is still
+  no bound.)
+- **Same-page links fall back to a new tab.** In an extension, Work42 waits up to 300 ms for `isSamePage`; after that, or when
+  the extension fails or is older than 3.9.0, the link opens in a new tab.
+- **A confirmed tap checks the audience.** In an extension, a press on a confirmed button (`onConfirmedTap`) is refused, like
+  any press, when `permits(actor)` fails. In process the revoke path is not checked; this is stricter and only refuses people
+  outside the intent's audience.
+- **`Work42SelectableProse` takes its real width** (no fixed 600 pt on a nil or zero proposal), and in-process
+  `Work42MarkdownDocument` pages share highlights from the page's own reports instead of a 150 ms poll.
+
 ## 3.8.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 3.7.1), and an additive wire (frozen in

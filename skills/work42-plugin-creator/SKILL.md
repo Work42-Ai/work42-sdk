@@ -126,6 +126,12 @@ for await event in services.browser.events { /* .newTabRequested (+), .tabClosed
 
 **Do not use `configure:` or `BrowserWidgetModel`** (and not `BrowserSurface.model(forKey:)`): they are deprecated and compile with a warning that names the replacement call. **Do not build a `WKWebView`** (or `WebSectionView`) yourself in a widget: in an extension it would have its own empty login and be invisible to agents and the iPad.
 
+## Text, comments and per-person intents (SDK 3.9.0)
+
+**Show text with Work42 components:** `Work42MarkdownDocument`, `MarkdownPreview`, `Work42MarkdownText`, `CodePanel` (`CodePanel(title:code:commentKey:)` or `CodePanelCode`) and `BrowserSurface`. They get highlight-to-comment, the comment in the session's strip, dictation-to-comment and, in a `.shared` widget, the others' highlights, in process and in an extension alike, with no code in the plugin. Pass `commentKey:` (a stable, session-scoped key such as `"qa/report"`) to anchor comments to lines. **Do not** show text the person may comment on with plain `Text` + `.textSelection(.enabled)`, a `WebSectionView` or your own `WKWebView`: they get none of it. Browsers share no highlights; their comments work as in the Browser.
+
+In an extension, everything behaves as in process: comments and dictation, a `BrowserSurface(…, selectionResolver:)`'s labels, `isSamePage(_:as:)` keeping links in the widget's tab, and per-person intents (`forAudience`, `allowingAgents()`, `perViewer(…)`, `onConfirmedTap`, with `services.actor` set to whoever pressed; see `Documentation/Collaboration.md`). These need the plugin built with 3.9.0: a plugin built with 3.8.0 keeps working but shows the page title as a browser label, opens links in a new tab and one button state for everyone until it is rebuilt.
+
 ## Guardrails
 
 - Keep `manifest_version: 2` and semantic plugin and SDK versions. There is no `sdk_abi`; do not write one.
