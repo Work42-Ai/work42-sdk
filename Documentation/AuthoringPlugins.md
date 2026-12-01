@@ -483,6 +483,24 @@ web views (`WebSectionView`, your own `WKWebView`) get none of it.
   the host sends. If the extension stops while a comment is being dictated, Work42 adds it on the widget instead (it loses its
   line anchor, never its text); a restarted extension gets the session's comments back from Work42.
 
+## In an extension, as in process (SDK 3.9.0)
+
+Comments, dictation, shared highlights, a browser's selection labels and same-page links, and per-person intents behave in
+an extension exactly as in process. The plugin writes the same code; the SDK carries each of them across the boundary.
+
+- **Text.** The rule above: show text with Work42 components and every scene gets comments, dictation and (in a `.shared`
+  widget) shared highlights.
+- **Browsers.** A `BrowserSurface(…, selectionResolver:)` labels comments with the plugin's resolver, and
+  `isSamePage(_:as:)` keeps the widget's own links in its tab (see "Browser-based widgets"). Browsers share no highlights.
+- **Per-person intents.** `forAudience`, `allowingAgents()`, `perViewer(title:isEnabled:isConfirmed:)` and `onConfirmedTap`
+  work as in process (`Collaboration.md`, "Who may press an intent"): each viewer sees their own title, enabled and
+  confirmed state; a press runs with `services.actor` set to whoever pressed, and the per-person storage and tool calls it
+  makes are theirs. The extension checks the audience again before it runs a press, including a confirmed tap.
+- **Rebuild to get it.** All of this lives in the runtime linked into the extension. A plugin built with 3.8.0 keeps working on
+  a 3.9.0 Work42 as it did before; it needs a rebuild with 3.9.0 for comments and dictation in its scenes, the resolver's
+  labels, same-page links and per-person intents (until then: the page title as a label, links in a new tab, one button state
+  for everyone). A 3.9.0 plugin is refused by an older Work42.
+
 ## Browser-based widgets (SDK 3.8.0)
 
 A widget that shows web pages conforms to `Work42HostBrowserWidget`, places a `BrowserSurface` in its own SwiftUI, and

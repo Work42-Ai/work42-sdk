@@ -168,12 +168,43 @@ private final class FrozenToolsWidget: Work42Widget, Work42WidgetMCPs {
     func makeView(services: SessionServices) -> AnyView { AnyView(EmptyView()) }
 }
 
-/// The runtime the host calls are sent to: a `counter` widget, the `tools` widget, the `browser` widget (3.8.0) and session hooks.
+/// The widget the host's 3.9.0 per-person calls reach (WOR-940), like task42's and linear42's Spec: an Approve Plan button for
+/// owners and reviewers that reads per viewer and revokes on a confirmed tap, and a refresh an agent may press. Its handshake
+/// description carries `audience`, `agentsAllowed`, `hasConfirmedTap` and `perViewer`.
+@MainActor
+private final class FrozenApprovalWidget: Work42Widget {
+    let id = "approve"
+    let title = "Approve"
+    let icon = "checkmark.seal"
+    let linkIntents: [WidgetLinkIntentSpec] = []
+    private var approved: Set<String> = []
+
+    var intents: [WidgetIntentSpec] {
+        [WidgetIntentSpec(name: "approvePlan", title: "Approve Plan", icon: "checkmark.seal.fill",
+                          placement: [.palette, .actionArea], actionAreaStyle: .labeled, isEnabled: nil, isConfirmed: nil,
+                          onConfirmedTap: { [weak self] services in self?.approved.remove(services.actor.id) },
+                          performWithServices: { [weak self] services in self?.approved.insert(services.actor.id) })
+            .forAudience(WidgetAudience([.owners, .role("reviewer")]))
+            .perViewer(title: { [weak self] who in self?.approved.contains(who.id) == true ? "Plan approved" : "Approve Plan" },
+                       isConfirmed: { [weak self] who in self?.approved.contains(who.id) == true }),
+         WidgetIntentSpec(name: "refresh", title: "Refresh", icon: "arrow.clockwise", isConfirmed: nil) { _ in }
+            .allowingAgents()]
+    }
+
+    func makeView(services: SessionServices) -> AnyView { AnyView(EmptyView()) }
+}
+
+/// The one-time token of the frozen press (3.9.0, WOR-940).
+nonisolated private let frozenInvocation = UUID(uuidString: "00000000-0000-0000-0000-000000000940")!
+
+/// The runtime the host calls are sent to: a `counter` widget, the `tools` widget, the `browser` widget (3.8.0), the `approve`
+/// widget (3.9.0) and session hooks.
 @MainActor
 private func frozenRuntime(_ host: FakeHost) -> Work42ExtensionRuntime {
     let runtime = Work42ExtensionRuntime(widgets: [ExtensionWidgetFactory("counter") { CountingWidget() },
                                                    ExtensionWidgetFactory("tools") { FrozenToolsWidget() },
-                                                   ExtensionWidgetFactory("browser") { FrozenBrowserWidget() }],
+                                                   ExtensionWidgetFactory("browser") { FrozenBrowserWidget() },
+                                                   ExtensionWidgetFactory("approve") { FrozenApprovalWidget() }],
                                          sessionHooks: RecordingHooks())
     runtime.connect(host.channel)
     frozenScene.attached(widgetId: "browser", sessionId: "s-frozen", surface: nil)
@@ -231,8 +262,14 @@ private func hostCalls() throws -> [ExtensionCall] {
         try call("extension", "viewers", widgetId: nil, ExtensionPayload.Viewers(viewers: [.solo, frozenReviewer])),
         try call("extension", "performIntent",
                  ExtensionPayload.PerformIntent(name: "run", params: [:], worktreePath: "/tmp/frozen", actor: frozenReviewer,
-                                                confirmedTap: false,
-                                                invocation: UUID(uuidString: "00000000-0000-0000-0000-000000000940")!)),
+                                                confirmedTap: false, invocation: frozenInvocation)),
+        // ... and the reviewer approving a per-viewer, audience-limited intent, then revoking it with a confirmed tap.
+        try call("extension", "performIntent", widgetId: "approve",
+                 ExtensionPayload.PerformIntent(name: "approvePlan", params: [:], worktreePath: "/tmp/frozen",
+                                                actor: frozenReviewer, confirmedTap: false, invocation: frozenInvocation)),
+        try call("extension", "performIntent", widgetId: "approve",
+                 ExtensionPayload.PerformIntent(name: "approvePlan", params: [:], worktreePath: "/tmp/frozen",
+                                                actor: frozenReviewer, confirmedTap: true, invocation: frozenInvocation)),
         // 3.9.0 (WOR-939): dictation commits a comment on a selection the counter's scene presented.
         try call("extension", "commitSelection",
                  ExtensionPayload.SelectionCommit(token: frozenSelectionToken, body: "dictated")),
@@ -580,6 +617,8 @@ private func driveEveryProxy(_ host: FakeHost, replies: [String: FrozenReply]) a
     let page = HostBrowserSpotSpec(url: URL(string: "https://example.com/s-frozen")!, selector: "", dataStoreKey: "browser",
                                    title: "Page", icon: "globe")
     spots.report(spotId: "main", spec: page, frame: CGRect(x: 0, y: 44, width: 640, height: 400))
+    // 3.9.0 (WOR-941): the surface was built with a selection resolver, so the spot is sent again with `hasSelectionResolver`.
+    spots.setSelectionResolver({ ResolvedAnnotation(sourceLabel: "Page", excerpt: $0.text) }, spotId: "main")
     spots.report(spotId: "main", spec: page, frame: nil)
     await spots.flush()
     for sent in host.calls where sent.name == ExtensionCallName.sceneBrowserSpot.rawValue {
@@ -681,6 +720,20 @@ private func driveEveryProxy(_ host: FakeHost, replies: [String: FrozenReply]) a
             activity: "typing"))
     }
     await call(.collabReport) { try await collab.report(ExtensionPayload.CollabReport(selection: nil, activity: nil)) }
+    // 3.9.0 (WOR-940): a call made while a press runs carries Work42's one-time token, and the state of a per-viewer intent
+    // carries each viewer's title, enabled and confirmed state (read as the state pusher reads it).
+    let press = ExtensionInvocation(id: frozenInvocation)
+    await ExtensionInvocation.$current.withValue(press) {
+        await call(.storageSetPerson) { try await services.storage.setPerson(key: "plan/reviewed", value: .bool(true)) }
+    }
+    press.end()
+    let approval = FrozenApprovalWidget()
+    let viewerState = ExtensionPayload.WidgetState(intents: approval.intents.map {
+        ExtensionIntentState(reading: $0, viewers: [.solo, frozenReviewer])
+    })
+    await call(.widgetState) {
+        try await host.channel.call("widget", "state", sessionId: "s-frozen", widgetId: "approve", payload: viewerState)
+    }
     // Streams: subscribing sends the call; each is read, then dropped, which sends `stream.cancel`.
     await read(.commentsWatch, comments.watch())
     await read(.collabWatch, collab.watch())
@@ -749,11 +802,14 @@ nonisolated private func covers(_ current: Any?, _ frozen: Any?) -> Bool {
 }
 
 /// Whether `current` is the call `frozen` was: the same name, session and widget, the same scope when the frozen call named one
-/// (`agent` is 3.6.0; a call without it is a tile's, or an older extension's, which the host still answers), a request id when
-/// it had one, and a payload that covers the frozen one.
+/// (`agent` is 3.6.0; a call without it is a tile's, or an older extension's, which the host still answers), the same press
+/// token when the frozen call carried one (`invocation` is 3.9.0), a request id when it had one, and a payload that covers the
+/// frozen one.
 nonisolated private func sameCall(_ current: ExtensionCall, _ frozen: ExtensionCall) -> Bool {
     current.name == frozen.name && current.sessionId == frozen.sessionId && current.widgetId == frozen.widgetId
-        && (frozen.agent == nil || current.agent == frozen.agent) && (current.requestId != nil) == (frozen.requestId != nil)
+        && (frozen.agent == nil || current.agent == frozen.agent)
+        && (frozen.invocation == nil || current.invocation == frozen.invocation)
+        && (current.requestId != nil) == (frozen.requestId != nil)
         && covers(json(current.payload), json(frozen.payload))
 }
 
@@ -842,6 +898,27 @@ struct FrozenWireTests {
         let sent = Set(try hostCalls().map(\.name))
         let missing = ExtensionHostCallName.allCases.filter { !sent.contains($0.rawValue) }
         #expect(missing.isEmpty, "add these to hostCalls: \(missing.map(\.rawValue))")
+    }
+
+    @Test("the freeze records the 3.9.0 changed payloads: a spot with a resolver, the intents' audience, agents, confirmed tap and per-viewer flags, a call stamped with a press's token, and per-viewer state (WOR-940, WOR-941)")
+    func changedPayloadsAreFrozen() async throws {
+        let replies = try representativeReplies()
+        let host = replyingHost(replies)
+        _ = await driveEveryProxy(host, replies: replies)
+        #expect(host.calls.contains { $0.invocation == frozenInvocation }, "no call carries the press's invocation")
+        #expect(host.calls.contains {
+            $0.name == ExtensionCallName.sceneBrowserSpot.rawValue
+                && (try? ExtensionJSON.decode(ExtensionPayload.BrowserSpot.self, from: $0.payload))?.hasSelectionResolver == true
+        }, "no scene.browserSpot with hasSelectionResolver")
+        let state = try #require(host.calls.first { $0.name == ExtensionCallName.widgetState.rawValue })
+        let intents = try ExtensionJSON.decode(ExtensionPayload.WidgetState.self, from: state.payload).intents
+        #expect(intents.contains { $0.viewers?.count == 2 }, "no per-viewer widget.state")
+
+        let reply = await frozenRuntime(answeringHost()).handle(try #require(try hostCalls().first))
+        let described = try ExtensionJSON.decode(ExtensionPayload.Handshake.self, from: reply.payload ?? Data()).widgets
+            .flatMap(\.intents)
+        #expect(described.contains { $0.audience != nil && $0.hasConfirmedTap == true && $0.perViewer == true })
+        #expect(described.contains { $0.agentsAllowed == true })
     }
 
     @Test("every host call the freeze sends reaches its handler: a tool runs, a menu choice is made (WOR-916)")
@@ -976,6 +1053,81 @@ struct FrozenWireTests {
                     #expect(covers(json(pair.0), json(pair.1)), "\(label) item \(index) changed")
                 }
             }
+        }
+    }
+
+    // MARK: Version skew: this release against the one before it
+
+    /// The newest frozen release before this SDK's version (3.8.0 for 3.9.0): what an older extension or host knows.
+    private static var previousRelease: URL? {
+        let current = Work42SDKCompatibility.version.split(separator: ".").compactMap { Int($0) }
+        return frozenVersions.last { versionNumbers($0).lexicographicallyPrecedes(current) }
+    }
+
+    @Test("an extension built with the previous release answers each newer host call 'not supported', and the host link falls back (WOR-942)")
+    func olderExtensionAgainstThisHost() async throws {
+        let previous = try #require(Self.previousRelease)
+        let exchanges = try JSONDecoder().decode([FrozenExchange].self,
+                                                 from: Data(contentsOf: previous.appendingPathComponent("host-calls.json")))
+        let known = Set(exchanges.map(\.call.name))
+        let added = ExtensionHostCallName.allCases.filter { !known.contains($0.rawValue) }
+        #expect(!added.isEmpty, "nothing is new since \(release(previous))")
+        // The older runtime: the calls it froze reach a real runtime; anything newer gets the reply an older runtime gives.
+        let runtime = frozenRuntime(answeringHost())
+        let older = ClosureExtensionTransport { data, reply in
+            guard let call = try? ExtensionJSON.decode(ExtensionCall.self, from: data) else { reply(nil); return }
+            guard known.contains(call.name) else {
+                reply(try? ExtensionJSON.encode(ExtensionReply(error: .unsupported(call))))
+                return
+            }
+            Task { @MainActor in reply(try? ExtensionJSON.encode(await runtime.handle(call))) }
+        }
+        let link = ExtensionHostLink(transport: older)
+        let page = URL(string: "https://example.com/s-frozen")!
+        for name in added {
+            switch name {
+            case .resolveSelection:
+                let selection = WebSelection(text: "let x = 1", viewRect: CGRect(x: 0, y: 0, width: 10, height: 10), pageURL: page,
+                                             pageTitle: "Page", domContext: [:])
+                #expect(await link.resolveSelection(selection, spotId: "main", surface: nil, widgetId: "browser",
+                                                    sessionId: "s-frozen") == nil, "the page title labels it")
+            case .isSamePage:
+                #expect(await !link.isSamePage(page.appendingPathComponent("files"), as: page, widgetId: "browser",
+                                               sessionId: "s-frozen"), "the link opens a new tab")
+            case .commitSelection:
+                #expect(await !link.commitSelection(token: frozenSelectionToken, body: "dictated", widgetId: "counter",
+                                                    sessionId: "s-frozen"), "Work42 appends the widget comment itself")
+            case .viewers:
+                // Work42 ignores this error: the older extension's buttons read the same for everyone, as before.
+                await #expect(throws: WidgetServiceError.self) {
+                    try await link.sendViewers([.solo, frozenReviewer], sessionId: "s-frozen")
+                }
+            default:
+                Issue.record("\(name.rawValue) is new since \(release(previous)): test how the host falls back when an older extension does not know it")
+            }
+        }
+    }
+
+    @Test("against a host of the previous release, every newer call fails at once with its 'not supported' answer, and nothing older does (WOR-942)")
+    func thisExtensionAgainstOlderHost() async throws {
+        let previous = try #require(Self.previousRelease)
+        // Never in practice: such a host does not load this release's plugins. The wire still fails fast and names the call.
+        #expect(!Work42SDKCompatibility.accepts(pluginSDK: Work42SDKCompatibility.version, hostSDK: release(previous)))
+        let known = Set(try Self.replies(in: previous).map(\.name)).union(Self.runtimeOnlyCalls.map(\.rawValue))
+        let replies = try representativeReplies()
+        let added = Set(replies.keys).subtracting(known)
+        #expect(!added.isEmpty, "nothing is new since \(release(previous))")
+        let host = replyingHost(replies)
+        let answer = host.answer
+        host.answer = { call in known.contains(call.name) ? answer(call) : ExtensionReply(error: .unsupported(call)) }
+        let failures = await driveEveryProxy(host, replies: replies)
+        let failed = Set(failures.compactMap { $0.split(separator: ":").first.map(String.init) })
+        #expect(failed == added, "failed: \(failed.sorted()), new: \(added.sorted())")
+        for line in failures {
+            let name = String(line.prefix { $0 != ":" })
+            // A stream's subscription failing ends it with no items; any other call throws the host's answer.
+            if replies[name]?.items?.isEmpty == false { continue }
+            #expect(line.contains("not supported"), "\(line)")
         }
     }
 

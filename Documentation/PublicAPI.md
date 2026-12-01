@@ -56,6 +56,14 @@ Supported contracts include:
   `HostBrowserSpotReporter`, `HostBrowserSpotSpec` and `EnvironmentValues.hostBrowserSpotReporter` are set by
   `Work42Extension` in a scene whose host draws its browsers; plugins never set them. See "Browser-based widgets" in
   `AuthoringPlugins.md`.
+- per-person intents in an extension (3.9.0): `WidgetIntentSpec.hasPerViewerState`. `forAudience`, `allowingAgents`,
+  `perViewer`, `onConfirmedTap` and `services.actor` behave in an extension as in process.
+
+The rule for text (3.9.0): show text with Work42 components (`Work42MarkdownDocument`, `MarkdownPreview`,
+`Work42MarkdownText`, `CodePanel`, `BrowserSurface`). They get comments, dictation and, in a `.shared` widget, shared
+highlights, in process and in an extension alike. Plain `Text` selection and raw web views get none of it. Browsers share no
+highlights. Comments, the browser's selection resolver, `isSamePage` and per-person intents behave in an extension as in
+process; see "In an extension, as in process" in `AuthoringPlugins.md`.
 
 ## Work42Extension
 
@@ -84,6 +92,19 @@ are answered by `ExtensionHostServer.comments` (`ExtensionCommentHost`) and `Ext
 bounded by `commitSelectionTimeout` (10 s); false means Work42 adds the comment on the widget instead. `scene.attach`'s
 `SessionContext` gains `place` and `commentContext` (`WidgetCommentContext`, now `Codable`).
 
+From 3.9.0, additively (WOR-940): per-person intents. The handshake's `ExtensionIntentDescription` carries `audience`,
+`agentsAllowed`, `hasConfirmedTap` and `perViewer` (each only when it differs from the default). The host call
+`extension.viewers` (`ExtensionPayload.Viewers` → `ExtensionEmpty`, sent with `ExtensionHostLink.sendViewers(_:sessionId:)`)
+names the people Work42 draws a session's buttons for, and `widget.state` then carries `ExtensionIntentState.viewers`
+(`ExtensionViewerIntentState`). `extension.performIntent` carries `actor`, `confirmedTap` and a one-time `invocation` token
+(`ExtensionHostLink.performIntent(_:widgetId:sessionId:invocation:kind:)`); every call the extension makes while the press
+runs carries it as `ExtensionCall.invocation`, and `ExtensionHostServer.runAs` runs such a call as the person who pressed only
+when the server issued the token for that widget and session and the press is still running
+(`beginInvocation`/`endInvocation`).
+
+An extension built before 3.9.0 answers each 3.9.0 host call with "not supported"; the host link then falls back to the
+in-process default (no label, a new tab, the comment added on the widget, one state for everyone).
+
 ## Work42UI
 
 Supported UI includes design tokens, theme values, cards, toolbars, loading
@@ -102,6 +123,13 @@ shared selections (`SharedSelectionHub`, `SharedSelectionPlace`,
 From 2.15.0 it includes the item-kind contract: `WidgetItemViewers`, `WidgetItemKind`,
 `WidgetItemRef`, `WidgetItemPhase`, `WidgetItemInfo`, `WidgetItemSurface`,
 `WidgetItemProvider`, and `WidgetItemAction` with `WidgetChrome.itemAction`.
+
+From 3.9.0 (WOR-938): `Work42MarkdownText(_:theme:commentKey:)`, `CodePanel(title:…, code:, commentKey:, …)` and
+`CodePanelCode(_:commentKey:)`, selectable and commentable in process and in an extension; and, for the host,
+`WidgetCommentContext` with `EnvironmentValues.widgetCommentContext`, `PendingCommentsMirroring` with
+`PendingCommentsStore.mirror` and `applyMirror(_:)`, `AnnotationForwarding` with `AnnotationRegistry.forwarder`, and
+`MarkdownPreviewCommentPresenter.presentComposer(…, windowID:)` and `presentViewer(…, windowID:)`. `TextCommentSeam` and its
+types are `@_spi(Work42Host)`, not part of the promise (`Documentation/TextCommentSeam.md`).
 
 See `Collaboration.md` for how a widget uses the collaboration types.
 

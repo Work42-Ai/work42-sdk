@@ -119,7 +119,7 @@ struct HostBrowserDeclarationTests {
         let reply = await runtime.handle(try hostCall("handshake", sessionId: nil, widgetId: nil))
         let payload = try #require(reply.payload)
         let handshake = try ExtensionJSON.decode(ExtensionPayload.Handshake.self, from: payload)
-        #expect(handshake.sdkVersion == "3.8.0")
+        #expect(handshake.sdkVersion == Work42SDKCompatibility.version)
         #expect(handshake.widgets.first { $0.id == "pages" }?.hostBrowser?.spotIDs == ["main"])
         let object = try #require(try JSONSerialization.jsonObject(with: payload) as? [String: Any])
         let widgets = try #require(object["widgets"] as? [[String: Any]])

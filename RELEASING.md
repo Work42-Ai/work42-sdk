@@ -42,7 +42,7 @@ or a reply no longer says what it said (a renamed, removed or retyped key; added
 decodes, or when a call, a stream or a host call is left out of the freeze.
 
 The wire may be frozen first, by the SDK change that adds the calls (3.8.0 froze `extension.activate` and
-`scene.browserSpot` that way, with the frozen-wire test alone). The script then sees `extension/` already frozen, replays it
+`scene.browserSpot` that way, with the frozen-wire test alone; 3.9.0 froze its whole wire with the version bump, WOR-942). The script then sees `extension/` already frozen, replays it
 against the checkout instead of rewriting it, and adds only the native half. Add the native half before the app's
 `SDK_VERSION` reaches that release: from then on `Work42CompatibilityLoadTests` loads the directory and needs it.
 
