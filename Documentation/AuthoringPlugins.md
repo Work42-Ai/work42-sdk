@@ -483,6 +483,36 @@ web views (`WebSectionView`, your own `WKWebView`) get none of it.
   the host sends. If the extension stops while a comment is being dictated, Work42 adds it on the widget instead (it loses its
   line anchor, never its text); a restarted extension gets the session's comments back from Work42.
 
+### What `work42 plugin build` warns about
+
+`work42 plugin build` scans the Swift files under each `Sources` folder of the plugin (not `Tests`, not `.build`) and prints
+`warning: <file>:<line>: …` with a `suggestion:` for each of these. A warning never fails the build. Comments and string
+literals are skipped, so mentioning a type in either does not warn.
+
+| Rule | Warns on | Use instead |
+|------|----------|-------------|
+| text selection | `.textSelection(.enabled)` | `Work42MarkdownText` for prose, `CodePanel` (or `CodePanelCode`) for code |
+| web view | a `WKWebView` used directly | `BrowserSurface` for a page; `Work42MarkdownDocument` or `MarkdownPreview` for a Markdown document |
+| web section | `WebSectionView` or `CachedWebSectionView` used directly | `BrowserSurface` |
+| text view | `NSTextView` or `UITextView` | `Work42MarkdownText` or `CodePanel`. A file that sets `isEditable = true` is an editor, and its text views do not warn |
+| network.client | an extension that shows a web view but is not signed with `com.apple.security.network.client` | keep the entitlement in the extension template's `Extension/Extension.entitlements` (the SDK's template has it) |
+
+A plain label that is selectable only so it can be copied (a fixed setup message with a command in it) may keep
+`.textSelection(.enabled)`. Say why in a code comment next to it; the warning stays.
+
+### Web views in an extension (WOR-937)
+
+- **network.client, or the page stays blank.** A web view inside a plugin extension needs the
+  `com.apple.security.network.client` entitlement, even for a page it loads with `loadHTMLString`. Without it the web view
+  stays at `about:blank`. Every surface that builds a web view in the extension counts: `MarkdownPreview`,
+  `Work42MarkdownDocument`, your own `WKWebView`, and `BrowserSurface` when the host does not draw the browser for it. The
+  SDK's extension template sets the entitlement. The network.client rule above warns when the extension's entitlements lack
+  it (today it counts every `BrowserSurface`, host-drawn or not).
+- **Never poll a web view with `evaluateJavaScript`.** Calls a few milliseconds apart (2 ms in the WOR-937 spike) take down
+  the extension's web content, and with it the extension process and every scene it shows. Have the page report what changed
+  (a script message handler) instead of reading it on a timer. When you push into a page, coalesce the pushes: at most one
+  every 50 ms, and the latest value wins. Work42Extension paces its own pushes into a scene this way.
+
 ## In an extension, as in process (SDK 3.9.0)
 
 Comments, dictation, shared highlights, a browser's selection labels and same-page links, and per-person intents behave in
