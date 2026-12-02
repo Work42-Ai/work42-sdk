@@ -66,6 +66,14 @@ plugin is refused at load by an older host.
   before while the reader is at the bottom, and a finished turn moves nothing. It is an environment value rather than a
   `ConversationView` parameter: a stored property or a changed init would break every plugin built against an earlier SDK. A
   conversation whose host does not call it is laid out exactly as before.
+- **`VoiceOrb`, `VoiceOrbView`, `VoiceOrbPhase`** (WOR-977): the voice avatar, in the design system. A glass ball that refracts
+  the content behind it (a Metal lens, `Orb/VoiceOrbLens.metal`, in Work42UI's resource bundle), with a neutral ink dome and
+  twelve ribbons of light inside it and the glass's surface (reflection, highlight, rim light) over them. Its colours come from
+  `DT` and the agent's colour: listening, the theme accent leads and the agent follows; speaking, the agent leads; thinking, only
+  the Work42 blue, purple and orange; the glass is tinted the same way, and every change eases from where it is. `VoiceOrb` is the
+  ink and ribbons alone; `VoiceOrbView(phase:level:agent:size:showsBackdropOutside:backdrop:)` is the whole orb, a square twice
+  the ball's size over `backdrop` (what is behind the ball and one radius around it; AppKit content must come in as an `Image`),
+  clear outside the ball but for its faint shadow. The orb is still under Reduce Motion.
 
 ## 3.8.0 (unreleased)
 
