@@ -59,6 +59,13 @@ plugin is refused at load by an older host.
   outside the intent's audience.
 - **`Work42SelectableProse` takes its real width** (no fixed 600 pt on a nil or zero proposal), and in-process
   `Work42MarkdownDocument` pages share highlights from the page's own reports instead of a 150 ms poll.
+- **`.conversationLatestTurn(_:)`, `ConversationLatestTurn`** (WOR-975): a `ConversationView` whose host names the message that
+  starts the latest turn lays that message and everything after it, with the footer, in one container as tall as the view, so a
+  reply grows into room that is already there, and scrolls the message to the top of the view when the viewer sends a new one.
+  The space is content, not padding: it stays when the reader scrolls up. A reply that outgrows the container is followed as
+  before while the reader is at the bottom, and a finished turn moves nothing. It is an environment value rather than a
+  `ConversationView` parameter: a stored property or a changed init would break every plugin built against an earlier SDK. A
+  conversation whose host does not call it is laid out exactly as before.
 
 ## 3.8.0 (unreleased)
 

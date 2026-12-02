@@ -1040,6 +1040,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
 
     private static var scrollSpace: String { "conversationScroll" }
     private static var bottomAnchorID: String { "conversation-bottom-anchor" }
+    private static var latestTurnAnchorID: String { "conversation-latest-turn-anchor" }
     /// Within this many points of the bottom edge counts as "at the bottom".
     private static var bottomPinThreshold: CGFloat { ConversationPinning.threshold }
 
@@ -1162,10 +1163,38 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
 
     /// The environment is read in a nested view, never here: a stored `@Environment` would change this struct's size.
     public var body: some View {
-        ConversationLoadMoreReader { loadMore in content(loadMore: loadMore) }
+        ConversationLoadMoreReader { loadMore in
+            ConversationLatestTurnReader { latestTurn in content(loadMore: loadMore, latestTurn: latestTurn) }
+        }
     }
 
-    private func content(loadMore: ConversationLoadMore?) -> some View {
+    /// One row: its date divider, the host's row, and the gap before it.
+    @ViewBuilder
+    private func rowView(_ key: RowKey, layout: Layout, windowStart: Int) -> some View {
+        let item = items[key.index]
+        let offset = key.index - windowStart
+        let actor = layout.actors[item.id]
+        let isRunStart = actor == nil || layout.runStarts.contains(item.id)
+        let isFirst = offset == 0
+        if layout.dividers.contains(item.id), let when = date(item) {
+            ConversationDateDivider(label: dividerLabel(when))
+                .padding(.top, isFirst ? 0 : rowSpacing)
+        }
+        row(item, ConversationRowContext(
+            actor: actor, labeled: layout.labeled, isRunStart: isRunStart, date: date(item),
+            labelsMe: labels == .always
+        ))
+        .id(item.id)
+        .padding(.top, isFirst ? 0 : ConversationLayout.gapBefore(
+            hasDivider: layout.dividers.contains(item.id), hasActor: actor != nil,
+            isRunStart: isRunStart,
+            previousIsMe: layout.actors[items[key.index - 1].id]?.isMe ?? false,
+            rowSpacing: rowSpacing, runSpacing: runSpacing))
+        // Rows land instantly: no insert/remove animation inside the list.
+        .transition(.identity)
+    }
+
+    private func content(loadMore: ConversationLoadMore?, latestTurn: AnyHashable?) -> some View {
         // Kept for the paging methods, which are not passed it.
         metrics.loadMore = loadMore
         let shown = shownCount
@@ -1177,6 +1206,9 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
         let rowKeys = (windowStart..<shown).map { RowKey(index: $0, id: items[$0].id) }
         let layout = ConversationDiagnostics.timed("chat.windowLayout") { self.layout(windowStart: windowStart) }
         ConversationDiagnostics.windowRows = rowKeys.count
+        // The latest turn (a message the viewer sent and everything after it) gets a container as tall as the view.
+        let latestStart = ConversationLatestTurn.start(of: latestTurn, in: rowKeys.map(\.id))
+        let hasLatestTurn = latestStart != nil
 
         return ScrollViewReader { proxy in
             ScrollView {
@@ -1227,30 +1259,26 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                             .padding(.vertical, 8)
                         }
                     }
-                    ForEach(rowKeys, id: \.id) { key in
-                        let item = items[key.index]
-                        let offset = key.index - windowStart
-                        let actor = layout.actors[item.id]
-                        let isRunStart = actor == nil || layout.runStarts.contains(item.id)
-                        let isFirst = offset == 0
-                        if layout.dividers.contains(item.id), let when = date(item) {
-                            ConversationDateDivider(label: dividerLabel(when))
-                                .padding(.top, isFirst ? 0 : rowSpacing)
+                    if let latestStart {
+                        ForEach(rowKeys[..<latestStart], id: \.id) { key in
+                            rowView(key, layout: layout, windowStart: windowStart)
                         }
-                        row(item, ConversationRowContext(
-                            actor: actor, labeled: layout.labeled, isRunStart: isRunStart, date: date(item),
-                            labelsMe: labels == .always
-                        ))
-                        .id(item.id)
-                        .padding(.top, isFirst ? 0 : ConversationLayout.gapBefore(
-                            hasDivider: layout.dividers.contains(item.id), hasActor: actor != nil,
-                            isRunStart: isRunStart,
-                            previousIsMe: layout.actors[items[key.index - 1].id]?.isMe ?? false,
-                            rowSpacing: rowSpacing, runSpacing: runSpacing))
-                        // Rows land instantly: no insert/remove animation inside the list.
-                        .transition(.identity)
+                        // The latest turn: its rows and the footer, in a container at least as tall as the view, so the reply
+                        // grows into space that is already there. Real content, not padding: it stays when the reader scrolls up.
+                        VStack(alignment: .leading, spacing: 0) {
+                            Color.clear.frame(height: 0).id(Self.latestTurnAnchorID)
+                            ForEach(rowKeys[latestStart...], id: \.id) { key in
+                                rowView(key, layout: layout, windowStart: windowStart)
+                            }
+                            footer()
+                        }
+                        .frame(minHeight: ConversationLatestTurn.minHeight(viewportHeight: viewportHeight), alignment: .top)
+                    } else {
+                        ForEach(rowKeys, id: \.id) { key in
+                            rowView(key, layout: layout, windowStart: windowStart)
+                        }
+                        footer()
                     }
-                    footer()
                     Color.clear
                         .frame(height: 6)
                         .id(Self.bottomAnchorID)
@@ -1379,7 +1407,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                 lastItemCount = items.count
                 seenCount = items.count
                 metrics.paging.reset()
-                scrollToBottom(proxy, animated: false)
+                scrollToNewestTurn(proxy, hasLatestTurn: hasLatestTurn, animated: false)
             }
             .onChange(of: scrollToBottomTrigger) { _, _ in
                 let wasPinned = isPinnedToBottom
@@ -1401,6 +1429,17 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                 // and can land away from the bottom.
                 scrollToBottom(proxy, animated: true)
                 trimWindow()
+            }
+            // The viewer sent a message: it moves to the top of the view and the reply grows into the container below it. This
+            // follows the id, not `scrollToBottomTrigger`, which also fires when a turn finishes (a reader following a long reply
+            // must stay at its end) and which the host bumps before the message reaches the transcript.
+            .onChange(of: latestTurn) { _, newTurn in
+                guard newTurn != nil, hasLatestTurn else { return }
+                isPinnedToBottom = true
+                heldCount = nil
+                seenCount = items.count
+                scrollToNewestTurn(proxy, hasLatestTurn: true, animated: false)
+                scheduleTrim()
             }
             // A turn can finish while the app is in the background, where the scroll cannot apply.
             // Re-pin on return, but only when already pinned so a deliberate scroll-up is kept.
@@ -1471,6 +1510,19 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
         .buttonStyle(.plain)
         .help("Scroll to the newest message")
         .accessibilityLabel("Scroll to latest")
+    }
+
+    /// A send or a new session: with a latest turn, scroll its first row to the top of the view (the container below it holds the
+    /// room for the reply); without one, to the bottom as before. Same synchronous-context rule as `scrollToBottom`.
+    private func scrollToNewestTurn(_ proxy: ScrollViewProxy, hasLatestTurn: Bool, animated: Bool) {
+        guard hasLatestTurn else { return scrollToBottom(proxy, animated: animated) }
+        if animated {
+            withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(Self.latestTurnAnchorID, anchor: .top) }
+        } else {
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) { proxy.scrollTo(Self.latestTurnAnchorID, anchor: .top) }
+        }
     }
 
     /// Scroll to the bottom anchor. MUST be called from a synchronous SwiftUI context (an
