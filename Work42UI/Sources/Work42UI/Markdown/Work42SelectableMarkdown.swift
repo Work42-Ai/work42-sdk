@@ -726,6 +726,7 @@ public struct Work42SelectableProse: NSViewRepresentable {
         let view = SelectableProseTextView()
         view.delegate = context.coordinator
         context.coordinator.view = view
+        context.coordinator.observeSelectionClearing(of: view)
         // Comments, dictation and shared highlights go through the seam (WOR-936 G): its highlights are shared with the session's
         // others, and theirs drawn here (WOR-773 §6).
         let seam = TextCommentSeam(environment: context.environment)
@@ -787,6 +788,27 @@ public struct Work42SelectableProse: NSViewRepresentable {
         var comments: Comments?
         private var markedKey: [NSRange]?
         private var markedContent: ObjectIdentifier?
+        nonisolated(unsafe) private var clearing: NSObjectProtocol?
+
+        /// Drops this view's text selection when a highlight has been used up (`.work42ClearTextSelection`). The empty selection goes
+        /// through `textViewDidChangeSelection`, so the pill and the published highlight go with it.
+        func observeSelectionClearing(of textView: SelectableProseTextView) {
+            clearing = NotificationCenter.default.addObserver(
+                forName: .work42ClearTextSelection, object: nil, queue: .main
+            ) { [weak textView] note in
+                // Only the window the highlight was in (WOR-752): another window's text keeps its selection.
+                let named = note.namedWindow
+                MainActor.assumeIsolated {
+                    guard let textView, textView.selectedRange().length > 0 else { return }
+                    if let named, named != WindowFocus.id(of: textView) { return }
+                    textView.setSelectedRange(NSRange(location: 0, length: 0))
+                }
+            }
+        }
+
+        deinit {
+            if let clearing { NotificationCenter.default.removeObserver(clearing) }
+        }
 
         public func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
             let url = (link as? URL) ?? (link as? String).flatMap(URL.init(string:))

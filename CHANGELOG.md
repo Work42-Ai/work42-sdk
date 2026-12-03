@@ -26,6 +26,9 @@ plugin is refused at load by an older host.
 - **Selection resolver and same-page links (WOR-941).** `BrowserSpot.hasSelectionResolver`; the host calls
   `extension.resolveSelection` and `extension.isSamePage` (`ExtensionHostLink.resolveSelection`, `isSamePage`,
   `selectionResolver(spotId:…)`); `HostBrowserSpotReporter.selectionResolver`. `BrowserSurface` is still 760 bytes.
+- **A used-up highlight goes on the Mac too (WOR-984).** `.work42ClearTextSelection` is now observed by the Mac's selectable text
+  (`Work42SelectableProse`): its selection collapses, so the pill and the published highlight go with it, in the window the note
+  names. No API change.
 - **Frozen.** `Fixtures/compat/3.9.0/extension` records the request and the reply of every new call, the items of both new
   streams, and the changed payloads (the intent description fields, a call carrying `invocation`, `widget.state` with
   `viewers`, a spot with `hasSelectionResolver`, `scene.attach` with `place` and `commentContext`). `FrozenWireTests` also checks
