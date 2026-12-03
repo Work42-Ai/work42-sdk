@@ -8,6 +8,9 @@ highlight-to-comment, dictation, shared highlights, a browser's selection labels
 (WOR-936). Plugins change no code; they get it by rebuilding with 3.9.0. A plugin built with 3.8.0 runs unchanged, and a 3.9.0
 plugin is refused at load by an older host.
 
+- **One comment-target decision (WOR-793).** `CommentTargetResolver.resolve(editableFieldFocused:appIsActive:registry:)` and
+  `CommentTarget` (selection, whole widget, text field, none) move from the app into Work42UI, platform-neutral: the Mac passes
+  `NSApp.isActive`, the iPad passes `true`. Mac dictation, iPad dictation and voice mode all call it.
 - **One text seam (WOR-938).** Every SDK text surface reaches the comment store, dictation, shared highlights and its widget
   through `TextCommentSeam` (`@_spi(Work42Host)`; `Documentation/TextCommentSeam.md`). New public API: `Work42MarkdownText(_:theme:commentKey:)`,
   `CodePanel(title:…, code:, commentKey:, …)`, `CodePanelCode(_:commentKey:)`; for the host, `WidgetCommentContext` and
