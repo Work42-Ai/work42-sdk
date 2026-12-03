@@ -1454,6 +1454,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                 ZStack {
                     if !isPinnedToBottom {
                         jumpToLatest(proxy)
+                            .modifier(JumpToLatestDimming())
                             .padding(.bottom, 12)
                             .transition(.opacity.combined(with: .offset(y: 6)))
                     }
@@ -1541,6 +1542,31 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                 proxy.scrollTo(Self.bottomAnchorID, anchor: .bottom)
             }
         }
+    }
+}
+
+private struct ChatJumpToLatestDimmedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Whether the conversation's "Latest" pill steps back (30% opacity, no clicks) because something floats over the space it sits
+    /// in: the voice orb's button row while the pointer is on the orb (WOR-987). A host sets it; the default is false.
+    public var chatJumpToLatestDimmed: Bool {
+        get { self[ChatJumpToLatestDimmedKey.self] }
+        set { self[ChatJumpToLatestDimmedKey.self] = newValue }
+    }
+}
+
+/// The "Latest" pill's dimming, read in a view of its own (the environment is never read in `ConversationView`'s own struct).
+private struct JumpToLatestDimming: ViewModifier {
+    @Environment(\.chatJumpToLatestDimmed) private var dimmed
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(dimmed ? 0.3 : 1)
+            .allowsHitTesting(!dimmed)
+            .animation(.easeInOut(duration: 0.18), value: dimmed)
     }
 }
 
