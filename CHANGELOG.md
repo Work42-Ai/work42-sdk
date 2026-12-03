@@ -74,6 +74,10 @@ plugin is refused at load by an older host.
   ink and ribbons alone; `VoiceOrbView(phase:level:agent:size:showsBackdropOutside:backdrop:)` is the whole orb, a square twice
   the ball's size over `backdrop` (what is behind the ball and one radius around it; AppKit content must come in as an `Image`),
   clear outside the ball but for its faint shadow. The orb is still under Reduce Motion.
+- **`VoiceOrbSurface`, `View.voiceOrbInkStrength(_:)`** (WOR-979): the orb's glass surface (rim reflection, highlight, caustic)
+  as a view of its own, reading nothing behind it, so it sits on any ball, including the system's Liquid Glass; and a scale for
+  `VoiceOrb`'s ink (0 to 1, default 1), an environment value so the initializers are unchanged. While thinking, the glass now has
+  no tint (plain, clear glass) instead of the Work42 blue.
 
 ## 3.8.0 (unreleased)
 

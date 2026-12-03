@@ -125,15 +125,15 @@ final class VoiceOrbTint {
     private var current: Color.Resolved?
     private var lastTime: Double?
 
-    /// The glass's colour in a state: the theme's while listening, the agent's while speaking, the Work42 blue while thinking, grey
-    /// when unavailable.
+    /// The glass's colour in a state: the theme's while listening, the agent's while speaking, none while thinking (white filters
+    /// nothing, so the glass is plain and clear), grey when unavailable.
     static func target(for phase: VoiceOrbPhase, theme: Color.Resolved, agent: Color.Resolved, environment: EnvironmentValues)
         -> Color.Resolved
     {
         switch phase {
         case .listening: theme
         case .speaking: agent
-        case .thinking: DT.cyan.resolve(in: environment)
+        case .thinking: Color.white.resolve(in: environment)
         case .unavailable: Color(white: 0.5).resolve(in: environment)
         }
     }

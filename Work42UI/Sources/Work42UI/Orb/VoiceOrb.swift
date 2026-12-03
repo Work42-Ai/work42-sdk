@@ -22,6 +22,7 @@ public struct VoiceOrb: View {
     var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
+    @Environment(\.voiceOrbInkStrength) private var inkStrength
     @State private var mixer = WaveMixer()
 
     /// - Parameters:
@@ -86,8 +87,8 @@ public struct VoiceOrb: View {
     /// Just under the band the ink thins out into the glass, so the lower half keeps the glass's own colour.
     private var inkFade: some View {
         Circle().fill(LinearGradient(stops: [
-            .init(color: inkColor.opacity(0.35), location: 0.50),
-            .init(color: inkColor.opacity(0.10), location: 0.66),
+            .init(color: inkColor.opacity(0.35 * inkStrength), location: 0.50),
+            .init(color: inkColor.opacity(0.10 * inkStrength), location: 0.66),
             .init(color: .clear, location: 0.80)
         ], startPoint: .top, endPoint: .bottom))
     }
@@ -103,9 +104,9 @@ public struct VoiceOrb: View {
             context.addFilter(.blur(radius: size * 0.006))
             context.fill(area, with: .linearGradient(
                 Gradient(stops: [
-                    .init(color: inkColor.opacity(0.72), location: 0),
-                    .init(color: inkColor.opacity(0.58), location: 0.7),
-                    .init(color: inkColor.opacity(0.42), location: 1)
+                    .init(color: inkColor.opacity(0.72 * inkStrength), location: 0),
+                    .init(color: inkColor.opacity(0.58 * inkStrength), location: 0.7),
+                    .init(color: inkColor.opacity(0.42 * inkStrength), location: 1)
                 ]),
                 startPoint: .zero, endPoint: CGPoint(x: 0, y: canvasSize.height * 0.55)))
         }
@@ -180,6 +181,60 @@ public struct VoiceOrb: View {
         body.addLines(back.reversed())
         body.closeSubpath()
         return (frontPath, backPath, body)
+    }
+}
+
+private struct VoiceOrbInkStrengthKey: EnvironmentKey {
+    static let defaultValue: Double = 1
+}
+
+extension EnvironmentValues {
+    /// How much of the ink darkens the ball's upper half, 0 (none) to 1 (as designed). An environment value, not an init parameter,
+    /// so the orb's public initializers stay as they are.
+    var voiceOrbInkStrength: Double {
+        get { self[VoiceOrbInkStrengthKey.self] }
+        set { self[VoiceOrbInkStrengthKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Scales the ink on `VoiceOrb`: lower it where the glass under the ball is see-through and the ink would hide what is behind.
+    public func voiceOrbInkStrength(_ strength: Double) -> some View {
+        environment(\.voiceOrbInkStrength, max(0, min(1, strength)))
+    }
+}
+
+/// The glass's surface alone: the rim reflection, soft highlight and caustic, tinted by the state, over whatever glass is under it. It
+/// reads nothing behind it, so it sits on any ball (the lens, or the system's glass). The view is a square twice the ball's size, the
+/// ball at its centre, like `VoiceOrbView`.
+public struct VoiceOrbSurface: View {
+    var phase: VoiceOrbPhase
+    var agent: Color
+    var size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.self) private var environment
+    @State private var tintEaser = VoiceOrbTint()
+
+    public init(phase: VoiceOrbPhase, agent: Color, size: CGFloat = 144) {
+        self.phase = phase
+        self.agent = agent
+        self.size = size
+    }
+
+    public var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || phase == .unavailable)) { timeline in
+            let theme = DT.systemAccent.resolve(in: environment), agentColor = agent.resolve(in: environment)
+            let target = VoiceOrbTint.target(for: phase, theme: theme, agent: agentColor, environment: environment)
+            let tint = Color(tintEaser.advance(
+                to: target, time: timeline.date.timeIntervalSinceReferenceDate, snap: reduceMotion || phase == .unavailable))
+            let side = size * 2
+            Rectangle().fill(Color.white.opacity(0.001))
+                .colorEffect(ShaderLibrary.bundle(.module).sphereSurface(
+                    .float2(CGPoint(x: size, y: size)), .float(size / 2), .float(Glass.ior), .float(Glass.reflection),
+                    .float(Glass.specular), .float(Glass.caustic), .color(tint), .float(Glass.tintStrength)))
+                .frame(width: side, height: side)
+                .allowsHitTesting(false)
+        }
     }
 }
 

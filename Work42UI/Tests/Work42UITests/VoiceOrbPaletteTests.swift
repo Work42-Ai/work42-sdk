@@ -162,7 +162,7 @@ struct VoiceOrbPaletteTests {
         }
         #expect(same(target(.listening), theme))
         #expect(same(target(.speaking), agent))
-        #expect(same(target(.thinking), DT.cyan.resolve(in: environment)))
+        #expect(same(target(.thinking), Color.white.resolve(in: environment)), "thinking has no tint: plain, clear glass")
         let grey = target(.unavailable)
         #expect(grey.red == grey.green && grey.green == grey.blue)
     }
