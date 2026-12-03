@@ -76,6 +76,24 @@ struct VoiceOrbPaletteTests {
 
     // MARK: The mixer
 
+    @Test func theMixerFollowsEachBandAlmostAsItComes() {
+        let mixer = WaveMixer()
+        var levels = [Double](repeating: 0, count: 12)
+        levels[2] = 1
+        var time = 0.0
+        mixer.advance(to: time, towards: targets(.listening), level: 0.1, thinking: false, bands: levels)
+        for _ in 0..<10 { time += 1.0 / 60; mixer.advance(to: time, towards: targets(.listening), level: 0.1, thinking: false, bands: levels) }
+        #expect(mixer.bands[2] > 0.95, "a band's level is followed within about 100 ms: \(mixer.bands[2])")
+        #expect(mixer.bands.enumerated().allSatisfy { $0.offset == 2 || $0.element < 0.001 }, "the other ribbons stay at rest")
+    }
+
+    @Test func withoutBandsEveryRibbonTakesTheOverallLevel() {
+        let mixer = WaveMixer()
+        var time = 0.0
+        for _ in 0..<60 { time += 1.0 / 60; mixer.advance(to: time, towards: targets(.thinking), level: 0.3, thinking: true) }
+        #expect(mixer.bands.allSatisfy { abs($0 - mixer.level) < 1e-9 })
+    }
+
     @Test func theFirstFrameIsTheStatesOwnColours() {
         let mixer = WaveMixer()
         mixer.advance(to: 0, towards: targets(.listening), level: 0.5, thinking: false)

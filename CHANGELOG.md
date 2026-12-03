@@ -29,6 +29,9 @@ plugin is refused at load by an older host.
 - **A used-up highlight goes on the Mac too (WOR-984).** `.work42ClearTextSelection` is now observed by the Mac's selectable text
   (`Work42SelectableProse`): its selection collapses, so the pill and the published highlight go with it, in the window the note
   names. No API change.
+- **Voice orb ribbons follow frequency bands (WOR-985).** New `VoiceBands` (twelve log-spaced bands, 90 Hz to 7 kHz, from audio;
+  `ingest(_:at:)`, `levels(at:)`, `Tuning`, `reset()`), and `VoiceOrb(phase:levels:agent:size:)` / `VoiceOrbView(phase:levels:…)`:
+  ribbon 1 follows the lowest band, ribbon 12 the highest. The `level:` initialisers stay and fill the twelve levels equally.
 - **Frozen.** `Fixtures/compat/3.9.0/extension` records the request and the reply of every new call, the items of both new
   streams, and the changed payloads (the intent description fields, a call carrying `invocation`, `widget.state` with
   `viewers`, a spot with `hasSelectionResolver`, `scene.attach` with `place` and `commentContext`). `FrozenWireTests` also checks

@@ -92,13 +92,22 @@ final class WaveMixer {
     private(set) var colors: [Color.Resolved] = Array(repeating: Color.Resolved(red: 1, green: 1, blue: 1, opacity: 1), count: 12)
     private(set) var weights: [Double] = Array(repeating: 0, count: 12)
     private(set) var level: Double = 0
+    /// Each ribbon's own level: its band of the voice while listening or speaking, else the overall level on every ribbon.
+    private(set) var bands: [Double] = Array(repeating: 0, count: 12)
     /// The ribbons' own time: it runs slower while thinking, and eases between speeds instead of jumping.
     private(set) var clock: Double = 0
     private var rate: Double = 1
     private var lastTime: Double?
 
     /// Moves the state to `time`. `snap` goes straight to the targets (Reduce Motion, and the unavailable state, where the clock stops).
-    func advance(to time: Double, towards targets: [WavePalette.Target], level target: Double, thinking: Bool, snap: Bool = false) {
+    ///
+    /// `bands` are the voice's twelve band levels (`VoiceBands`), already quick to rise and slow to fall: they are followed almost as
+    /// they come (a 25 ms ease only so a change of state does not pop), so each ribbon stays crisp. Without them every ribbon takes
+    /// the overall `level`, smoothed as always.
+    func advance(
+        to time: Double, towards targets: [WavePalette.Target], level target: Double, thinking: Bool, bands: [Double]? = nil,
+        snap: Bool = false
+    ) {
         let dt = min(0.1, max(0, time - (lastTime ?? time)))
         let first = lastTime == nil || snap
         lastTime = time
@@ -108,6 +117,14 @@ final class WaveMixer {
 
         let rise = 1 - exp(-dt / 0.05), fall = 1 - exp(-dt / 0.28)
         level += (target - level) * (snap ? 1 : target > level ? rise : fall)
+        if let follow = bands {
+            let quick = snap ? 1 : 1 - exp(-dt / 0.025)
+            for index in self.bands.indices {
+                self.bands[index] += ((index < follow.count ? follow[index] : 0) - self.bands[index]) * quick
+            }
+        } else {
+            for index in self.bands.indices { self.bands[index] = level }
+        }
 
         let ease = first ? 1 : Float(1 - exp(-dt / 0.45))
         for index in colors.indices {

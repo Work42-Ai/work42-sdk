@@ -17,7 +17,8 @@ import SwiftUI
 /// the orb is still, coloured by state.
 public struct VoiceOrb: View {
     var phase: VoiceOrbPhase
-    var level: Double
+    /// One level for each ribbon (`VoiceBands.bandCount`), 0 to 1.
+    var levels: [Double]
     var agent: Color
     var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,15 +28,31 @@ public struct VoiceOrb: View {
 
     /// - Parameters:
     ///   - phase: what the orb shows.
-    ///   - level: how loud the voice is, 0 to 1: the person's while listening, the agent's while speaking.
+    ///   - level: how loud the voice is, 0 to 1: the person's while listening, the agent's while speaking. Every ribbon follows it.
     ///   - agent: the agent's colour.
     ///   - size: the ball's diameter.
     public init(phase: VoiceOrbPhase, level: Double, agent: Color, size: CGFloat = 144) {
+        self.init(phase: phase, levels: Array(repeating: level, count: VoiceBands.bandCount), agent: agent, size: size)
+    }
+
+    /// - Parameters:
+    ///   - phase: what the orb shows.
+    ///   - levels: how loud each band of the voice is, 0 to 1, lowest band first (`VoiceBands.levels(at:)`): ribbon 1 follows the
+    ///     first, ribbon 12 the last. Fewer than twelve are padded with 0, more are cut.
+    ///   - agent: the agent's colour.
+    ///   - size: the ball's diameter.
+    public init(phase: VoiceOrbPhase, levels: [Double], agent: Color, size: CGFloat = 144) {
         self.phase = phase
-        self.level = max(0, min(1, level))
+        self.levels = (0..<VoiceBands.bandCount).map { $0 < levels.count ? max(0, min(1, levels[$0])) : 0 }
         self.agent = agent
         self.size = size
     }
+
+    /// How loud the voice is overall: what bends the ink and the band's curve.
+    private var level: Double { levels.reduce(0, +) / Double(levels.count) }
+
+    /// Listening and speaking move each ribbon with its own band. Thinking and the unavailable state have no voice to follow.
+    private var followsBands: Bool { phase == .listening || phase == .speaking }
 
     /// The ink: always neutral. The glass's colour lives in the glass, under the ink and the ribbons, not on them.
     private var inkColor: Color { .black }
@@ -120,12 +137,13 @@ public struct VoiceOrb: View {
                                           agent: agent.resolve(in: environment), environment: environment)
         return Canvas { context, canvasSize in
             mixer.advance(to: time, towards: targets, level: energy, thinking: phase == .thinking,
-                          snap: reduceMotion || phase == .unavailable)
+                          bands: followsBands ? levels : nil, snap: reduceMotion || phase == .unavailable)
             // Faint ones first, so the leading ribbons sit on top.
             for index in WaveMixer.waves.indices.sorted(by: { mixer.weights[$0] < mixer.weights[$1] }) {
                 let weight = mixer.weights[index]
                 guard weight > 0.01 else { continue }
-                let ribbon = ribbon(WaveMixer.waves[index], in: canvasSize, time: mixer.clock, curveTime: time, weight: weight)
+                let ribbon = ribbon(WaveMixer.waves[index], in: canvasSize, time: mixer.clock, curveTime: time, weight: weight,
+                                    level: mixer.bands[index])
                 let color = Color(mixer.colors[index])
                 context.drawLayer { glow in
                     glow.addFilter(.blur(radius: size * (0.02 + 0.03 * mixer.level)))
@@ -151,16 +169,19 @@ public struct VoiceOrb: View {
         }
     }
 
-    /// One ribbon across the lens: its two edges and the body between them. Along the ribbon, three swells drift side to side and
-    /// grow and shrink on their own; the voice lifts them (up to about a third of the lens), and the ribbon twists as a sine
-    /// travels along it, so its edges cross and part.
+    /// One ribbon across the lens: its two edges and the body between them. Along the ribbon, three swells drift side to side; the
+    /// ribbon's own band of the voice (`level`) lifts them (up to about a third of the lens) and sets how much they grow and shrink on
+    /// their own, so a ribbon with nothing in its band is nearly flat and still. The ribbon twists as a sine travels along it, so its
+    /// edges cross and part.
     private func ribbon(_ wave: WaveMixer.Wave, in canvasSize: CGSize, time: Double, curveTime: Double,
-                        weight: Double) -> (front: Path, back: Path, body: Path) {
-        let lift = (0.018 + mixer.level * 0.32) * (0.45 + 0.55 * weight)
+                        weight: Double, level: Double) -> (front: Path, back: Path, body: Path) {
+        let lift = (0.018 + level * 0.32) * (0.45 + 0.55 * weight)
+        let sway = 0.25 + 0.75 * level
         let lobes = wave.lobes.map { lobe in
-            (center: 0.5 + 0.36 * sin(time * lobe.drift + lobe.phase),
-             width: lobe.width,
-             height: lift * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(time * lobe.breath + lobe.phase * 1.7), 2)))
+            let breath = pow(0.5 + 0.5 * sin(time * lobe.breath + lobe.phase * 1.7), 2)
+            return (center: 0.5 + 0.36 * sin(time * lobe.drift + lobe.phase),
+                    width: lobe.width,
+                    height: lift * (1 - 0.7 * sway * (1 - breath)))
         }
         var front: [CGPoint] = [], back: [CGPoint] = []
         for step in 0...120 {
@@ -255,7 +276,7 @@ private enum Glass {
 /// layer, so a backdrop drawn by AppKit views, or by the window itself, must come in as an `Image`.
 public struct VoiceOrbView<Backdrop: View>: View {
     var phase: VoiceOrbPhase
-    var level: Double
+    var levels: [Double]
     var agent: Color
     var size: CGFloat
     var showsBackdropOutside: Bool
@@ -275,8 +296,20 @@ public struct VoiceOrbView<Backdrop: View>: View {
         phase: VoiceOrbPhase, level: Double, agent: Color, size: CGFloat = 144, showsBackdropOutside: Bool = false,
         @ViewBuilder backdrop: () -> Backdrop
     ) {
+        self.init(
+            phase: phase, levels: Array(repeating: level, count: VoiceBands.bandCount), agent: agent, size: size,
+            showsBackdropOutside: showsBackdropOutside, backdrop: backdrop)
+    }
+
+    /// - Parameters:
+    ///   - levels: how loud each band of the voice is, 0 to 1, lowest first (`VoiceBands.levels(at:)`): each ribbon follows one.
+    ///   - phase, agent, size, showsBackdropOutside, backdrop: as above.
+    public init(
+        phase: VoiceOrbPhase, levels: [Double], agent: Color, size: CGFloat = 144, showsBackdropOutside: Bool = false,
+        @ViewBuilder backdrop: () -> Backdrop
+    ) {
         self.phase = phase
-        self.level = level
+        self.levels = levels
         self.agent = agent
         self.size = size
         self.showsBackdropOutside = showsBackdropOutside
@@ -303,7 +336,7 @@ public struct VoiceOrbView<Backdrop: View>: View {
                         .float(showsBackdropOutside ? 1 : 0)),
                         maxSampleOffset: CGSize(width: side, height: side))
 
-                VoiceOrb(phase: phase, level: level, agent: agent, size: size)
+                VoiceOrb(phase: phase, levels: levels, agent: agent, size: size)
 
                 // The glass's surface, over what is inside the ball. Not quite clear, so every pixel reaches the shader.
                 Rectangle().fill(Color.white.opacity(0.001))
