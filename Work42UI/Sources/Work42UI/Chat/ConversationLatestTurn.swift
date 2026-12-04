@@ -48,7 +48,12 @@ public nonisolated enum ConversationLatestTurn {
     /// the container and the anchor under it then end exactly at the view's bottom edge, so the view counts as at the bottom (the
     /// pinned follow of a growing reply works from there) and a scroll to the bottom moves nothing.
     public static func minHeight(viewportHeight: CGFloat) -> CGFloat {
-        max(0, viewportHeight - bottomInset)
+        minHeight(viewportHeight: viewportHeight, bottomRoom: 0)
+    }
+
+    /// The same with `bottomRoom` points reserved below the footer (`conversationBottomRoom`): the latest turn's room ends above it.
+    static func minHeight(viewportHeight: CGFloat, bottomRoom: CGFloat) -> CGFloat {
+        max(0, viewportHeight - bottomInset - bottomRoom)
     }
 
     /// Where the latest turn starts among the rendered rows: the index of the row whose id is `latest`, or nil when it is not

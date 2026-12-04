@@ -59,4 +59,34 @@ struct ConversationStackTests {
         let plan = ConversationStackPlan.place(parts: rows([100], latest: nil, footer: 0), latestMinHeight: 400)
         #expect(plan.room == 0)
     }
+
+    // WOR-1003: the host's reserved room is real content after the footer and comes out of the latest turn's minimum height.
+    @Test func theMinimumHeightLeavesOutTheBottomRoom() {
+        #expect(ConversationLatestTurn.minHeight(viewportHeight: 800, bottomRoom: 0) == 794)
+        #expect(ConversationLatestTurn.minHeight(viewportHeight: 800, bottomRoom: 228) == 566)
+        #expect(ConversationLatestTurn.minHeight(viewportHeight: 100, bottomRoom: 228) == 0)
+        #expect(ConversationLatestTurn.minHeight(viewportHeight: 800) == ConversationLatestTurn.minHeight(viewportHeight: 800, bottomRoom: 0))
+    }
+
+    @Test func theBottomRoomIsRealContentAfterTheLatestTurnsRoom() {
+        let minimum = ConversationLatestTurn.minHeight(viewportHeight: 600, bottomRoom: 200)
+        let plan = ConversationStackPlan.place(parts: rows([100, 50], latest: 1, footer: 20), latestMinHeight: minimum, bottomRoom: 200)
+        // The latest turn (70) is brought up to 394, then 200 more below it: the turn still ends one inset above the view's bottom.
+        #expect(plan.room == 324)
+        #expect(plan.totalHeight == CGFloat(100 + 394 + 200))
+    }
+
+    @Test func theBottomRoomIsAddedWithoutALatestTurnToo() {
+        let plan = ConversationStackPlan.place(parts: rows([100, 80], latest: nil, footer: 30), latestMinHeight: nil, bottomRoom: 228)
+        #expect(plan.room == 0)
+        #expect(plan.totalHeight == 438)
+        // The anchor stays at the end of the rows, above the room.
+        #expect(plan.tops.last == 210)
+    }
+
+    @Test func noBottomRoomChangesNothing() {
+        let parts = rows([100, 50], latest: 1, footer: 20)
+        #expect(ConversationStackPlan.place(parts: parts, latestMinHeight: 400) == ConversationStackPlan.place(parts: parts, latestMinHeight: 400, bottomRoom: 0))
+        #expect(ConversationStackPlan.place(parts: parts, latestMinHeight: 400, bottomRoom: -5).totalHeight == 500)
+    }
 }

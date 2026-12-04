@@ -1045,11 +1045,15 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
     private static var latestTurnAnchorID: String { "conversation-latest-turn-anchor" }
     /// The one ease-out scroll that takes a sent message to the top of the view.
     private static var turnScrollDuration: Double { 0.25 }
+    /// The ease-out scroll that follows the host's reserved room appearing or going.
+    private static var bottomRoomScrollDuration: Double { 0.3 }
 
     /// What can ask for a scroll: the host's trigger and the latest turn. Watched together so one update makes one scroll.
     private struct ScrollSignal: Equatable {
         var trigger: Int
         var latestTurn: AnyHashable?
+        /// The host's reserved room (`conversationBottomRoom`).
+        var room: CGFloat
         /// Another session: `resetKey`'s own handler places the view, with no animation.
         var reset: AnyHashable
     }
@@ -1176,7 +1180,9 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
     /// The environment is read in a nested view, never here: a stored `@Environment` would change this struct's size.
     public var body: some View {
         ConversationLoadMoreReader { loadMore in
-            ConversationLatestTurnReader { latestTurn in content(loadMore: loadMore, latestTurn: latestTurn) }
+            ConversationLatestTurnReader { latestTurn in
+                ConversationBottomRoomReader { room in content(loadMore: loadMore, latestTurn: latestTurn, bottomRoom: room) }
+            }
         }
     }
 
@@ -1206,7 +1212,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
         .transition(.identity)
     }
 
-    private func content(loadMore: ConversationLoadMore?, latestTurn: AnyHashable?) -> some View {
+    private func content(loadMore: ConversationLoadMore?, latestTurn: AnyHashable?, bottomRoom: CGFloat) -> some View {
         // Kept for the paging methods, which are not passed it.
         metrics.loadMore = loadMore
         let shown = shownCount
@@ -1276,7 +1282,9 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                     // room starts. The layout adds the latest turn's room after the footer (real content, not padding: it
                     // stays when the reader scrolls up) so the reply grows into space that is already there.
                     ConversationStack(
-                        latestMinHeight: hasLatestTurn ? ConversationLatestTurn.minHeight(viewportHeight: viewportHeight) : nil
+                        latestMinHeight: hasLatestTurn
+                            ? ConversationLatestTurn.minHeight(viewportHeight: viewportHeight, bottomRoom: bottomRoom) : nil,
+                        bottomRoom: bottomRoom
                     ) {
                         ForEach(rowKeys, id: \.id) { key in
                             VStack(alignment: .leading, spacing: 0) {
@@ -1422,7 +1430,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
             // ONE scroll intent per update (WOR-1001). A send moves the new turn to the top with one animated scroll; a finished
             // turn (the trigger alone) returns to the bottom. A typed send bumps both in the same update: the turn wins, and the
             // bottom scroll is not made.
-            .onChange(of: ScrollSignal(trigger: scrollToBottomTrigger, latestTurn: latestTurn, reset: resetKey)) { old, new in
+            .onChange(of: ScrollSignal(trigger: scrollToBottomTrigger, latestTurn: latestTurn, room: bottomRoom, reset: resetKey)) { old, new in
                 if new.reset == old.reset, new.latestTurn != nil, new.latestTurn != old.latestTurn, hasLatestTurn {
                     isPinnedToBottom = true
                     heldCount = nil
@@ -1431,6 +1439,16 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                     metrics.programmaticScrollUntil = Date().addingTimeInterval(Self.turnScrollDuration + 0.1)
                     scrollToNewestTurn(proxy, hasLatestTurn: true, animated: true)
                     scheduleTrim()
+                    return
+                }
+                // The host reserved or released room (voice mode): a view at the bottom follows it with one animated scroll through
+                // the same guard, or the pinned follow would fight it every frame. Scrolled up, the view stays where it is.
+                if new.reset == old.reset, new.room != old.room, new.trigger == old.trigger {
+                    guard isPinnedToBottom else { return }
+                    metrics.programmaticScrollUntil = Date().addingTimeInterval(Self.bottomRoomScrollDuration + 0.1)
+                    withAnimation(.easeOut(duration: Self.bottomRoomScrollDuration)) {
+                        proxy.scrollTo(Self.bottomAnchorID, anchor: .bottom)
+                    }
                     return
                 }
                 guard new.trigger != old.trigger else { return }

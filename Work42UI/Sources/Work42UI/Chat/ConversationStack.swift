@@ -45,7 +45,10 @@ nonisolated enum ConversationStackPlan {
     /// Stacks `parts` top to bottom. With a `latestMinHeight` and a `.latestStart` among them, the latest turn runs from that row to
     /// the end of the `.footer` (or the last part), and `max(0, latestMinHeight - its height)` of empty space is added after it. The
     /// `.anchor` takes the top of the latest turn (or the end, when there is none) and no height.
-    static func place(parts: [(role: ConversationStackRole, height: CGFloat)], latestMinHeight: CGFloat?) -> Placement {
+    /// `bottomRoom` is more empty space after all of it (the host's reserved room), on top of the latest turn's room.
+    static func place(
+        parts: [(role: ConversationStackRole, height: CGFloat)], latestMinHeight: CGFloat?, bottomRoom: CGFloat = 0
+    ) -> Placement {
         var tops = [CGFloat](repeating: 0, count: parts.count)
         var y: CGFloat = 0
         var latestTop: CGFloat?
@@ -62,13 +65,15 @@ nonisolated enum ConversationStackPlan {
             room = max(0, latestMinHeight - (latestEnd - latestTop))
         }
         for (index, part) in parts.enumerated() where part.role == .anchor { tops[index] = latestTop ?? y }
-        return Placement(tops: tops, totalHeight: y + room, room: room)
+        return Placement(tops: tops, totalHeight: y + room + max(0, bottomRoom), room: room)
     }
 }
 
 struct ConversationStack: Layout {
     /// The latest turn's minimum height; nil when no turn is the latest.
     var latestMinHeight: CGFloat?
+    /// Room the host reserved below everything.
+    var bottomRoom: CGFloat = 0
 
     private func parts(_ subviews: Subviews, width: CGFloat?) -> (parts: [(role: ConversationStackRole, height: CGFloat)], width: CGFloat) {
         var widest: CGFloat = 0
@@ -83,13 +88,13 @@ struct ConversationStack: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let measured = parts(subviews, width: proposal.width)
-        let plan = ConversationStackPlan.place(parts: measured.parts, latestMinHeight: latestMinHeight)
+        let plan = ConversationStackPlan.place(parts: measured.parts, latestMinHeight: latestMinHeight, bottomRoom: bottomRoom)
         return CGSize(width: measured.width, height: plan.totalHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let measured = parts(subviews, width: bounds.width)
-        let plan = ConversationStackPlan.place(parts: measured.parts, latestMinHeight: latestMinHeight)
+        let plan = ConversationStackPlan.place(parts: measured.parts, latestMinHeight: latestMinHeight, bottomRoom: bottomRoom)
         for (index, subview) in subviews.enumerated() {
             subview.place(
                 at: CGPoint(x: bounds.minX, y: bounds.minY + plan.tops[index]), anchor: .topLeading,

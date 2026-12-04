@@ -83,6 +83,9 @@ plugin is refused at load by an older host.
   before while the reader is at the bottom, and a finished turn moves nothing. It is an environment value rather than a
   `ConversationView` parameter: a stored property or a changed init would break every plugin built against an earlier SDK. A
   conversation whose host does not call it is laid out exactly as before.
+- **`.conversationBottomRoom(_:)`** (WOR-1003): reserves room below a `ConversationView`'s footer for something the host floats over
+  the bottom of the conversation (the voice orb). The room is real content, it comes out of the latest turn's minimum height, and a
+  change while the view is at the bottom scrolls with a 0.3 s ease-out. An environment value, additive; 0 (the default) changes nothing.
 - **The latest turn is laid out in one list (WOR-793, WOR-1001).** `ConversationView` keeps every row in one `ForEach` inside an
   internal `Layout` that adds the latest turn's room after the footer, instead of moving the rows from the latest message to the
   end into a second container: sending no longer rebuilds the previous turn's rows. A send (the latest turn changing) makes one
