@@ -284,7 +284,7 @@ public final class TextCommentSeam {
         guard let makeComment = makeComment(for: selection) else { return nil }
         return CommentableSelection(
             sourceLabel: label(for: selection), excerpt: selection.excerpt, screenRect: selectionView.flatMap(Self.screenRect(of:)),
-            makeComment: makeComment)
+            tile: rawPlace?.widget, makeComment: makeComment)
     }
 
     /// Adds the comment `body` on `selection`: the same comment dictation would make.

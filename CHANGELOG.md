@@ -48,6 +48,9 @@ plugin is refused at load by an older host.
 - **Voice orb ribbons follow frequency bands (WOR-985).** New `VoiceBands` (twelve log-spaced bands, 90 Hz to 7 kHz, from audio;
   `ingest(_:at:)`, `levels(at:)`, `Tuning`, `reset()`), and `VoiceOrb(phase:levels:agent:size:)` / `VoiceOrbView(phase:levels:…)`:
   ribbon 1 follows the lowest band, ribbon 12 the highest. The `level:` initialisers stay and fill the twelve levels equally.
+- **A highlight knows its tile (WOR-1014).** New `CommentableSelection.tile` (and `tile:` in its initialiser, default nil): the
+  id of the tile the selection is in (`file:<path>`, `<kind>:<id>`), filled by `TextCommentSeam` from the surface's shared place.
+  Voice mode glows that tile, not the widget's kind.
 - **The "Latest" pill can step back (WOR-987).** New environment value `EnvironmentValues.chatJumpToLatestDimmed` (default
   `false`): `ConversationView`'s jump-to-latest pill fades to 30% and takes no clicks while it is true.
 - **Frozen.** `Fixtures/compat/3.9.0/extension` records the request and the reply of every new call, the items of both new

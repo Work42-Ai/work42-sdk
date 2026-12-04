@@ -36,16 +36,21 @@ public struct CommentableSelection {
     /// Turns a comment BODY into an appended comment. This is the exact closure
     /// the surface's comment dialog runs on commit — reused verbatim.
     public let makeComment: (String) -> Void
+    /// The id of the tile the selection is in (a file tile's `file:<path>`, an item tile's `<kind>:<id>`), which is what a tile
+    /// draws its glow and highlights under. Nil when the surface does not know it: the widget's own id stands in.
+    public let tile: String?
 
     public init(
         sourceLabel: String,
         excerpt: String,
         screenRect: CGRect?,
+        tile: String? = nil,
         makeComment: @escaping (String) -> Void
     ) {
         self.sourceLabel = sourceLabel
         self.excerpt = excerpt
         self.screenRect = screenRect
+        self.tile = tile
         self.makeComment = makeComment
     }
 }
