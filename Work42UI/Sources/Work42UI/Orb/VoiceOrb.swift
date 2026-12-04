@@ -24,6 +24,7 @@ public struct VoiceOrb: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
     @Environment(\.voiceOrbInkStrength) private var inkStrength
+    @Environment(\.voiceOrbThemeAccent) private var themeAccent
     @State private var mixer = WaveMixer()
 
     /// - Parameters:
@@ -133,7 +134,7 @@ public struct VoiceOrb: View {
     /// only moves them to new colours and weights, and `mixer` eases every ribbon there from wherever it is, so the motion never
     /// restarts. Drawn in their own colours (normal blending), over the tinted glass, not mixed into it.
     private func band(time: Double, energy: Double) -> some View {
-        let targets = WavePalette.targets(for: phase, theme: DT.systemAccent.resolve(in: environment),
+        let targets = WavePalette.targets(for: phase, theme: (themeAccent ?? DT.systemAccent).resolve(in: environment),
                                           agent: agent.resolve(in: environment), environment: environment)
         return Canvas { context, canvasSize in
             mixer.advance(to: time, towards: targets, level: energy, thinking: phase == .thinking,
@@ -218,10 +219,29 @@ extension EnvironmentValues {
     }
 }
 
+private struct VoiceOrbThemeAccentKey: EnvironmentKey {
+    static let defaultValue: Color? = nil
+}
+
+extension EnvironmentValues {
+    /// The theme's colour the orb uses (listening), when the host has already resolved it. Nil: `DT.systemAccent` in this view's
+    /// environment. An environment value, so the orb's public initializers stay as they are.
+    var voiceOrbThemeAccent: Color? {
+        get { self[VoiceOrbThemeAccentKey.self] }
+        set { self[VoiceOrbThemeAccentKey.self] = newValue }
+    }
+}
+
 extension View {
     /// Scales the ink on `VoiceOrb`: lower it where the glass under the ball is see-through and the ink would hide what is behind.
     public func voiceOrbInkStrength(_ strength: Double) -> some View {
         environment(\.voiceOrbInkStrength, max(0, min(1, strength)))
+    }
+
+    /// Gives the orb the theme colour to use, already resolved in the right theme (a window that draws another Mac's theme resolves
+    /// it in that Mac's scope). Without it the orb reads `DT.systemAccent` from its own environment.
+    public func voiceOrbThemeAccent(_ color: Color?) -> some View {
+        environment(\.voiceOrbThemeAccent, color)
     }
 }
 
@@ -234,6 +254,7 @@ public struct VoiceOrbSurface: View {
     var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
+    @Environment(\.voiceOrbThemeAccent) private var themeAccent
     @State private var tintEaser = VoiceOrbTint()
 
     public init(phase: VoiceOrbPhase, agent: Color, size: CGFloat = 144) {
@@ -244,7 +265,7 @@ public struct VoiceOrbSurface: View {
 
     public var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || phase == .unavailable)) { timeline in
-            let theme = DT.systemAccent.resolve(in: environment), agentColor = agent.resolve(in: environment)
+            let theme = (themeAccent ?? DT.systemAccent).resolve(in: environment), agentColor = agent.resolve(in: environment)
             let target = VoiceOrbTint.target(for: phase, theme: theme, agent: agentColor, environment: environment)
             let tint = Color(tintEaser.advance(
                 to: target, time: timeline.date.timeIntervalSinceReferenceDate, snap: reduceMotion || phase == .unavailable))
@@ -283,6 +304,7 @@ public struct VoiceOrbView<Backdrop: View>: View {
     let backdrop: Backdrop
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
+    @Environment(\.voiceOrbThemeAccent) private var themeAccent
     @State private var tintEaser = VoiceOrbTint()
 
     /// - Parameters:
@@ -319,7 +341,7 @@ public struct VoiceOrbView<Backdrop: View>: View {
     public var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || phase == .unavailable)) { timeline in
             // The glass's colour eases to each state's, like the ribbons, instead of switching.
-            let theme = DT.systemAccent.resolve(in: environment), agentColor = agent.resolve(in: environment)
+            let theme = (themeAccent ?? DT.systemAccent).resolve(in: environment), agentColor = agent.resolve(in: environment)
             let target = VoiceOrbTint.target(for: phase, theme: theme, agent: agentColor, environment: environment)
             let tint = Color(tintEaser.advance(
                 to: target, time: timeline.date.timeIntervalSinceReferenceDate, snap: reduceMotion || phase == .unavailable))

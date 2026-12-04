@@ -8,6 +8,9 @@ highlight-to-comment, dictation, shared highlights, a browser's selection labels
 (WOR-936). Plugins change no code; they get it by rebuilding with 3.9.0. A plugin built with 3.8.0 runs unchanged, and a 3.9.0
 plugin is refused at load by an older host.
 
+- **`View.voiceOrbThemeAccent(_:)` (WOR-1009).** The orb's ribbons and glass surface take the theme colour from the host when it
+  has resolved it (a window that draws another Mac's theme resolves it in that Mac's scope); without it they read
+  `DT.systemAccent` as before.
 - **One comment-target decision (WOR-793).** `CommentTargetResolver.resolve(editableFieldFocused:appIsActive:registry:)` and
   `CommentTarget` (selection, whole widget, text field, none) move from the app into Work42UI, platform-neutral: the Mac passes
   `NSApp.isActive`, the iPad passes `true`. Mac dictation, iPad dictation and voice mode all call it.
