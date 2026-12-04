@@ -164,9 +164,21 @@ final class VoiceOrbTint {
         let dt = min(0.1, max(0, time - last))
         lastTime = time
         let t = Float(1 - exp(-dt / 0.45))
-        let next = Color.Resolved(red: from.red + (target.red - from.red) * t, green: from.green + (target.green - from.green) * t,
+        var next = Color.Resolved(red: from.red + (target.red - from.red) * t, green: from.green + (target.green - from.green) * t,
                                   blue: from.blue + (target.blue - from.blue) * t, opacity: 1)
+        // The ease only ever approaches the target; within a fiftieth of an 8-bit step it is there (so the clock can stop).
+        if Self.distance(next, target) < 0.0004 { next = target }
         current = next
         return next
+    }
+
+    /// The tint has reached `target` (and stays, until the target changes).
+    func isSettled(at target: Color.Resolved) -> Bool {
+        guard let current else { return false }
+        return Self.distance(current, target) == 0
+    }
+
+    private static func distance(_ a: Color.Resolved, _ b: Color.Resolved) -> Float {
+        max(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
     }
 }

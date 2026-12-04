@@ -11,6 +11,9 @@ plugin is refused at load by an older host.
 - **`View.voiceOrbThemeAccent(_:)` (WOR-1009).** The orb's ribbons and glass surface take the theme colour from the host when it
   has resolved it (a window that draws another Mac's theme resolves it in that Mac's scope); without it they read
   `DT.systemAccent` as before.
+- **`View.voiceOrbPaused(_:)`, `View.voiceOrbLevelFeed(_:)` and `VoiceOrbLevelFeed` (WOR-1010).** The orb's cost, with the same look:
+  the ribbons render off the main thread, a host can feed the voice's levels once a frame instead of through observed state,
+  say when the orb is out of sight (nothing animates), and the glass's surface stops redrawing once its tint has settled.
 - **One comment-target decision (WOR-793).** `CommentTargetResolver.resolve(editableFieldFocused:appIsActive:registry:)` and
   `CommentTarget` (selection, whole widget, text field, none) move from the app into Work42UI, platform-neutral: the Mac passes
   `NSApp.isActive`, the iPad passes `true`. Mac dictation, iPad dictation and voice mode all call it.

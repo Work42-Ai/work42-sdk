@@ -25,6 +25,8 @@ public struct VoiceOrb: View {
     @Environment(\.self) private var environment
     @Environment(\.voiceOrbInkStrength) private var inkStrength
     @Environment(\.voiceOrbThemeAccent) private var themeAccent
+    @Environment(\.voiceOrbPaused) private var paused
+    @Environment(\.voiceOrbLevelFeed) private var feed
     @State private var mixer = WaveMixer()
 
     /// - Parameters:
@@ -44,165 +46,40 @@ public struct VoiceOrb: View {
     ///   - size: the ball's diameter.
     public init(phase: VoiceOrbPhase, levels: [Double], agent: Color, size: CGFloat = 144) {
         self.phase = phase
-        self.levels = (0..<VoiceBands.bandCount).map { $0 < levels.count ? max(0, min(1, levels[$0])) : 0 }
+        self.levels = Self.normalised(levels)
         self.agent = agent
         self.size = size
     }
 
-    /// How loud the voice is overall: what bends the ink and the band's curve.
-    private var level: Double { levels.reduce(0, +) / Double(levels.count) }
+    /// Pads with 0, cuts and clamps a feed's levels the way the initializer does.
+    static func normalised(_ levels: [Double]) -> [Double] {
+        (0..<VoiceBands.bandCount).map { $0 < levels.count ? max(0, min(1, levels[$0])) : 0 }
+    }
 
     /// Listening and speaking move each ribbon with its own band. Thinking and the unavailable state have no voice to follow.
     private var followsBands: Bool { phase == .listening || phase == .speaking }
 
-    /// The ink: always neutral. The glass's colour lives in the glass, under the ink and the ribbons, not on them.
-    private var inkColor: Color { .black }
-
     public var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || phase == .unavailable)) { timeline in
+        // Resolved when the inputs change, not on every frame.
+        let targets = WavePalette.targets(for: phase, theme: (themeAccent ?? DT.systemAccent).resolve(in: environment),
+                                          agent: agent.resolve(in: environment), environment: environment)
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || phase == .unavailable || paused)) { timeline in
             let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+            // A host that feeds the levels is read here, once a frame, so the levels never go through observed state.
+            let levels = feed.map { Self.normalised($0.read()) } ?? self.levels
+            let level = levels.reduce(0, +) / Double(levels.count)
             let energy = phase == .unavailable ? 0 : phase == .thinking ? 0.3 : level
-            ZStack {
-                inkFade
-                ink(time: time, energy: energy)
-                band(time: time, energy: energy)
-            }
-            .frame(width: size, height: size)
-            .clipShape(Circle())
+            // The state is advanced here, on the main thread; the canvases only draw the copy.
+            let _ = mixer.advance(to: time, towards: targets, level: energy, thinking: phase == .thinking,
+                                  bands: followsBands ? levels : nil, snap: reduceMotion || phase == .unavailable)
+            VoiceOrbFrameView(frame: VoiceOrbFrame(
+                time: time, energy: energy, thinking: phase == .thinking, clock: mixer.clock, level: mixer.level,
+                weights: mixer.weights, colors: mixer.colors, bands: mixer.bands, size: size, inkStrength: inkStrength,
+                waves: WaveMixer.waves))
         }
         .saturation(phase == .unavailable ? 0 : 1)
         .accessibilityElement()
         .accessibilityLabel("Voice mode, \(phase.rawValue)")
-    }
-
-    // MARK: The curve the ink and the band share
-
-    /// Where the band sits at `progress` (0 to 1 across the lens), as a fraction of the height. It humps up in the middle, and each
-    /// `lane` bends a little differently with the voice.
-    private func curveY(_ progress: Double, time: Double, energy: Double, lane: Double = 0) -> Double {
-        let speed = phase == .thinking ? 0.7 : 1.9
-        let envelope = pow(sin(.pi * progress), 1.2)
-        let hump = -0.045 * envelope
-        // The band tilts slowly, so it is never a symmetric hump.
-        let tilt = sin(time * 0.8) * 0.03 * (progress - 0.5) * 2 * envelope
-        let bend = sin(progress * .pi * 2 + time * speed + lane * 1.7) * (0.008 + energy * 0.11) * envelope
-        return 0.545 + hump + tilt + bend
-    }
-
-    private func curve(in canvasSize: CGSize, time: Double, energy: Double, lane: Double = 0, dy: Double = 0) -> Path {
-        var path = Path()
-        for step in 0...120 {
-            let progress = Double(step) / 120
-            let point = CGPoint(x: progress * canvasSize.width,
-                                y: (curveY(progress, time: time, energy: energy, lane: lane) + dy) * canvasSize.height)
-            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
-        }
-        return path
-    }
-
-    // MARK: Layers
-
-    /// Just under the band the ink thins out into the glass, so the lower half keeps the glass's own colour.
-    private var inkFade: some View {
-        Circle().fill(LinearGradient(stops: [
-            .init(color: inkColor.opacity(0.35 * inkStrength), location: 0.50),
-            .init(color: inkColor.opacity(0.10 * inkStrength), location: 0.66),
-            .init(color: .clear, location: 0.80)
-        ], startPoint: .top, endPoint: .bottom))
-    }
-
-    /// Above the band: ink, darkest at the top, a little see-through so the glass's colour and the refraction show in it. Its lower
-    /// edge is the shared curve.
-    private func ink(time: Double, energy: Double) -> some View {
-        Canvas { context, canvasSize in
-            var area = curve(in: canvasSize, time: time, energy: energy)
-            area.addLine(to: CGPoint(x: canvasSize.width, y: -1))
-            area.addLine(to: CGPoint(x: 0, y: -1))
-            area.closeSubpath()
-            context.addFilter(.blur(radius: size * 0.006))
-            context.fill(area, with: .linearGradient(
-                Gradient(stops: [
-                    .init(color: inkColor.opacity(0.72 * inkStrength), location: 0),
-                    .init(color: inkColor.opacity(0.58 * inkStrength), location: 0.7),
-                    .init(color: inkColor.opacity(0.42 * inkStrength), location: 1)
-                ]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: canvasSize.height * 0.55)))
-        }
-    }
-
-    /// The band: twelve ribbons of light on the curve, around a white-hot core. The ribbons are always the same twelve; each state
-    /// only moves them to new colours and weights, and `mixer` eases every ribbon there from wherever it is, so the motion never
-    /// restarts. Drawn in their own colours (normal blending), over the tinted glass, not mixed into it.
-    private func band(time: Double, energy: Double) -> some View {
-        let targets = WavePalette.targets(for: phase, theme: (themeAccent ?? DT.systemAccent).resolve(in: environment),
-                                          agent: agent.resolve(in: environment), environment: environment)
-        return Canvas { context, canvasSize in
-            mixer.advance(to: time, towards: targets, level: energy, thinking: phase == .thinking,
-                          bands: followsBands ? levels : nil, snap: reduceMotion || phase == .unavailable)
-            // Faint ones first, so the leading ribbons sit on top.
-            for index in WaveMixer.waves.indices.sorted(by: { mixer.weights[$0] < mixer.weights[$1] }) {
-                let weight = mixer.weights[index]
-                guard weight > 0.01 else { continue }
-                let ribbon = ribbon(WaveMixer.waves[index], in: canvasSize, time: mixer.clock, curveTime: time, weight: weight,
-                                    level: mixer.bands[index])
-                let color = Color(mixer.colors[index])
-                context.drawLayer { glow in
-                    glow.addFilter(.blur(radius: size * (0.02 + 0.03 * mixer.level)))
-                    glow.fill(ribbon.body, with: .color(color.opacity(0.45 * weight)))
-                }
-                context.fill(ribbon.body, with: .color(color.opacity(0.28 * weight)))
-                context.drawLayer { line in
-                    line.addFilter(.blur(radius: size * 0.0025))
-                    line.stroke(ribbon.front, with: .color(color.opacity(min(1, 0.4 + 0.6 * weight))),
-                                lineWidth: size * (0.003 + 0.006 * weight))
-                    line.stroke(ribbon.back, with: .color(color.opacity(0.5 * weight)), lineWidth: size * 0.003)
-                }
-            }
-            let core = curve(in: canvasSize, time: time, energy: 0)
-            context.drawLayer { glow in
-                glow.addFilter(.blur(radius: size * 0.030))
-                glow.stroke(core, with: .color(Color(red: 1, green: 0.95, blue: 0.82).opacity(0.55)), lineWidth: size * 0.034)
-            }
-            context.drawLayer { line in
-                line.addFilter(.blur(radius: size * 0.005))
-                line.stroke(core, with: .color(.white.opacity(0.9 - 0.4 * mixer.level)), lineWidth: size * 0.010)
-            }
-        }
-    }
-
-    /// One ribbon across the lens: its two edges and the body between them. Along the ribbon, three swells drift side to side; the
-    /// ribbon's own band of the voice (`level`) lifts them (up to about a third of the lens) and sets how much they grow and shrink on
-    /// their own, so a ribbon with nothing in its band is nearly flat and still. The ribbon twists as a sine travels along it, so its
-    /// edges cross and part.
-    private func ribbon(_ wave: WaveMixer.Wave, in canvasSize: CGSize, time: Double, curveTime: Double,
-                        weight: Double, level: Double) -> (front: Path, back: Path, body: Path) {
-        let lift = (0.018 + level * 0.32) * (0.45 + 0.55 * weight)
-        let sway = 0.25 + 0.75 * level
-        let lobes = wave.lobes.map { lobe in
-            let breath = pow(0.5 + 0.5 * sin(time * lobe.breath + lobe.phase * 1.7), 2)
-            return (center: 0.5 + 0.36 * sin(time * lobe.drift + lobe.phase),
-                    width: lobe.width,
-                    height: lift * (1 - 0.7 * sway * (1 - breath)))
-        }
-        var front: [CGPoint] = [], back: [CGPoint] = []
-        for step in 0...120 {
-            let progress = Double(step) / 120
-            let envelope = pow(sin(.pi * progress), 1.6)
-            var height = 0.0
-            for lobe in lobes { height += lobe.height * exp(-pow((progress - lobe.center) / lobe.width, 2)) }
-            let twist = sin(progress * .pi * 2 * wave.frequency + time * wave.speed + wave.phase)
-            let middle = curveY(progress, time: curveTime, energy: 0) + wave.offset
-            let x = progress * canvasSize.width
-            front.append(CGPoint(x: x, y: (middle - height * envelope * twist) * canvasSize.height))
-            back.append(CGPoint(x: x, y: (middle + height * envelope * twist * 0.45) * canvasSize.height))
-        }
-        var frontPath = Path(), backPath = Path(), body = Path()
-        frontPath.addLines(front)
-        backPath.addLines(back)
-        body.addLines(front)
-        body.addLines(back.reversed())
-        body.closeSubpath()
-        return (frontPath, backPath, body)
     }
 }
 
@@ -232,7 +109,48 @@ extension EnvironmentValues {
     }
 }
 
+/// Where the orb reads the voice's levels, once a frame, when its host does not pass them as a value: a value written into observed
+/// state redraws the host's whole view for every change, and a feed does not.
+@MainActor
+public final class VoiceOrbLevelFeed {
+    let read: () -> [Double]
+
+    /// - Parameter read: the band levels now, 0 to 1, lowest band first (`VoiceBands.levels(at:)`); called once a frame on the main thread.
+    public init(_ read: @escaping () -> [Double]) { self.read = read }
+}
+
+private struct VoiceOrbPausedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct VoiceOrbLevelFeedKey: EnvironmentKey {
+    static let defaultValue: VoiceOrbLevelFeed? = nil
+}
+
+extension EnvironmentValues {
+    /// The host says the orb is out of sight (its window is hidden or covered): nothing animates until it is false again.
+    var voiceOrbPaused: Bool {
+        get { self[VoiceOrbPausedKey.self] }
+        set { self[VoiceOrbPausedKey.self] = newValue }
+    }
+
+    var voiceOrbLevelFeed: VoiceOrbLevelFeed? {
+        get { self[VoiceOrbLevelFeedKey.self] }
+        set { self[VoiceOrbLevelFeedKey.self] = newValue }
+    }
+}
+
 extension View {
+    /// Stops the orb's animation while `paused` (its window is hidden or covered). The orb keeps its last frame and goes on from it.
+    public func voiceOrbPaused(_ paused: Bool) -> some View {
+        environment(\.voiceOrbPaused, paused)
+    }
+
+    /// Makes `VoiceOrb` read its levels from `feed` once a frame instead of from the levels it was given.
+    public func voiceOrbLevelFeed(_ feed: VoiceOrbLevelFeed?) -> some View {
+        environment(\.voiceOrbLevelFeed, feed)
+    }
+
     /// Scales the ink on `VoiceOrb`: lower it where the glass under the ball is see-through and the ink would hide what is behind.
     public func voiceOrbInkStrength(_ strength: Double) -> some View {
         environment(\.voiceOrbInkStrength, max(0, min(1, strength)))
@@ -255,7 +173,10 @@ public struct VoiceOrbSurface: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
     @Environment(\.voiceOrbThemeAccent) private var themeAccent
+    @Environment(\.voiceOrbPaused) private var paused
     @State private var tintEaser = VoiceOrbTint()
+    /// The tint has reached its target: the surface's picture no longer changes, so the timeline stops until the target moves.
+    @State private var settled = false
 
     public init(phase: VoiceOrbPhase, agent: Color, size: CGFloat = 144) {
         self.phase = phase
@@ -264,11 +185,12 @@ public struct VoiceOrbSurface: View {
     }
 
     public var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || phase == .unavailable)) { timeline in
-            let theme = (themeAccent ?? DT.systemAccent).resolve(in: environment), agentColor = agent.resolve(in: environment)
-            let target = VoiceOrbTint.target(for: phase, theme: theme, agent: agentColor, environment: environment)
+        let theme = (themeAccent ?? DT.systemAccent).resolve(in: environment), agentColor = agent.resolve(in: environment)
+        let target = VoiceOrbTint.target(for: phase, theme: theme, agent: agentColor, environment: environment)
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || phase == .unavailable || paused || settled)) { timeline in
             let tint = Color(tintEaser.advance(
                 to: target, time: timeline.date.timeIntervalSinceReferenceDate, snap: reduceMotion || phase == .unavailable))
+            let _ = settleIfDone(at: target)
             let side = size * 2
             Rectangle().fill(Color.white.opacity(0.001))
                 .colorEffect(ShaderLibrary.bundle(.module).sphereSurface(
@@ -277,6 +199,13 @@ public struct VoiceOrbSurface: View {
                 .frame(width: side, height: side)
                 .allowsHitTesting(false)
         }
+        .onChange(of: target) { settled = false }
+    }
+
+    /// Stops the clock once the tint has reached `target`; changed state is written after the frame, not during it.
+    private func settleIfDone(at target: Color.Resolved) {
+        guard !settled, tintEaser.isSettled(at: target) else { return }
+        DispatchQueue.main.async { settled = true }
     }
 }
 
