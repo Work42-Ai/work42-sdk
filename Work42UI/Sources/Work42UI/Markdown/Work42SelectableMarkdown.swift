@@ -1031,10 +1031,22 @@ public struct Work42SelectableProse: UIViewRepresentable {
     private let onSelectionChange: ((String, CGRect) -> Void)?
     private let onComment: ((String, CGRect) -> Void)?
     private let onDictate: ((String, CGRect) -> Void)?
+    private var commentOverride: ((TextCommentSelection, PendingCommentsStore) -> TextCommentOverride?)?
+
+    /// The comment a selection in this prose makes (a chat reply's message, an activity card): the surface's `TextCommentSeam` publishes
+    /// the selection with it for dictation and voice, and its edit menu's "Dictate Work42" and "Comment Work42" act on it, so
+    /// `onComment` and `onDictate` are not needed. It is given the seam's store, the environment's.
+    public func commentOverride(
+        _ make: @escaping (_ selection: TextCommentSelection, _ store: PendingCommentsStore) -> TextCommentOverride?
+    ) -> Self {
+        var copy = self
+        copy.commentOverride = make
+        return copy
+    }
 
     /// - Parameters:
     ///   - onComment: what the "Comment" item of the selection menu does with the selected text and the rect of its first line;
-    ///     with nil the menu is the system's own.
+    ///     with nil the menu is the system's own. Superseded by `commentOverride(_:)`, which the seam serves.
     ///   - onDictate: what the microphone item does: dictate the comment on the selected text. Nil: no microphone item.
     public init(
         _ text: NSAttributedString,
@@ -1087,6 +1099,7 @@ public struct Work42SelectableProse: UIViewRepresentable {
         context.coordinator.onSelectionChange = onSelectionChange
         context.coordinator.onComment = onComment
         context.coordinator.onDictate = onDictate
+        context.coordinator.seam?.makeCommentOverride = commentOverride
         context.coordinator.seam?.update(environment: context.environment)
         defer { context.coordinator.shared?.layoutChanged() }
         // The host's styler dresses its chosen inline code spans (stages). A styled text holds attachments, which never
@@ -1148,6 +1161,9 @@ public struct Work42SelectableProse: UIViewRepresentable {
         public func textView(
             _ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]
         ) -> UIMenu? {
+            // The seam's own items, when the surface has a comment to make (`commentOverride`): the selection it published.
+            let own = range.length > 0 ? seam?.editMenuActions() ?? [] : []
+            if !own.isEmpty { return UIMenu(children: own + suggestedActions) }
             guard let onComment, range.length > 0, let selected = textView.selectedTextRange, !selected.isEmpty
             else { return UIMenu(children: suggestedActions) }
             // Plain text: a stage's icon is decoration, not part of what the comment quotes.
@@ -1173,16 +1189,21 @@ public struct Work42SelectableProse: UIViewRepresentable {
         public func textViewDidChangeSelection(_ textView: UITextView) {
             shared?.selectionChanged()
             guard let range = textView.selectedTextRange, !range.isEmpty else {
+                seam?.selectionChanged(nil, in: textView)
                 onSelectionChange?("", .zero)
                 return
             }
             let selected = MarkdownInlineCodeSpans.plain(textView.attributedText, in: textView.selectedRange)
             guard !selected.isEmpty else {
+                seam?.selectionChanged(nil, in: textView)
                 onSelectionChange?("", .zero)
                 return
             }
             Work42SelectionDictation.noteSelectionChanged(self)
-            onSelectionChange?(selected, textView.firstRect(for: range))
+            let rect = textView.firstRect(for: range)
+            // Published for dictation and voice (AC65), with the surface's own comment when it has one.
+            seam?.selectionChanged(TextCommentSelection(excerpt: selected, rect: rect), in: textView)
+            onSelectionChange?(selected, rect)
         }
     }
 }

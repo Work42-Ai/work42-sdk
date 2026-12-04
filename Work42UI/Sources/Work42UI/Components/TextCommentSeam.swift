@@ -67,8 +67,19 @@ nonisolated public struct WidgetCommentContext: Sendable, Equatable, Codable {
 extension EnvironmentValues {
     /// The widget the text surfaces below are in (see `WidgetCommentContext`). For hosts, like `hostBrowserSpotReporter`.
     @Entry public var widgetCommentContext: WidgetCommentContext? = nil
+    /// "Dictate a comment on this highlight", asked of the host that owns the microphone (the iPad's `DictationModel`): the seam's
+    /// selection menu has "Dictate Work42" only where this is set. A host with no dictation (the Mac) leaves it nil.
+    @Entry public var dictateComment: (@MainActor (CommentableSelection) -> Void)? = nil
     /// The document a `Work42MarkdownDocument` gives its page: what the page's comments anchor to.
     @Entry var textCommentTarget: TextCommentTarget? = nil
+}
+
+public extension View {
+    /// Names the file the text surfaces below comment on (an iPad's Files tile with a Markdown preview): a selection there with source
+    /// lines is a comment on those lines of `absolutePath`, published for dictation and voice by the surface's seam.
+    func textCommentsOnFile(_ absolutePath: String) -> some View {
+        environment(\.textCommentTarget, TextCommentTarget(.file(absolutePath: absolutePath)))
+    }
 }
 
 /// A comment target carried through the environment.
@@ -116,6 +127,20 @@ public struct TextCommentSelection: Equatable {
     }
 }
 
+/// The comment a surface makes for a selection when it is not the seam's own (a file's lines by its path, a chat reply's message):
+/// the card's label and what a body becomes. Handed to the seam with `makeCommentOverride`, so the one comment serves the capsule,
+/// the iPad's menu, dictation and voice.
+@_spi(Work42Host)
+public struct TextCommentOverride {
+    public var label: String
+    public var commit: (String) -> Void
+
+    public init(label: String, commit: @escaping (String) -> Void) {
+        self.label = label
+        self.commit = commit
+    }
+}
+
 // MARK: - The seam
 
 /// One text surface's way to the comment store, dictation, the shared highlights and its widget. Made from the environment and kept
@@ -143,6 +168,11 @@ public final class TextCommentSeam {
     public var onCapsule: ((PlatformView, CGRect, TextCommentSelection) -> Void)?
     /// Who holds this surface's highlight in the registry: only it can clear it. Nil: the window's highlight, whoever made it.
     public var owner: String? = "text:" + UUID().uuidString
+    /// A surface with a comment of its own (a file's lines, a chat reply) says it here; it is given the seam's current store. Nil, or
+    /// nil answered: the document's comment, else the widget's.
+    public var makeCommentOverride: ((TextCommentSelection, PendingCommentsStore) -> TextCommentOverride?)?
+    /// The host's microphone, from the environment (`\.dictateComment`): the iPad's "Dictate Work42" and the Pencil squeeze use it.
+    public private(set) var dictate: (@MainActor (CommentableSelection) -> Void)?
 
     private var rawPlace: SharedSelectionPlace?
     private var documentTarget: MarkdownPreviewCommentPresenter.Target?
@@ -160,12 +190,14 @@ public final class TextCommentSeam {
     public convenience init(environment: EnvironmentValues, shares: Bool = true) {
         self.init(
             store: environment.pendingComments, windowID: environment.windowFocusID, place: environment.sharedSelectionPlace,
-            context: environment.widgetCommentContext, documentTarget: environment.textCommentTarget?.target, shares: shares)
+            context: environment.widgetCommentContext, documentTarget: environment.textCommentTarget?.target, shares: shares,
+            dictate: environment.dictateComment)
     }
 
     init(
         store: PendingCommentsStore, windowID: WindowFocus.ID?, place: SharedSelectionPlace?, context: WidgetCommentContext?,
-        documentTarget: MarkdownPreviewCommentPresenter.Target?, shares: Bool
+        documentTarget: MarkdownPreviewCommentPresenter.Target?, shares: Bool,
+        dictate: (@MainActor (CommentableSelection) -> Void)? = nil
     ) {
         self.store = store
         self.windowID = windowID
@@ -173,18 +205,24 @@ public final class TextCommentSeam {
         self.context = context
         self.documentTarget = documentTarget
         self.shares = shares
+        self.dictate = dictate
     }
 
     /// The surface's environment changed (or it updated): the seam reads it again, and moves its shared highlights to the new place.
+    /// A live selection is published again when its store changed (voice mode swaps the session's store for the turn's): the comment
+    /// dictation and voice make goes where the environment says now.
     public func update(environment: EnvironmentValues) {
+        let oldStore = store
         store = environment.pendingComments
         windowID = environment.windowFocusID
         context = environment.widgetCommentContext
         documentTarget = environment.textCommentTarget?.target
+        dictate = environment.dictateComment
         rawPlace = environment.sharedSelectionPlace
         let place = self.place
         for surface in textSurfaces where surface.place != place { surface.place = place }
         if let webSurface, webSurface.place != place { webSurface.place = place }
+        if oldStore !== store, let selection, let published = commentableSelection(for: selection) { publish(published) }
     }
 
     /// Where the surface's highlights are shared: nil when the seam does not share, the widget is personal, or there is no place.
@@ -231,14 +269,22 @@ public final class TextCommentSeam {
         }
         self.selection = selection
         selectionView = view
-        if let makeComment = makeComment(for: selection) {
-            publish(CommentableSelection(
-                sourceLabel: label(for: selection), excerpt: selection.excerpt, screenRect: view.flatMap(Self.screenRect(of:)),
-                makeComment: makeComment))
+        if let published = commentableSelection(for: selection) {
+            publish(published)
+            noteSelectionForSqueeze()
         }
         if drawsCapsule, let view, onCapsule != nil || makeComment(for: selection) != nil {
             showCapsule(at: selection.rect, in: view)
         }
+    }
+
+    /// What dictation and voice are given for `selection`: its label, excerpt and the one `makeComment`. Nil when the surface knows
+    /// no comment for it.
+    func commentableSelection(for selection: TextCommentSelection) -> CommentableSelection? {
+        guard let makeComment = makeComment(for: selection) else { return nil }
+        return CommentableSelection(
+            sourceLabel: label(for: selection), excerpt: selection.excerpt, screenRect: selectionView.flatMap(Self.screenRect(of:)),
+            makeComment: makeComment)
     }
 
     /// Adds the comment `body` on `selection`: the same comment dictation would make.
@@ -246,8 +292,10 @@ public final class TextCommentSeam {
         makeComment(for: selection)?(body)
     }
 
-    /// The one comment a selection makes: on its lines of the document, else on the widget; nil when the surface knows neither.
+    /// The one comment a selection makes: the surface's own (`makeCommentOverride`), else on its lines of the document, else on the
+    /// widget; nil when the surface knows none.
     func makeComment(for selection: TextCommentSelection) -> ((String) -> Void)? {
+        if let own = makeCommentOverride?(selection, store) { return own.commit }
         let store = store
         let excerpt = selection.excerpt
         if let target, let lines = selection.lines {
@@ -266,6 +314,7 @@ public final class TextCommentSeam {
 
     /// What the composer and dictation call the selection: `spec.md:3–5`, or the widget's title.
     func label(for selection: TextCommentSelection) -> String {
+        if let own = makeCommentOverride?(selection, store) { return own.label }
         if let target, let lines = selection.lines {
             return MarkdownPreviewCommentPresenter.label(for: target, startLine: lines.lowerBound, endLine: lines.upperBound)
         }
@@ -300,8 +349,14 @@ public final class TextCommentSeam {
 
     /// The text's part in the shared highlights, bound to this seam's place; nil when the seam does not share.
     public func share(text host: any SharedSelectionTextHost) -> SharedSelectionTextSurface? {
+        share(text: host, polls: false)
+    }
+
+    /// As `share(text:)`; `polls`: the host does not say when its selection changes (an editor that keeps its own delegate): it is
+    /// read on a short beat.
+    public func share(text host: any SharedSelectionTextHost, polls: Bool) -> SharedSelectionTextSurface? {
         guard shares else { return nil }
-        let surface = SharedSelectionTextSurface(host: host, place: place, hub: Self.hub)
+        let surface = SharedSelectionTextSurface(host: host, place: place, polls: polls, hub: Self.hub)
         textSurfaces.append(surface)
         return surface
     }
@@ -325,6 +380,7 @@ public final class TextCommentSeam {
         hideCapsule(animated: false)
         if selection != nil { withdraw() }
         selection = nil
+        forgetSqueeze()
     }
 
     // MARK: The capsule
@@ -403,8 +459,12 @@ public final class TextCommentSeam {
         guard let window = view.window else { return nil }
         return window.convertToScreen(view.convert(view.bounds, to: nil))
     }
+
+    // The Pencil squeeze is an iPad thing.
+    private func noteSelectionForSqueeze() {}
+    private func forgetSqueeze() {}
     #else
-    // The capsule is a Mac affordance: on iPadOS the selection menu's "Comment" is the host's.
+    // The capsule is a Mac affordance: on iPadOS the selection menu's "Comment" and "Dictate" are the seam's (`editMenuActions`).
     func showCapsule(at rect: CGRect, in view: UIView) { takeCapsule() }
     public func hideCapsule(animated: Bool = true) {
         if Self.capsuleHolders[windowID]?.seam === self { Self.capsuleHolders[windowID] = nil }
@@ -416,6 +476,91 @@ public final class TextCommentSeam {
         guard let window = view.window else { return nil }
         return window.screen.coordinateSpace.convert(view.bounds, from: view)
     }
+
+    // MARK: The iPad's selection menu and squeeze
+
+    /// "Dictate Work42" (where the host has a microphone) and "Comment Work42" for the surface's live selection, to go first in its
+    /// edit menu: both act on `selection` and its one `makeComment`, the very comment the registry holds. Empty when there is no
+    /// commentable selection, so a caret's menu gets nothing.
+    public func editMenuActions() -> [UIMenuElement] {
+        guard let selection, makeComment(for: selection) != nil else { return [] }
+        var actions: [UIMenuElement] = []
+        if dictate != nil {
+            actions.append(Work42CommentMenu.dictateAction { [weak self] in _ = self?.dictateSelection() })
+        }
+        actions.append(Work42CommentMenu.action { [weak self] in self?.presentNoteBox() })
+        return actions
+    }
+
+    /// Dictates a comment on the live selection (the menu's microphone and the Pencil squeeze). False when there is none.
+    @discardableResult
+    public func dictateSelection() -> Bool {
+        guard let selection, let dictate, let published = commentableSelection(for: selection) else { return false }
+        dictate(published)
+        return true
+    }
+
+    /// "Comment": the note box, a popover pointing at the selection, committing the selection's `makeComment`.
+    func presentNoteBox() {
+        guard let selection, let view = selectionView, let makeComment = makeComment(for: selection),
+              let presenter = Self.presenter(above: view), presenter.presentedViewController == nil else { return }
+        let label = label(for: selection)
+        let window = windowID
+        var box: UIHostingController<AnyView>?
+        let isPresented = Binding<Bool>(
+            get: { true }, set: { presented in if !presented { box?.dismiss(animated: true) } })
+        let composer = CommentComposerPopover(
+            sourceLabel: label, excerpt: MarkdownPreviewCommentPresenter.firstLines(selection.excerpt, 3),
+            onCommit: { [weak self, weak view] body in
+                makeComment(body)
+                self?.letGoOfSelection(in: view)
+            },
+            isPresented: isPresented)
+        let host = UIHostingController(rootView: AnyView(composer.environment(\.windowFocusID, window)))
+        box = host
+        host.modalPresentationStyle = .popover
+        host.preferredContentSize = CGSize(width: 340, height: 220)
+        if let popover = host.popoverPresentationController {
+            popover.sourceView = view
+            popover.sourceRect = selection.rect.isNull || selection.rect.isEmpty
+                ? CGRect(x: view.bounds.midX, y: view.bounds.minY, width: 1, height: 1) : selection.rect
+            popover.permittedArrowDirections = [.up, .down]
+        }
+        presenter.present(host, animated: true)
+    }
+
+    /// The highlight has done its job: the text (or the page) lets go of it, which takes it back from dictation.
+    private func letGoOfSelection(in view: UIView?) {
+        if let text = view as? UITextView {
+            text.selectedTextRange = nil
+        } else if let web = view as? WKWebView {
+            web.evaluateJavaScript("(function(){var s=window.getSelection(); if(s){ s.removeAllRanges(); }})()", completionHandler: nil)
+        }
+    }
+
+    /// The view controller to present over `view`: the top of what is presented from the one that holds it.
+    private static func presenter(above view: UIView) -> UIViewController? {
+        var responder: UIResponder? = view
+        while let next = responder?.next {
+            if let controller = next as? UIViewController {
+                var top = controller
+                while let presented = top.presentedViewController { top = presented }
+                return top
+            }
+            responder = next
+        }
+        return nil
+    }
+
+    /// The Pencil squeeze runs the same "Dictate Work42" while this surface holds the selection last made in the window (AC166).
+    private func noteSelectionForSqueeze() {
+        Work42SelectionDictation.register(self, window: { [weak self] in self?.windowID }) { [weak self] in
+            self?.dictateSelection() ?? false
+        }
+        Work42SelectionDictation.noteSelectionChanged(self)
+    }
+
+    private func forgetSqueeze() { Work42SelectionDictation.unregister(self) }
     #endif
 }
 

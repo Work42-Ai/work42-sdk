@@ -8,6 +8,13 @@ highlight-to-comment, dictation, shared highlights, a browser's selection labels
 (WOR-936). Plugins change no code; they get it by rebuilding with 3.9.0. A plugin built with 3.8.0 runs unchanged, and a 3.9.0
 plugin is refused at load by an older host.
 
+- **Every Dictate/Comment surface publishes its selection (WOR-1004, AC65).** The seam is the only publisher on iPadOS too. New
+  public API: `EnvironmentValues.dictateComment` (the host's microphone; the iPad host's own key moves here), `View.textCommentsOnFile(_:)`
+  (a file the text surfaces below comment on), `Work42SelectableProse.commentOverride(_:)`; `@_spi(Work42Host)`:
+  `TextCommentSeam.makeCommentOverride` and `TextCommentOverride` (a surface's own comment: a file's lines, a chat reply),
+  `TextCommentSeam.editMenuActions()` / `dictateSelection()` (iPadOS: "Dictate Work42" and "Comment Work42" on the seam's selection,
+  and the Pencil squeeze through `Work42SelectionDictation`), `share(text:polls:)`. A live selection is published again when the
+  environment's store changes (voice mode's turn store).
 - **`View.voiceOrbThemeAccent(_:)` (WOR-1009).** The orb's ribbons and glass surface take the theme colour from the host when it
   has resolved it (a window that draws another Mac's theme resolves it in that Mac's scope); without it they read
   `DT.systemAccent` as before.

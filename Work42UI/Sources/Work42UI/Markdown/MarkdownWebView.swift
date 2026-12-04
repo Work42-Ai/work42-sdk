@@ -258,7 +258,19 @@ struct MarkdownWebView: PlatformViewRepresentable {
         context.coordinator.seam = seam
         configureSeam(seam, coordinator: context.coordinator)
         context.coordinator.shared = seam.share(web: webView)
+        wireSelectionMenu(webView, seam: seam)
         return webView
+    }
+
+    /// iPadOS: the page's selection menu gets the seam's "Dictate Work42" and "Comment Work42", for a document the host named. A
+    /// plugin's own `MarkdownPreview` (no document) keeps the system's menu.
+    private func wireSelectionMenu(_ webView: WKWebView, seam: TextCommentSeam) {
+        #if !canImport(AppKit)
+        guard let policy = webView as? PolicyWebView else { return }
+        let comments = commentsEnabled && seam.target != nil
+        policy.commentMenuHandler = comments ? { [weak seam] in seam?.presentNoteBox() } : nil
+        policy.dictateMenuHandler = comments && seam.dictate != nil ? { [weak seam] in seam?.dictateSelection() } : nil
+        #endif
     }
 
     /// The page's capsule opens the host's composer (`onAddComment`); only a document the host names (`Work42MarkdownDocument`)
@@ -292,6 +304,7 @@ struct MarkdownWebView: PlatformViewRepresentable {
         if let seam = context.coordinator.seam {
             seam.update(environment: context.environment)
             configureSeam(seam, coordinator: context.coordinator)
+            wireSelectionMenu(webView, seam: seam)
         }
         context.coordinator.reloadIfNeeded(webView, text: text, dark: colorScheme == .dark)
         // Comment-only changes update the marks in place (no reload, so scroll +
