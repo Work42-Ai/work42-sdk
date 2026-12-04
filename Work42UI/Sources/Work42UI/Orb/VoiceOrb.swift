@@ -213,7 +213,7 @@ public struct VoiceOrbSurface: View {
 /// generic type cannot hold static stored properties.)
 private enum Glass {
     static let ior = 1.3, depth = 1.0, absorption = 0.05, dispersion = 0.015
-    static let reflection = 1.0, specular = 1.0, caustic = 0.6, shadow = 0.8, tintStrength = 0.55
+    static let reflection = 1.0, specular = 1.0, caustic = 0.6, shadow = 0.8, tintStrength = 0.25
 }
 
 /// The whole orb: the glass ball refracting `backdrop`, the ink and ribbons inside it, and the glass's surface over them.
