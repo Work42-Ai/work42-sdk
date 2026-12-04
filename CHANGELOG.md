@@ -77,6 +77,12 @@ plugin is refused at load by an older host.
   before while the reader is at the bottom, and a finished turn moves nothing. It is an environment value rather than a
   `ConversationView` parameter: a stored property or a changed init would break every plugin built against an earlier SDK. A
   conversation whose host does not call it is laid out exactly as before.
+- **The latest turn is laid out in one list (WOR-793, WOR-1001).** `ConversationView` keeps every row in one `ForEach` inside an
+  internal `Layout` that adds the latest turn's room after the footer, instead of moving the rows from the latest message to the
+  end into a second container: sending no longer rebuilds the previous turn's rows. A send (the latest turn changing) makes one
+  ease-out scroll of about 0.25 s to the new turn, the pinned follow holds off while it runs, and a send that also bumps
+  `scrollToBottomTrigger` no longer scrolls twice; a finished turn still returns to the bottom. No API change: no new stored
+  property, no new public symbol.
 - **`VoiceOrb`, `VoiceOrbView`, `VoiceOrbPhase`** (WOR-977): the voice avatar, in the design system. A glass ball that refracts
   the content behind it (a Metal lens, `Orb/VoiceOrbLens.metal`, in Work42UI's resource bundle), with a neutral ink dome and
   twelve ribbons of light inside it and the glass's surface (reflection, highlight, rim light) over them. Its colours come from

@@ -920,6 +920,8 @@ private final class ConversationScrollMetrics {
     var remote: RemoteRequest?
     /// What the host last offered through `.conversationLoadMore(_:)`, kept here for the paging methods.
     var loadMore: ConversationLoadMore?
+    /// Until when our own animated scroll to a new turn runs: the pinned follow does not scroll to the bottom before then.
+    var programmaticScrollUntil = Date.distantPast
 
     struct RemoteRequest {
         var generation: Int
@@ -1041,6 +1043,16 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
     private static var scrollSpace: String { "conversationScroll" }
     private static var bottomAnchorID: String { "conversation-bottom-anchor" }
     private static var latestTurnAnchorID: String { "conversation-latest-turn-anchor" }
+    /// The one ease-out scroll that takes a sent message to the top of the view.
+    private static var turnScrollDuration: Double { 0.25 }
+
+    /// What can ask for a scroll: the host's trigger and the latest turn. Watched together so one update makes one scroll.
+    private struct ScrollSignal: Equatable {
+        var trigger: Int
+        var latestTurn: AnyHashable?
+        /// Another session: `resetKey`'s own handler places the view, with no animation.
+        var reset: AnyHashable
+    }
     /// Within this many points of the bottom edge counts as "at the bottom".
     private static var bottomPinThreshold: CGFloat { ConversationPinning.threshold }
 
@@ -1209,6 +1221,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
         // The latest turn (a message the viewer sent and everything after it) gets a container as tall as the view.
         let latestStart = ConversationLatestTurn.start(of: latestTurn, in: rowKeys.map(\.id))
         let hasLatestTurn = latestStart != nil
+        let latestRowIndex = latestStart.map { rowKeys[$0].index }
 
         return ScrollViewReader { proxy in
             ScrollView {
@@ -1259,25 +1272,22 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                             .padding(.vertical, 8)
                         }
                     }
-                    if let latestStart {
-                        ForEach(rowKeys[..<latestStart], id: \.id) { key in
-                            rowView(key, layout: layout, windowStart: windowStart)
-                        }
-                        // The latest turn: its rows and the footer, in a container at least as tall as the view, so the reply
-                        // grows into space that is already there. Real content, not padding: it stays when the reader scrolls up.
-                        VStack(alignment: .leading, spacing: 0) {
-                            Color.clear.frame(height: 0).id(Self.latestTurnAnchorID)
-                            ForEach(rowKeys[latestStart...], id: \.id) { key in
+                    // ONE ForEach, whatever the latest turn is: no row ever changes parent, so a send moves only where the
+                    // room starts. The layout adds the latest turn's room after the footer (real content, not padding: it
+                    // stays when the reader scrolls up) so the reply grows into space that is already there.
+                    ConversationStack(
+                        latestMinHeight: hasLatestTurn ? ConversationLatestTurn.minHeight(viewportHeight: viewportHeight) : nil
+                    ) {
+                        ForEach(rowKeys, id: \.id) { key in
+                            VStack(alignment: .leading, spacing: 0) {
                                 rowView(key, layout: layout, windowStart: windowStart)
                             }
-                            footer()
+                            .conversationStackRole(key.index == latestRowIndex ? .latestStart : .row)
                         }
-                        .frame(minHeight: ConversationLatestTurn.minHeight(viewportHeight: viewportHeight), alignment: .top)
-                    } else {
-                        ForEach(rowKeys, id: \.id) { key in
-                            rowView(key, layout: layout, windowStart: windowStart)
-                        }
-                        footer()
+                        VStack(alignment: .leading, spacing: 0) { footer() }
+                            .conversationStackRole(.footer)
+                        Color.clear.frame(height: 0).id(Self.latestTurnAnchorID)
+                            .conversationStackRole(.anchor)
                     }
                     Color.clear
                         .frame(height: 6)
@@ -1336,7 +1346,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                 if outcome.pinned != isPinnedToBottom { isPinnedToBottom = outcome.pinned }
                 // The content grew under a pinned reader (a row opened, an image landed, the working
                 // indicator appeared): follow it, frame by frame while it animates.
-                if outcome.follow { scrollToBottom(proxy, animated: false) }
+                if outcome.follow, Date() >= metrics.programmaticScrollUntil { scrollToBottom(proxy, animated: false) }
             } }
             // Older pages load only on the reader's own upward scroll into the top threshold, once per arrival (WOR-554):
             // a layout change, one of our own offsets or a downward move never loads anything.
@@ -1409,7 +1419,21 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                 metrics.paging.reset()
                 scrollToNewestTurn(proxy, hasLatestTurn: hasLatestTurn, animated: false)
             }
-            .onChange(of: scrollToBottomTrigger) { _, _ in
+            // ONE scroll intent per update (WOR-1001). A send moves the new turn to the top with one animated scroll; a finished
+            // turn (the trigger alone) returns to the bottom. A typed send bumps both in the same update: the turn wins, and the
+            // bottom scroll is not made.
+            .onChange(of: ScrollSignal(trigger: scrollToBottomTrigger, latestTurn: latestTurn, reset: resetKey)) { old, new in
+                if new.reset == old.reset, new.latestTurn != nil, new.latestTurn != old.latestTurn, hasLatestTurn {
+                    isPinnedToBottom = true
+                    heldCount = nil
+                    seenCount = items.count
+                    // Our own animated scroll: the pinned follow holds off until it has settled, or it fights it every frame.
+                    metrics.programmaticScrollUntil = Date().addingTimeInterval(Self.turnScrollDuration + 0.1)
+                    scrollToNewestTurn(proxy, hasLatestTurn: true, animated: true)
+                    scheduleTrim()
+                    return
+                }
+                guard new.trigger != old.trigger else { return }
                 let wasPinned = isPinnedToBottom
                 isPinnedToBottom = true
                 heldCount = nil
@@ -1429,17 +1453,6 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                 // and can land away from the bottom.
                 scrollToBottom(proxy, animated: true)
                 trimWindow()
-            }
-            // The viewer sent a message: it moves to the top of the view and the reply grows into the container below it. This
-            // follows the id, not `scrollToBottomTrigger`, which also fires when a turn finishes (a reader following a long reply
-            // must stay at its end) and which the host bumps before the message reaches the transcript.
-            .onChange(of: latestTurn) { _, newTurn in
-                guard newTurn != nil, hasLatestTurn else { return }
-                isPinnedToBottom = true
-                heldCount = nil
-                seenCount = items.count
-                scrollToNewestTurn(proxy, hasLatestTurn: true, animated: false)
-                scheduleTrim()
             }
             // A turn can finish while the app is in the background, where the scroll cannot apply.
             // Re-pin on return, but only when already pinned so a deliberate scroll-up is kept.
@@ -1518,7 +1531,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
     private func scrollToNewestTurn(_ proxy: ScrollViewProxy, hasLatestTurn: Bool, animated: Bool) {
         guard hasLatestTurn else { return scrollToBottom(proxy, animated: animated) }
         if animated {
-            withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(Self.latestTurnAnchorID, anchor: .top) }
+            withAnimation(.easeOut(duration: Self.turnScrollDuration)) { proxy.scrollTo(Self.latestTurnAnchorID, anchor: .top) }
         } else {
             var tx = Transaction()
             tx.disablesAnimations = true
