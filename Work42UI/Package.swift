@@ -97,6 +97,9 @@ let package = Package(
                 // provider-logos — the supported agents' marks (`SupportedAgents`, `AgentMarks`), shared by the app, the iPad app and
                 // every plugin that draws an agent.
                 .copy("Resources/provider-logos"),
+                // VoiceOrbLens.metal — the voice orb's glass ball (`VoiceOrbView`): a refracting lens and the glass surface, compiled
+                // into this bundle's default.metallib and loaded with `ShaderLibrary.bundle(.module)`.
+                .process("Orb/VoiceOrbLens.metal"),
             ],
             swiftSettings: concurrencySettings,
             // WebKit powers the reusable WebSectionView: a WKWebView that

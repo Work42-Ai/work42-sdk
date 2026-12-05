@@ -50,13 +50,27 @@ enum TextSeamRule {
         "TextCommentSeam.swift", "AnnotationSurface.swift", "SharedSelections.swift", "PendingCommentsStore.swift",
     ]
 
+    /// Offering Dictate or Comment for a selection on iPadOS (WOR-1004, AC65): the seam's `editMenuActions()` builds the menu over the
+    /// selection it published, so a surface that shows these items has published what they act on. Only the files that draw the items
+    /// (the menu's definition, the web view's menu hook the seam's handlers go through) and the prose's legacy `onComment` path may
+    /// name them.
+    static let menuForbidden = ["Work42CommentMenu", "\\.dictateComment"]
+    static let menuAllowed: Set<String> = [
+        "Work42CommentCapsule.swift", "Work42WebView.swift", "Work42SelectableMarkdown.swift",
+    ]
+
     /// `path:line: what` for each use of a forbidden name in `text`; none for an allowed file.
     static func violations(path: String, text: String) -> [String] {
-        guard !allowed.contains((path as NSString).lastPathComponent) else { return [] }
+        let file = (path as NSString).lastPathComponent
+        guard !allowed.contains(file) else { return [] }
         var out: [String] = []
         for (index, line) in SDKSources.code(text).enumerated() {
             for name in forbidden where line.contains(name) {
                 out.append("\(path):\(index + 1): \(name) — reach it through TextCommentSeam")
+            }
+            guard !menuAllowed.contains(file) else { continue }
+            for name in menuForbidden where line.contains(name) {
+                out.append("\(path):\(index + 1): \(name) — Dictate and Comment are TextCommentSeam.editMenuActions()")
             }
         }
         return out
@@ -84,5 +98,12 @@ struct TextSeamRuleTests {
         let commented = "// AnnotationRegistry.shared is reached through the seam\nlet a = 1 // SharedSelectionHub.shared\n"
         #expect(TextSeamRule.violations(path: "Work42UI/Sources/Work42UI/Y.swift", text: commented).isEmpty)
         #expect(TextSeamRule.violations(path: "Work42UI/Sources/Work42UI/Components/TextCommentSeam.swift", text: dictation).isEmpty)
+        // A surface that builds the iPad's Dictate/Comment menu itself, or reads the microphone, is caught (AC65).
+        let menu = "func m() {\n    let a = Work42CommentMenu.dictateAction { }\n}\n"
+        #expect(TextSeamRule.violations(path: "Work42UI/Sources/Work42UI/Z.swift", text: menu)
+            == ["Work42UI/Sources/Work42UI/Z.swift:2: Work42CommentMenu — Dictate and Comment are TextCommentSeam.editMenuActions()"])
+        let microphone = "struct V: View { @Environment(\\.dictateComment) var d }"
+        #expect(TextSeamRule.violations(path: "Work42UI/Sources/Work42UI/Z.swift", text: microphone).count == 1)
+        #expect(TextSeamRule.violations(path: "Work42UI/Sources/Work42UI/WebSection/Work42WebView.swift", text: menu).isEmpty)
     }
 }

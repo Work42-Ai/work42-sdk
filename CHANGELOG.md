@@ -8,6 +8,22 @@ highlight-to-comment, dictation, shared highlights, a browser's selection labels
 (WOR-936). Plugins change no code; they get it by rebuilding with 3.9.0. A plugin built with 3.8.0 runs unchanged, and a 3.9.0
 plugin is refused at load by an older host.
 
+- **Every Dictate/Comment surface publishes its selection (WOR-1004, AC65).** The seam is the only publisher on iPadOS too. New
+  public API: `EnvironmentValues.dictateComment` (the host's microphone; the iPad host's own key moves here), `View.textCommentsOnFile(_:)`
+  (a file the text surfaces below comment on), `Work42SelectableProse.commentOverride(_:)`; `@_spi(Work42Host)`:
+  `TextCommentSeam.makeCommentOverride` and `TextCommentOverride` (a surface's own comment: a file's lines, a chat reply),
+  `TextCommentSeam.editMenuActions()` / `dictateSelection()` (iPadOS: "Dictate Work42" and "Comment Work42" on the seam's selection,
+  and the Pencil squeeze through `Work42SelectionDictation`), `share(text:polls:)`. A live selection is published again when the
+  environment's store changes (voice mode's turn store).
+- **`View.voiceOrbThemeAccent(_:)` (WOR-1009).** The orb's ribbons and glass surface take the theme colour from the host when it
+  has resolved it (a window that draws another Mac's theme resolves it in that Mac's scope); without it they read
+  `DT.systemAccent` as before.
+- **`View.voiceOrbPaused(_:)`, `View.voiceOrbLevelFeed(_:)` and `VoiceOrbLevelFeed` (WOR-1010).** The orb's cost, with the same look:
+  the ribbons render off the main thread, a host can feed the voice's levels once a frame instead of through observed state,
+  say when the orb is out of sight (nothing animates), and the glass's surface stops redrawing once its tint has settled.
+- **One comment-target decision (WOR-793).** `CommentTargetResolver.resolve(editableFieldFocused:appIsActive:registry:)` and
+  `CommentTarget` (selection, whole widget, text field, none) move from the app into Work42UI, platform-neutral: the Mac passes
+  `NSApp.isActive`, the iPad passes `true`. Mac dictation, iPad dictation and voice mode all call it.
 - **One text seam (WOR-938).** Every SDK text surface reaches the comment store, dictation, shared highlights and its widget
   through `TextCommentSeam` (`@_spi(Work42Host)`; `Documentation/TextCommentSeam.md`). New public API: `Work42MarkdownText(_:theme:commentKey:)`,
   `CodePanel(title:…, code:, commentKey:, …)`, `CodePanelCode(_:commentKey:)`; for the host, `WidgetCommentContext` and
@@ -26,6 +42,17 @@ plugin is refused at load by an older host.
 - **Selection resolver and same-page links (WOR-941).** `BrowserSpot.hasSelectionResolver`; the host calls
   `extension.resolveSelection` and `extension.isSamePage` (`ExtensionHostLink.resolveSelection`, `isSamePage`,
   `selectionResolver(spotId:…)`); `HostBrowserSpotReporter.selectionResolver`. `BrowserSurface` is still 760 bytes.
+- **A used-up highlight goes on the Mac too (WOR-984).** `.work42ClearTextSelection` is now observed by the Mac's selectable text
+  (`Work42SelectableProse`): its selection collapses, so the pill and the published highlight go with it, in the window the note
+  names. No API change.
+- **Voice orb ribbons follow frequency bands (WOR-985).** New `VoiceBands` (twelve log-spaced bands, 90 Hz to 7 kHz, from audio;
+  `ingest(_:at:)`, `levels(at:)`, `Tuning`, `reset()`), and `VoiceOrb(phase:levels:agent:size:)` / `VoiceOrbView(phase:levels:…)`:
+  ribbon 1 follows the lowest band, ribbon 12 the highest. The `level:` initialisers stay and fill the twelve levels equally.
+- **A highlight knows its tile (WOR-1014).** New `CommentableSelection.tile` (and `tile:` in its initialiser, default nil): the
+  id of the tile the selection is in (`file:<path>`, `<kind>:<id>`), filled by `TextCommentSeam` from the surface's shared place.
+  Voice mode glows that tile, not the widget's kind.
+- **The "Latest" pill can step back (WOR-987).** New environment value `EnvironmentValues.chatJumpToLatestDimmed` (default
+  `false`): `ConversationView`'s jump-to-latest pill fades to 30% and takes no clicks while it is true.
 - **Frozen.** `Fixtures/compat/3.9.0/extension` records the request and the reply of every new call, the items of both new
   streams, and the changed payloads (the intent description fields, a call carrying `invocation`, `widget.state` with
   `viewers`, a spot with `hasSelectionResolver`, `scene.attach` with `place` and `commentContext`). `FrozenWireTests` also checks
@@ -59,6 +86,34 @@ plugin is refused at load by an older host.
   outside the intent's audience.
 - **`Work42SelectableProse` takes its real width** (no fixed 600 pt on a nil or zero proposal), and in-process
   `Work42MarkdownDocument` pages share highlights from the page's own reports instead of a 150 ms poll.
+- **`.conversationLatestTurn(_:)`, `ConversationLatestTurn`** (WOR-975): a `ConversationView` whose host names the message that
+  starts the latest turn lays that message and everything after it, with the footer, in one container as tall as the view, so a
+  reply grows into room that is already there, and scrolls the message to the top of the view when the viewer sends a new one.
+  The space is content, not padding: it stays when the reader scrolls up. A reply that outgrows the container is followed as
+  before while the reader is at the bottom, and a finished turn moves nothing. It is an environment value rather than a
+  `ConversationView` parameter: a stored property or a changed init would break every plugin built against an earlier SDK. A
+  conversation whose host does not call it is laid out exactly as before.
+- **`.conversationBottomRoom(_:)`** (WOR-1003): reserves room below a `ConversationView`'s footer for something the host floats over
+  the bottom of the conversation (the voice orb). The room is real content, it comes out of the latest turn's minimum height, and a
+  change while the view is at the bottom scrolls with a 0.3 s ease-out. An environment value, additive; 0 (the default) changes nothing.
+- **The latest turn is laid out in one list (WOR-793, WOR-1001).** `ConversationView` keeps every row in one `ForEach` inside an
+  internal `Layout` that adds the latest turn's room after the footer, instead of moving the rows from the latest message to the
+  end into a second container: sending no longer rebuilds the previous turn's rows. A send (the latest turn changing) makes one
+  ease-out scroll of about 0.25 s to the new turn, the pinned follow holds off while it runs, and a send that also bumps
+  `scrollToBottomTrigger` no longer scrolls twice; a finished turn still returns to the bottom. No API change: no new stored
+  property, no new public symbol.
+- **`VoiceOrb`, `VoiceOrbView`, `VoiceOrbPhase`** (WOR-977): the voice avatar, in the design system. A glass ball that refracts
+  the content behind it (a Metal lens, `Orb/VoiceOrbLens.metal`, in Work42UI's resource bundle), with a neutral ink dome and
+  twelve ribbons of light inside it and the glass's surface (reflection, highlight, rim light) over them. Its colours come from
+  `DT` and the agent's colour: listening, the theme accent leads and the agent follows; speaking, the agent leads; thinking, only
+  the Work42 blue, purple and orange; the glass is tinted the same way, and every change eases from where it is. `VoiceOrb` is the
+  ink and ribbons alone; `VoiceOrbView(phase:level:agent:size:showsBackdropOutside:backdrop:)` is the whole orb, a square twice
+  the ball's size over `backdrop` (what is behind the ball and one radius around it; AppKit content must come in as an `Image`),
+  clear outside the ball but for its faint shadow. The orb is still under Reduce Motion.
+- **`VoiceOrbSurface`, `View.voiceOrbInkStrength(_:)`** (WOR-979): the orb's glass surface (rim reflection, highlight, caustic)
+  as a view of its own, reading nothing behind it, so it sits on any ball, including the system's Liquid Glass; and a scale for
+  `VoiceOrb`'s ink (0 to 1, default 1), an environment value so the initializers are unchanged. While thinking, the glass now has
+  no tint (plain, clear glass) instead of the Work42 blue.
 
 ## 3.8.0 (unreleased)
 
