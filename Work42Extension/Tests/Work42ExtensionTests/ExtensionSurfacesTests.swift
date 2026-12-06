@@ -5,7 +5,7 @@ import Foundation
 import Observation
 import SwiftUI
 import Testing
-import Work42Extension
+@testable import Work42Extension
 import Work42PluginKit
 
 /// A widget shaped like meet42's Recording tile: Record while idle, a timed Stop while recording, a menu, header labels, a pill, a
@@ -47,7 +47,7 @@ final class RecorderLikeWidget: Work42Widget, Work42WidgetHeaderLabels, Work42Wi
 
     func makeView(services: SessionServices) -> AnyView { AnyView(Text("tile")) }
     func makePillView(services: SessionServices) -> AnyView? { AnyView(Text("pill")) }
-    var pillMetadata: WidgetPillMetadata { WidgetPillMetadata(preferredSize: WidgetMinSize(width: 412, height: 108), title: "Recording", icon: "record.circle") }
+    var pillMetadata: WidgetPillMetadata { WidgetPillMetadata(title: "Recording", icon: "record.circle") }
     func makeHeaderView() -> AnyView { AnyView(Text("header")) }
     var contentPadding: Double { 12 }
     func actionAreaPopover(for intentName: String, dismiss: @escaping @MainActor () -> Void) -> AnyView? {
@@ -86,14 +86,18 @@ struct ExtensionSurfacesTests {
     // MARK: description
 
     @Test("the description carries the tick, the menu style, the pill, the header and the popover intents")
-    func description() {
+    func description() throws {
         let description = ExtensionWidgetDescription(describing: RecorderLikeWidget())
         let byName = Dictionary(uniqueKeysWithValues: description.intents.map { ($0.name, $0) })
         #expect(byName["stop"]?.livePeriodicTick == 1)
         #expect(byName["record"]?.livePeriodicTick == nil)
         #expect(byName["mic"]?.actionAreaStyle == "menu")
         #expect(byName["record"]?.actionAreaStyle == "icon")
-        #expect(description.pillMetadata?.preferredSize.width == 412)
+        #expect(description.pillMetadata?.icon == "record.circle")
+        let wire = try ExtensionJSON.encode(description)
+        #expect(!String(decoding: wire, as: UTF8.self).contains("preferredSize"))
+        let decoded = try ExtensionJSON.decode(ExtensionWidgetDescription.self, from: wire)
+        #expect(decoded.pillMetadata == description.pillMetadata)
         #expect(description.pillMetadata?.title == "Recording")
         #expect(description.customHeaderContentPadding == 12)
         #expect(description.popoverIntents == ["settings"])
@@ -113,6 +117,51 @@ struct ExtensionSurfacesTests {
         let plain = try ExtensionJSON.encode(ExtensionWidgetDescription(describing: ShellWidget()))
         let decoded = try ExtensionJSON.decode(ExtensionWidgetDescription.self, from: plain)
         #expect(decoded.pillMetadata == nil && decoded.popoverIntents == nil && decoded.intents.allSatisfy { $0.livePeriodicTick == nil })
+    }
+
+    @Test("pill content size has an exact payload codec round trip")
+    func contentSizeCodec() throws {
+        let size = ExtensionPayload.ContentSize(width: 412.5, height: 108.25)
+        let call = try ExtensionCall.make(service: "scene", method: "contentSize", sessionId: "s1", widgetId: "recording",
+                                          payload: size)
+        let decoded = try ExtensionJSON.decode(ExtensionCall.self, from: ExtensionJSON.encode(call))
+        #expect(decoded.name == "scene.contentSize" && decoded.sessionId == "s1" && decoded.widgetId == "recording")
+        #expect(try ExtensionJSON.decode(ExtensionPayload.ContentSize.self, from: decoded.payload) == size)
+    }
+
+    @Test("a pill scene reports its first size, half-point changes and a fresh attachment; tile scenes report nothing")
+    func measuredContentSize() async throws {
+        let (pair, _) = connect(RecorderLikeWidget())
+        let sceneHost = FakeHost()
+        let model = Work42SceneModel()
+        model.spots.channel = sceneHost.channel
+        model.viewArrived()
+        let attach = try ExtensionCall.make(service: "scene", method: "attach", sessionId: "s1", widgetId: "recording",
+                                            payload: ExtensionPayload.SessionContext(worktreePath: nil, surface: ExtensionSurface.pill))
+        #expect(await model.attach(attach, runtime: pair.runtime).error == nil)
+        model.reportContentSize(.zero)
+        model.reportContentSize(CGSize(width: CGFloat.infinity, height: 108))
+        model.reportContentSize(CGSize(width: 412, height: 108))
+        model.reportContentSize(CGSize(width: 412.25, height: 108.25))
+        model.reportContentSize(CGSize(width: 412.5, height: 108))
+        model.reportContentSize(CGSize(width: 412.5, height: 109))
+        await model.flushContentSize()
+        var calls = sceneHost.calls.filter { $0.name == "scene.contentSize" }
+        #expect(calls.count == 3)
+        let last = try #require(calls.last)
+        #expect(try ExtensionJSON.decode(ExtensionPayload.ContentSize.self, from: last.payload) ==
+                ExtensionPayload.ContentSize(width: 412.5, height: 109))
+        #expect(await model.attach(attach, runtime: pair.runtime).error == nil)
+        model.reportContentSize(CGSize(width: 412.5, height: 109))
+        await model.flushContentSize()
+        calls = sceneHost.calls.filter { $0.name == "scene.contentSize" }
+        #expect(calls.count == 4)
+        let tile = try ExtensionCall.make(service: "scene", method: "attach", sessionId: "s1", widgetId: "recording",
+                                          payload: ExtensionPayload.SessionContext(worktreePath: nil))
+        #expect(await model.attach(tile, runtime: pair.runtime).error == nil)
+        model.reportContentSize(CGSize(width: 800, height: 600))
+        await model.flushContentSize()
+        #expect(sceneHost.calls.filter { $0.name == "scene.contentSize" }.count == 4)
     }
 
     // MARK: live state

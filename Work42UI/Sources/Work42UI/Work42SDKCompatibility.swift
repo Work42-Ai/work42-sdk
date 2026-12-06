@@ -12,12 +12,12 @@ import Foundation
 /// The host, CLI, loaders, templates, and release packages all read these values rather than keeping their
 /// own mirrors.
 public enum Work42SDKCompatibility {
-    nonisolated public static let version = "3.9.0"
+    nonisolated public static let version = "4.0.0"
 
     /// What the version-probe symbols (`work42_widget_sdk_version`, `work42_plugin_sdk_version`) return in
-    /// every 3.x SDK. It only tells the host the dylib answers the probe; compatibility is decided from the
+    /// every 4.x SDK. It only tells the host the dylib answers the probe; compatibility is decided from the
     /// manifest's `sdk_version` with `accepts(pluginSDK:)`, never from this number.
-    nonisolated public static let versionProbeValue: Int32 = 3
+    nonisolated public static let versionProbeValue: Int32 = 4
 
     /// Whether this host can run a plugin built with `pluginSDK` (its manifest's `sdk_version`).
     nonisolated public static func accepts(pluginSDK: String) -> Bool {

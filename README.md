@@ -25,7 +25,9 @@ runs it when the plugin's major version matches the app's and the app's SDK is
 the same or newer (`Work42SDKCompatibility.accepts(pluginSDK:)`). Minor and patch
 releases only add to the public API; a breaking change is a new major version.
 Release `3.0.0` is the first on this model, so plugins built for 2.x are rebuilt
-once. See `CHANGELOG.md`.
+once. SDK `4.0.0` removes declared pill sizes and requires native plugins to be rebuilt.
+Pill metadata carries title and icon; the host measures content, including sizes reported
+by extension scenes. See `CHANGELOG.md`.
 
 ## Development
 

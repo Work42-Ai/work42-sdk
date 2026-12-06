@@ -91,6 +91,31 @@ final class Work42SceneModel: ObservableObject {
     /// The runtime the scene was attached by: its connection is the fallback for the scene's.
     private(set) weak var runtime: Work42ExtensionRuntime?
 
+    private var lastContentSize: CGSize?
+    private var contentSizeTail: Task<Void, Never>?
+
+    /// Reports only real, changed pill content; the scene channel binds the report to this exact scene at the host.
+    func reportContentSize(_ size: CGSize) {
+        guard let attachment, attachment.surface == ExtensionSurface.pill, let channel = sceneChannel,
+              size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return }
+        if let last = lastContentSize,
+           abs(last.width - size.width) < 0.5, abs(last.height - size.height) < 0.5 { return }
+        lastContentSize = size
+        let previous = contentSizeTail
+        contentSizeTail = Task { @MainActor in
+            await previous?.value
+            do {
+                try await channel.call("scene", "contentSize", sessionId: attachment.sessionId, widgetId: attachment.widgetId,
+                                       payload: ExtensionPayload.ContentSize(width: size.width, height: size.height))
+            } catch {
+                ExtensionLog.scene.error("content-size-failed widget=\(attachment.widgetId, privacy: .public) error=\(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    /// Wait for ordered size reports, without a real ExtensionKit scene, in tests.
+    func flushContentSize() async { await contentSizeTail?.value }
+
     private(set) var hasView = false
     private var viewWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
 
@@ -143,6 +168,7 @@ final class Work42SceneModel: ObservableObject {
             let wired = try runtime.sceneWiring(widgetId: widgetId, sessionId: sessionId, context: context)
             self.runtime = runtime
             attachment = wired
+            lastContentSize = nil
             runtime.annotations.register(self)
             let session = AnyView(view
                 .environment(\.pendingComments, wired.store)
@@ -176,7 +202,15 @@ struct Work42SceneView: View {
 
     var body: some View {
         if let content = model.content {
-            content
+            if model.attachment?.surface == ExtensionSurface.pill {
+                content
+                    .fixedSize()
+                    .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
+                        model.reportContentSize(size)
+                    }
+            } else {
+                content
+            }
         } else if let failure = model.failure {
             Text(failure).foregroundStyle(.secondary).padding()
         } else {

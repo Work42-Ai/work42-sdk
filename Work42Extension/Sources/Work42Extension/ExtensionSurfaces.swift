@@ -125,6 +125,19 @@ nonisolated public struct ExtensionHeaderLabel: Codable, Sendable, Equatable {
 }
 
 extension ExtensionPayload {
+    /// `scene.contentSize` (extension to host, on the pill scene's own connection): measured content dimensions in points.
+    /// This is a measurement, never a preferred size or an initial-size hint.
+    nonisolated public struct ContentSize: Codable, Sendable, Equatable {
+        public var width: Double
+        public var height: Double
+
+        public init(width: Double, height: Double) {
+            self.width = width
+            self.height = height
+        }
+    }
+
+
     /// `widget.state` (extension to host): a widget's, or its background agent's, live state. A widget's carries its intents'
     /// state and its header labels; an agent's (the call says `agent`) only its header labels.
     nonisolated public struct WidgetState: Codable, Sendable, Equatable {

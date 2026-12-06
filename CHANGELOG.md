@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.0 (unreleased)
+
+- Removed: pill sizing API (initialSize, birthSize, reportsPillAccessorySize, WidgetPillMetadata.preferredSize); the pill measures content itself.
+- Removed `PillAccessoryContentSizeKey`; content measurement is owned by the host. `PillAccessory` retains its content and interaction requirements.
+- `WidgetPillMetadata` contains only title and icon. Extension pill scenes report `scene.contentSize` (width and height in points) on first layout and changes of at least 0.5 pt over their own scene channel. The host waits for that measurement before birthing the card.
+- Breaking release: rebuild all native plugins with SDK 4.0.0. Remove size arguments and size-report modifiers; retain the content layout. SDK 3.x plugins are not accepted by a 4.x host. The version probe is now 4.
+
 ## 3.9.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 3.8.0), and an additive wire (frozen in
