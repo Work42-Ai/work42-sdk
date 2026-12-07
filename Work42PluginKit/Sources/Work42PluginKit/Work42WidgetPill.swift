@@ -5,8 +5,7 @@
 //                       compact "pill" presentation that can be floated above
 //                       the app, reachable from the pill's Session/Home lists.
 // WidgetPillMetadata — display metadata for the pill's list row (title, icon)
-//                       plus a preferred initial size hint for the floated
-//                       window.
+//                       only; the host measures the content.
 //
 // ABI safety: a SEPARATE protocol, following the `Work42BrowserWidgetOptions`
 // shape (also `: Work42Widget`) and `Work42WidgetBackground`'s cast-based
@@ -61,8 +60,8 @@ public protocol Work42WidgetPill: Work42Widget {
     ///
     /// The returned view **must be content only** — it must not draw its own
     /// background, card, or filled shape behind the content. The host
-    /// (`PillAccessoryPanel` → `PillBirthView`) owns the card surface: it
-    /// draws the single liquid-glass card sized to `pillMetadata.preferredSize`
+    /// owns the card surface: it measures the content and draws a single
+    /// liquid-glass card at that measured size
     /// and composites the widget's content on top. A widget that renders its
     /// own opaque background produces a double-card: the host's glass layer
     /// plus the widget's own fill, which defeats the liquid-glass effect and
@@ -76,8 +75,7 @@ public protocol Work42WidgetPill: Work42Widget {
     /// any modifier that paints an opaque or semi-opaque fill behind the content.
     func makePillView(services: SessionServices) -> AnyView?
 
-    /// Display metadata for the pill's Session/Home list row and the
-    /// floated window's initial size.
+    /// Display metadata for the pill. Its size comes from measured content.
     var pillMetadata: WidgetPillMetadata { get }
 }
 
@@ -94,20 +92,13 @@ public extension Work42WidgetPill {
 /// and Home buttons) and the floated pill window.
 nonisolated public struct WidgetPillMetadata: Codable, Sendable, Equatable {
 
-    /// Initial size hint for the floated pill window, before
-    /// `.reportsPillAccessorySize()` measures real content and grows the
-    /// window to fit. Reuses `WidgetMinSize`'s width/height shape. `.zero`
-    /// lets the host choose a default initial size.
-    public var preferredSize: WidgetMinSize
-
     /// Row title shown in the pill's Session/Home lists.
     public var title: String
 
     /// SF Symbol name shown beside `title` in the pill's Session/Home lists.
     public var icon: String
 
-    public init(preferredSize: WidgetMinSize = .zero, title: String = "", icon: String = "circle") {
-        self.preferredSize = preferredSize
+    public init(title: String = "", icon: String = "circle") {
         self.title = title
         self.icon = icon
     }

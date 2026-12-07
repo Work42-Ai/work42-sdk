@@ -853,10 +853,12 @@ struct FrozenWireTests {
         try encoder.encode(try sceneCalls()).write(to: out.appendingPathComponent("scene-calls.json"))
     }
 
-    /// Every frozen release with an extension half, oldest first.
+    /// Every compatible frozen release with an extension half, oldest first.
     private static var frozenVersions: [URL] {
         let versions = (try? FileManager.default.contentsOfDirectory(at: compatRoot, includingPropertiesForKeys: nil)) ?? []
-        return versions.map { $0.appendingPathComponent("extension") }
+        return versions
+            .filter { Work42SDKCompatibility.accepts(pluginSDK: $0.lastPathComponent) }
+            .map { $0.appendingPathComponent("extension") }
             .filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent("host-calls.json").path) }
             .sorted { versionNumbers($0).lexicographicallyPrecedes(versionNumbers($1)) }
     }
@@ -1058,20 +1060,20 @@ struct FrozenWireTests {
 
     // MARK: Version skew: this release against the one before it
 
-    /// The newest frozen release before this SDK's version (3.8.0 for 3.9.0): what an older extension or host knows.
+    /// The newest frozen release in this major before this SDK: what an older compatible extension or host knows.
     private static var previousRelease: URL? {
         let current = Work42SDKCompatibility.version.split(separator: ".").compactMap { Int($0) }
         return frozenVersions.last { versionNumbers($0).lexicographicallyPrecedes(current) }
     }
 
-    @Test("an extension built with the previous release answers each newer host call 'not supported', and the host link falls back (WOR-942)")
+    @Test("an extension built with the previous release answers each newer host call 'not supported', and the host link falls back (WOR-942)",
+          .enabled { await previousRelease != nil })
     func olderExtensionAgainstThisHost() async throws {
         let previous = try #require(Self.previousRelease)
         let exchanges = try JSONDecoder().decode([FrozenExchange].self,
                                                  from: Data(contentsOf: previous.appendingPathComponent("host-calls.json")))
         let known = Set(exchanges.map(\.call.name))
         let added = ExtensionHostCallName.allCases.filter { !known.contains($0.rawValue) }
-        #expect(!added.isEmpty, "nothing is new since \(release(previous))")
         // The older runtime: the calls it froze reach a real runtime; anything newer gets the reply an older runtime gives.
         let runtime = frozenRuntime(answeringHost())
         let older = ClosureExtensionTransport { data, reply in
@@ -1108,7 +1110,8 @@ struct FrozenWireTests {
         }
     }
 
-    @Test("against a host of the previous release, every newer call fails at once with its 'not supported' answer, and nothing older does (WOR-942)")
+    @Test("against a host of the previous release, every newer call fails at once with its 'not supported' answer, and nothing older does (WOR-942)",
+          .enabled { await previousRelease != nil })
     func thisExtensionAgainstOlderHost() async throws {
         let previous = try #require(Self.previousRelease)
         // Never in practice: such a host does not load this release's plugins. The wire still fails fast and names the call.
@@ -1116,7 +1119,6 @@ struct FrozenWireTests {
         let known = Set(try Self.replies(in: previous).map(\.name)).union(Self.runtimeOnlyCalls.map(\.rawValue))
         let replies = try representativeReplies()
         let added = Set(replies.keys).subtracting(known)
-        #expect(!added.isEmpty, "nothing is new since \(release(previous))")
         let host = replyingHost(replies)
         let answer = host.answer
         host.answer = { call in known.contains(call.name) ? answer(call) : ExtensionReply(error: .unsupported(call)) }

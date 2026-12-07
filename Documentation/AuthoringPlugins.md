@@ -617,3 +617,12 @@ final class IssueWidget: Work42HostBrowserWidget {
   pairs them in arrival order. Work42 activates one scene per extension process at a time and configures the next only
   after the previous `scene.attach` replied; from 3.8.0 that reply comes once the scene's view has met its connection.
   Two scenes activated at once are logged (and stop debug builds) instead of silently crossing.
+
+## Pill content (SDK 4.0.0)
+
+Return content from `makePillView(services:)` and use `WidgetPillMetadata(title:icon:)`
+for its display metadata. The host owns the glass surface and measures the content;
+extension scenes send their measured size over the scene channel. Keep the content
+layout, but remove `preferredSize`, `initialSize`, `birthSize` and
+`.reportsPillAccessorySize()` when migrating from SDK 3.x. Rebuild the plugin with
+SDK 4.0.0 so its stamped `sdk_version` matches the host’s major version.

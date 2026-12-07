@@ -8,6 +8,7 @@ Work42 SDK compatibility covers the plugin-facing contracts in
 Supported contracts include:
 
 - `Work42Widget`, `Work42WidgetPill`, and `Work42WidgetBackground`
+- `WidgetPillMetadata(title:icon:)`: display metadata only; pill sizes are measured by the host or extension scene (4.0.0)
 - `SessionServices` and its storage, artifact, command, activity, and tool services
   (`WidgetToolService` calls every Work42 tool in-process; plugin calls are not stage-gated and `session`
   targets another session)

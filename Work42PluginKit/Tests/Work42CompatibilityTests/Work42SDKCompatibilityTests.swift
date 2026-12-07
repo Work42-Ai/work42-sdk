@@ -4,12 +4,12 @@ import Work42UI
 
 @Suite("Work42 SDK compatibility")
 struct Work42SDKCompatibilityTests {
-    @Test("the release is canonical and the probe answers 3")
+    @Test("the release is canonical and the probe answers 4")
     func canonicalCompatibility() {
-        #expect(Work42SDKCompatibility.version == "3.9.0")
+        #expect(Work42SDKCompatibility.version == "4.0.0")
         #expect(WidgetSDK.version == Work42SDKCompatibility.version)
-        #expect(Work42SDKCompatibility.versionProbeValue == 3)
-        #expect(Work42SDKCompatibility.requiredMajor(Work42SDKCompatibility.version) == 3)
+        #expect(Work42SDKCompatibility.versionProbeValue == 4)
+        #expect(Work42SDKCompatibility.requiredMajor(Work42SDKCompatibility.version) == 4)
     }
 
     @Test("this host accepts a plugin built with its own release")
@@ -19,6 +19,9 @@ struct Work42SDKCompatibilityTests {
 
     /// Plugin SDK, host SDK, and whether the host accepts the plugin: the same major, host at or above the plugin.
     @Test("accepts follows the same-major, host-at-or-above rule", arguments: [
+        ("4.0.0", "4.0.0", true),
+        ("3.9.0", "4.0.0", false),
+        ("4.0.0", "3.9.0", false),
         ("3.0.0", "3.0.0", true),
         ("3.0.1", "3.0.0", false),
         ("3.0.0", "3.0.1", true),

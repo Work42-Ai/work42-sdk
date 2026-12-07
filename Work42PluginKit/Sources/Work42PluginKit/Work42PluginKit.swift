@@ -81,7 +81,7 @@ public enum WidgetSDK {
     /// Semantic release of the public SDK used to compile the plugin.
     nonisolated public static var version: String { Work42SDKCompatibility.version }
 
-    /// What the version-probe symbols return: always 3 in SDK 3.x.
+    /// What the version-probe symbols return: always 4 in SDK 4.x.
     ///
     /// Before 3.0 this was an ABI generation counter that every SDK change to a stored layout or initializer
     /// bumped, forcing every plugin author to rebuild at once (its history, v2 to v17, is in `CHANGELOG.md`).

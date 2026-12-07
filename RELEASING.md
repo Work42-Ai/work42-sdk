@@ -5,8 +5,10 @@ plugin's (`Work42SDKCompatibility.accepts`). Three things keep that promise, and
 
 ## 1. Bump the version
 
-Set `Work42SDKCompatibility.version` and the app's `SDK_VERSION` to the new release. Update `CHANGELOG.md`. A removed or
-changed public declaration is a major version.
+Set `Work42SDKCompatibility.version` and the app repository’s root `SDK_VERSION` to the new release. Update `CHANGELOG.md`. A removed or
+changed public declaration is a major version. On a major bump, advance `versionProbeValue` to the new major too.
+Update source plugin manifests and rebuild their native code; do not relabel an existing binary.
+Built-in release pins change only after the corresponding plugin releases (and artifact hashes) exist.
 
 ## 2. Freeze the public API
 
