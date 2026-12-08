@@ -975,8 +975,9 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
     ///   - items: The whole conversation, oldest first. Pass all of it; the view windows it.
     ///   - pageSize: Items laid out initially and added by each automatic load.
     ///   - resetKey: Changing it (a different session) resets to the newest page at the bottom.
-    ///   - scrollToBottomTrigger: Bump to pin and animate to the newest item (the user sent a
-    ///     message, a turn finished). It also trims the window back to one page.
+    ///   - scrollToBottomTrigger: Bump to follow to the newest item (the user sent a message, a turn
+    ///     finished). Only a reader at the bottom is moved: one who scrolled away keeps their place and
+    ///     gets the Latest pill. It also trims the window back to one page.
     ///   - rowSpacing: Space between rows.
     ///   - runSpacing: Tighter space between consecutive items of one actor; nil keeps `rowSpacing`.
     ///   - labels: `.automatic` (labels from three actors, never mine) or `.always` (every run, mine too).
@@ -1443,9 +1444,11 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
             }
             // ONE scroll intent per update (WOR-1001). A send moves the new turn to the top with one animated scroll; a finished
             // turn (the trigger alone) returns to the bottom. A typed send bumps both in the same update: the turn wins, and the
-            // bottom scroll is not made.
+            // bottom scroll is not made. Both only when the reader is at the bottom (WOR-1068): one who scrolled away to read
+            // keeps their place, and the Latest pill is how they come back.
             .onChange(of: ScrollSignal(trigger: scrollToBottomTrigger, latestTurn: latestTurn, room: bottomRoom, reset: resetKey)) { old, new in
                 if new.reset == old.reset, new.latestTurn != nil, new.latestTurn != old.latestTurn, hasLatestTurn {
+                    guard isPinnedToBottom else { return }
                     isPinnedToBottom = true
                     heldCount = nil
                     seenCount = items.count
@@ -1465,26 +1468,14 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                     }
                     return
                 }
-                guard new.trigger != old.trigger else { return }
-                let wasPinned = isPinnedToBottom
-                isPinnedToBottom = true
+                guard new.trigger != old.trigger, isPinnedToBottom else { return }
                 heldCount = nil
                 seenCount = items.count
-                if wasPinned {
-                    // Already at the bottom (a send, a finished turn): the bottom anchor and the pinned follow
-                    // carry the new content. An animated scroll of our own fought them every frame, and an
-                    // immediate trim re-laid out the whole window while the new row appeared (WOR-558).
-                    scrollToBottom(proxy, animated: false)
-                    scheduleTrim()
-                    return
-                }
-                // Order matters (a chat bug fixed the hard way): scroll to the bottom of the CURRENT,
-                // not-yet-trimmed content first, THEN trim the window. Dropping rows above the
-                // viewport once we are at the bottom is invisible; trimming before or together with
-                // the animated scroll races the content shrink's offset clamping against the scroll
-                // and can land away from the bottom.
-                scrollToBottom(proxy, animated: true)
-                trimWindow()
+                // At the bottom (a finished turn): the bottom anchor and the pinned follow carry the new content. An animated
+                // scroll of our own fought them every frame, and an immediate trim re-laid out the whole window while the new
+                // row appeared (WOR-558).
+                scrollToBottom(proxy, animated: false)
+                scheduleTrim()
             }
             // A turn can finish while the app is in the background, where the scroll cannot apply.
             // Re-pin on return, but only when already pinned so a deliberate scroll-up is kept.
