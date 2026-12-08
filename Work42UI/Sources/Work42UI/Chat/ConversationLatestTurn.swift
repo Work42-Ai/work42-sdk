@@ -36,6 +36,38 @@ struct ConversationLatestTurnReader<Content: View>: View {
     var body: some View { build(latestTurn) }
 }
 
+// MARK: The rows kept in view above the latest turn (WOR-1064)
+
+private struct ConversationLatestTurnContextKey: EnvironmentKey {
+    static var defaultValue: AnyHashable? { nil }
+}
+
+extension EnvironmentValues {
+    var conversationLatestTurnContext: AnyHashable? {
+        get { self[ConversationLatestTurnContextKey.self] }
+        set { self[ConversationLatestTurnContextKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Tells a `ConversationView` inside this view which earlier item (the item's `id`) is the first of the rows to keep in view above
+    /// the latest turn: a send scrolls to it instead of to the viewer's own message, so the messages before the new one stay visible.
+    /// Only meaningful with `conversationLatestTurn`; the rows from it up to the latest turn stay in view as far as 40% of the view's
+    /// height allows (a taller stretch shows its last part). Nil (the default), or an item that is not before the latest turn, scrolls
+    /// to the latest message itself, as before.
+    public func conversationLatestTurnContext(_ id: AnyHashable?) -> some View {
+        environment(\.conversationLatestTurnContext, id)
+    }
+}
+
+/// Reads the context environment value and hands it to `build`.
+struct ConversationLatestTurnContextReader<Content: View>: View {
+    @Environment(\.conversationLatestTurnContext) private var context
+    let build: (AnyHashable?) -> Content
+
+    var body: some View { build(context) }
+}
+
 /// The geometry of the latest turn's container.
 public nonisolated enum ConversationLatestTurn {
 
@@ -43,6 +75,10 @@ public nonisolated enum ConversationLatestTurn {
     /// anchor's edge, so the two resting positions (the latest message at the top, and the bottom) are the same only if the padding
     /// is left out. It stays below the fold, reachable by scrolling 18 pt further.
     static let bottomInset: CGFloat = 6
+
+    /// How much of the view the rows kept above the latest turn may take: the new message's first line sits no lower than this
+    /// fraction of the view's height.
+    static let contextFraction: CGFloat = 0.4
 
     /// The container's minimum height for a viewport `viewportHeight` tall. With the latest message scrolled to the top of the view,
     /// the container and the anchor under it then end exactly at the view's bottom edge, so the view counts as at the bottom (the

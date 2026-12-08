@@ -1181,7 +1181,11 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
     public var body: some View {
         ConversationLoadMoreReader { loadMore in
             ConversationLatestTurnReader { latestTurn in
-                ConversationBottomRoomReader { room in content(loadMore: loadMore, latestTurn: latestTurn, bottomRoom: room) }
+                ConversationLatestTurnContextReader { context in
+                    ConversationBottomRoomReader { room in
+                        content(loadMore: loadMore, latestTurn: latestTurn, context: context, bottomRoom: room)
+                    }
+                }
             }
         }
     }
@@ -1212,7 +1216,9 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
         .transition(.identity)
     }
 
-    private func content(loadMore: ConversationLoadMore?, latestTurn: AnyHashable?, bottomRoom: CGFloat) -> some View {
+    private func content(
+        loadMore: ConversationLoadMore?, latestTurn: AnyHashable?, context: AnyHashable?, bottomRoom: CGFloat
+    ) -> some View {
         // Kept for the paging methods, which are not passed it.
         metrics.loadMore = loadMore
         let shown = shownCount
@@ -1228,6 +1234,12 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
         let latestStart = ConversationLatestTurn.start(of: latestTurn, in: rowKeys.map(\.id))
         let hasLatestTurn = latestStart != nil
         let latestRowIndex = latestStart.map { rowKeys[$0].index }
+        // The rows kept in view above the latest turn start here: a context row only counts when it is rendered and before the turn.
+        let contextRowIndex: Int? = {
+            guard let latestRowIndex, let at = ConversationLatestTurn.start(of: context, in: rowKeys.map(\.id)) else { return nil }
+            let index = rowKeys[at].index
+            return index < latestRowIndex ? index : nil
+        }()
 
         return ScrollViewReader { proxy in
             ScrollView {
@@ -1284,13 +1296,15 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                     ConversationStack(
                         latestMinHeight: hasLatestTurn
                             ? ConversationLatestTurn.minHeight(viewportHeight: viewportHeight, bottomRoom: bottomRoom) : nil,
-                        bottomRoom: bottomRoom
+                        bottomRoom: bottomRoom,
+                        maxContext: viewportHeight * ConversationLatestTurn.contextFraction
                     ) {
                         ForEach(rowKeys, id: \.id) { key in
                             VStack(alignment: .leading, spacing: 0) {
                                 rowView(key, layout: layout, windowStart: windowStart)
                             }
-                            .conversationStackRole(key.index == latestRowIndex ? .latestStart : .row)
+                            .conversationStackRole(
+                                key.index == latestRowIndex ? .latestStart : key.index == contextRowIndex ? .contextStart : .row)
                         }
                         VStack(alignment: .leading, spacing: 0) { footer() }
                             .conversationStackRole(.footer)
