@@ -25,14 +25,14 @@ public nonisolated final class VoiceBands: @unchecked Sendable {
         /// Seconds for a band to fall most of the way back to rest.
         public var fall = 0.150
         /// Seconds for a band's remembered peak to fade by 63%. Long, so a pause does not make the next word read as full volume.
-        public var peakDecay = 10.0
+        public var peakDecay = 3.0
         /// The weakest peak (as a sound's amplitude, 1 = full scale) a band is measured against: below it a band reads near rest. Low
         /// enough for a quiet microphone: a band's amplitude is the root of its bins' power, a small share of the waveform's peak, and a
         /// USB microphone's speech peaks a few thousandths (WOR-1076: at 0.004 such a voice never lifted the orb).
         public var floor = 0.0005
         /// A band is never measured against less than this share of the loudest band's peak. 1 is one shared reference for every band, so
         /// pitch shows; 0.2 judged each band mostly by its own peak.
-        public var relativeFloor = 1.0
+        public var relativeFloor = 0.5
         /// Boost of the highest band over the lowest, in dB, growing from band to band: a voice has far less energy up high.
         public var tiltDB = 12.0
         /// Shapes the level: above 1 keeps quiet bands lower and makes peaks crisper.
@@ -40,7 +40,7 @@ public nonisolated final class VoiceBands: @unchecked Sendable {
         /// Rounds the top of the level (`tanh`), so ordinary speech does not reach the ceiling. 0 is linear.
         public var kneeGain = 1.2
         /// The most a band can reach, 0 to 1.
-        public var ceiling = 0.75
+        public var ceiling = 1.0
 
         public init() {}
     }

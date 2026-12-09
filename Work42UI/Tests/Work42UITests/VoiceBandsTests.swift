@@ -62,10 +62,13 @@ struct VoiceBandsTests {
         return time
     }
 
-    @Test func theDefaultsAreTheValuesApprovedInTheOrbLab() {
+    // The lab's values, then adjusted on a recording of a real (quiet) microphone, where a 10 s shared peak and a 0.75 ceiling left
+    // speech at a third of full height after the first loud word (WOR-1076): peak memory 3 s, relative floor 0.5, ceiling 1, floor 0.0005.
+    @Test func theDefaultsAreTheValuesTunedOnARealMicrophone() {
         let tuning = VoiceBands.Tuning()
-        #expect(tuning.rise == 0.12 && tuning.fall == 0.15 && tuning.peakDecay == 10 && tuning.curve == 1.3)
-        #expect(tuning.relativeFloor == 1.0 && tuning.tiltDB == 12 && tuning.kneeGain == 1.2 && tuning.ceiling == 0.75)
+        #expect(tuning.rise == 0.12 && tuning.fall == 0.15 && tuning.peakDecay == 3 && tuning.curve == 1.3)
+        #expect(tuning.relativeFloor == 0.5 && tuning.tiltDB == 12 && tuning.kneeGain == 1.2 && tuning.ceiling == 1.0)
+        #expect(tuning.floor == 0.0005)
     }
 
     @Test func aLowSoundLiftsTheLowRibbonsOnly() {
