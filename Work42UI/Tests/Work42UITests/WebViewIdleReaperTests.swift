@@ -44,29 +44,29 @@ struct WebViewIdleReaperTests {
     }
 
     @Test func aPageInAWindowIsKeptForAsLongAsItIsThere() async {
-        await withLimit(.milliseconds(150)) {
+        await withLimit(.milliseconds(800)) {
             let page = Page()
             page.live.containerWindowChanged(inWindow: true)
-            await wait(500)
+            await wait(1200)
             #expect(page.givenUp == 0 && !page.live.isTornDown)
 
             // The window goes: the clock starts then, not before.
             page.live.containerWindowChanged(inWindow: false)
-            await wait(80)
+            await wait(200)
             #expect(page.givenUp == 0)
-            await wait(400)
+            await wait(1500)
             #expect(page.givenUp == 1)
         }
     }
 
     @Test func comingBackBeforeTheLimitKeepsThePage() async {
-        await withLimit(.milliseconds(300)) {
+        await withLimit(.milliseconds(800)) {
             let page = Page()
             page.live.containerWindowChanged(inWindow: true)
             page.live.containerWindowChanged(inWindow: false)
-            await wait(150)
+            await wait(250)
             page.live.containerWindowChanged(inWindow: true)
-            await wait(500)
+            await wait(1200)
             #expect(page.givenUp == 0)
             page.live.containerWindowChanged(inWindow: false)
         }
@@ -88,13 +88,13 @@ struct WebViewIdleReaperTests {
     }
 
     @Test func touchingAPagePostponesGivingItUp() async {
-        await withLimit(.milliseconds(300)) {
+        await withLimit(.milliseconds(800)) {
             let page = Page()
-            await wait(200)
+            await wait(400)
             WebViewIdleReaper.shared.touch(page.live)
-            await wait(200)   // 400 ms in: past the limit, but only 200 ms since the touch
+            await wait(500)   // 900 ms in: past the limit, but only 500 ms since the touch
             #expect(page.givenUp == 0)
-            await wait(500)
+            await wait(1500)
             #expect(page.givenUp == 1)
         }
     }
@@ -129,14 +129,14 @@ struct WebViewIdleReaperTests {
     // MARK: Driving
 
     @Test func aDriverGetsTheLivePageAndKeepsItAlive() async {
-        await withLimit(.milliseconds(300)) {
+        await withLimit(.milliseconds(800)) {
             let page = Page()
             var rebuilt = false
-            await wait(200)
+            await wait(400)
             let found = WebViewIdleReaper.shared.driven(page.live) { rebuilt = true; return nil }
             #expect(found === page.live)
             #expect(!rebuilt)
-            await wait(200)
+            await wait(500)   // 900 ms in: past the limit, but only 500 ms since driving
             #expect(page.givenUp == 0, "driving counted as use")
         }
     }

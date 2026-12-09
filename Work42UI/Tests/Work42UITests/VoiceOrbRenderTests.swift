@@ -18,7 +18,7 @@ struct VoiceOrbRenderTests {
         let mixer = WaveMixer()
         let targets = WavePalette.targets(for: phase, theme: theme, agent: agent, environment: environment)
         let follows = phase == .listening || phase == .speaking
-        let energy = phase == .unavailable ? 0 : phase == .thinking ? 0.3 : bands.reduce(0, +) / Double(bands.count)
+        let energy = phase == .unavailable ? 0 : phase == .thinking ? 0.3 : VoiceOrb.overallLevel(of: bands)
         var time = 1000.0
         for step in 0..<40 {
             time = 1000 + Double(step) * 0.05
@@ -149,6 +149,35 @@ struct VoiceOrbRenderTests {
         // About 0.45 s per time constant: settled well within five seconds, not instantly.
         #expect(time > 1 && time < 5)
         #expect(easer.advance(to: target, time: time + 1) == target)
+    }
+
+    @Test func theOverallLevelIsTheLoudestBandNotTheAverage() {
+        // Each ribbon follows its own pitch, so a voice lights a few bands: the average of twelve would be a fraction of its loudness.
+        var oneBand = [Double](repeating: 0, count: 12)
+        oneBand[2] = 0.6
+        #expect(VoiceOrb.overallLevel(of: oneBand) == 0.6)
+        #expect(oneBand.reduce(0, +) / 12 < 0.06, "the mean this replaces")
+
+        #expect(VoiceOrb.overallLevel(of: [Double](repeating: 0, count: 12)) == 0)
+        #expect(VoiceOrb.overallLevel(of: [0.2, 0.7, 0.4]) == 0.7)
+        #expect(VoiceOrb.overallLevel(of: []) == 0)
+        #expect(VoiceOrb.overallLevel(of: VoiceOrb.normalised([2, -1])) == 1, "clamped levels: the loudest is 1")
+    }
+
+    @Test func aVoiceInOneBandMovesTheOrbMoreNowThanTheAverageWouldHave() throws {
+        // The picture a single active band makes, drawn from the loudest band (what ships) and from the mean (what it replaced): the
+        // ink bends further and the glow is stronger with the loudest band, so the orb is no longer quiet for a voice in few bands.
+        let one = [0.0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        let silent = try render(.listening, bands: quiet)
+        let loudest = try render(.listening, bands: one)
+        let (mixer, _, time) = mixer(for: .listening, bands: one)
+        let meanFrame = VoiceOrbFrame(
+            time: time, energy: one.reduce(0, +) / 12, thinking: false, clock: mixer.clock, level: one.reduce(0, +) / 12,
+            weights: mixer.weights, colors: mixer.colors, bands: mixer.bands, size: size, inkStrength: 1, waves: WaveMixer.waves)
+        let mean = try pixels(VoiceOrbFrameView(frame: meanFrame))
+        let shipped = difference(silent, loudest, columns: 0...1)
+        let replaced = difference(silent, mean, columns: 0...1)
+        #expect(shipped > replaced, "drawn from the loudest band the orb changes by \(shipped); from the mean it changed by \(replaced)")
     }
 
     @Test func feedLevelsArePaddedAndClamped() {
