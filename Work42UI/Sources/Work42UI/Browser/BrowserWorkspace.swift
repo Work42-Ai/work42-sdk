@@ -27,13 +27,19 @@ public final class DefaultWebSectionLiveStore: WebSectionLiveStore {
     private var lives: [String: WebSectionLiveView] = [:]
     private var specs: [String: WebSectionSpec] = [:]
     private var adopted: Set<String> = []
+    /// Where each page `WebViewIdleReaper` gave up was, so the page built next time opens there.
+    private var resumeURLs: [String: URL] = [:]
 
     public init() {}
 
     public func liveView(for spec: WebSectionSpec, cacheKey: String) -> WebSectionLiveView {
         if let existing = lives[cacheKey], specs[cacheKey] == spec || adopted.contains(cacheKey) { return existing }
         lives[cacheKey]?.teardown()
-        let made = WebSectionView.makeLiveView(spec: spec)
+        // A page given up for being unseen comes back where it was, unless the spec itself changed meanwhile.
+        var built = spec
+        if let url = resumeURLs.removeValue(forKey: cacheKey), specs[cacheKey] == spec { built.url = url }
+        let made = WebSectionView.makeLiveView(spec: built)
+        made.onIdleUnload = { [weak self] live in self?.giveUp(live, cacheKey: cacheKey) }
         lives[cacheKey] = made
         specs[cacheKey] = spec
         return made
@@ -42,9 +48,11 @@ public final class DefaultWebSectionLiveStore: WebSectionLiveStore {
     public func adopt(_ webView: WKWebView, spec: WebSectionSpec, cacheKey: String) -> WebSectionLiveView {
         lives[cacheKey]?.teardown()
         let made = WebSectionView.makeLiveView(adopting: webView, spec: spec)
+        made.isAdopted = true
         lives[cacheKey] = made
         specs[cacheKey] = spec
         adopted.insert(cacheKey)
+        resumeURLs[cacheKey] = nil
         return made
     }
 
@@ -53,6 +61,16 @@ public final class DefaultWebSectionLiveStore: WebSectionLiveStore {
         lives[cacheKey] = nil
         specs[cacheKey] = nil
         adopted.remove(cacheKey)
+        resumeURLs[cacheKey] = nil
+    }
+
+    /// `WebViewIdleReaper` is giving the page up: its address is kept (and its spec, so the next request builds it again), the web
+    /// view and the process behind it go.
+    private func giveUp(_ live: WebSectionLiveView, cacheKey: String) {
+        guard lives[cacheKey] === live else { return }
+        resumeURLs[cacheKey] = live.resumeURL
+        live.teardown()
+        lives[cacheKey] = nil
     }
 }
 

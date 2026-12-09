@@ -198,6 +198,17 @@ public final class OverscrollPassthroughWebView: PolicyWebView {
         return true
     }
 
+    /// Starts the held load now, window or not, for a driver (an agent, a device) acting on a page nobody shows: the page is rebuilt
+    /// after `WebViewIdleReaper` gave it up and the driver is not waiting for a window that will not come. A page that loaded detached
+    /// may paint nothing; its DOM can be read and driven all the same, and it is redrawn when it gets a window
+    /// (`viewDidMoveToWindow`). Nothing happens when no load is held.
+    func replayDeferredLoadForDriving() {
+        guard window == nil, let request = deferredLoad else { return }
+        deferredLoad = nil
+        Self.loadLog.notice("held load started for a driver: no window (\(request.url?.host ?? "no host", privacy: .public))")
+        super.load(request)
+    }
+
     // MARK: scrollWheel override
 
     public override func scrollWheel(with event: NSEvent) {
@@ -447,6 +458,7 @@ public final class OverscrollPassthroughWebView: PolicyWebView {
     var hasDeferredLoad: Bool { false }
     var hierarchyDescription: String { "iOS web view" }
     func replayDeferredLoadIfAttached() -> Bool { false }
+    func replayDeferredLoadForDriving() {}
 }
 
 @MainActor
