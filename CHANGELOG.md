@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.1 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 4.0.0).
+
+- `conversationLatestTurnContext`: on a send, the messages before the new one stay in view above it, up to a share of the view.
+- A send and a finished reply scroll a `ConversationView` only when the reader is at the bottom; a reader who scrolled away keeps their place and gets the Latest pill.
+
 ## 4.0.0 (unreleased)
 
 - Removed: pill sizing API (initialSize, birthSize, reportsPillAccessorySize, WidgetPillMetadata.preferredSize); the pill measures content itself.
