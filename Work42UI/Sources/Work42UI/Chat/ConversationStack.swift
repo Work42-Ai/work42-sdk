@@ -16,9 +16,11 @@ nonisolated enum ConversationStackRole: Equatable {
     case row
     /// The row that starts the latest turn.
     case latestStart
+    /// The first of the rows kept in view above the latest turn (WOR-1064): a row like any other, but the anchor goes to its top.
+    case contextStart
     /// The host's footer.
     case footer
-    /// A zero-height marker the scroll proxy targets, placed at the top of the latest turn.
+    /// A zero-height marker the scroll proxy targets, placed at the top of the latest turn (or of its context rows).
     case anchor
 }
 
@@ -43,28 +45,39 @@ nonisolated enum ConversationStackPlan {
     }
 
     /// Stacks `parts` top to bottom. With a `latestMinHeight` and a `.latestStart` among them, the latest turn runs from that row to
-    /// the end of the `.footer` (or the last part), and `max(0, latestMinHeight - its height)` of empty space is added after it. The
-    /// `.anchor` takes the top of the latest turn (or the end, when there is none) and no height.
+    /// the end of the `.footer` (or the last part), and empty space is added after it so that everything from the anchor to the end
+    /// is `latestMinHeight` tall (0 when it already is). The `.anchor` takes the top of the latest turn (or the end, when there is none)
+    /// and no height; with a `.contextStart` row above the latest turn it takes the top of that row instead, but no more than
+    /// `maxContext` above the latest turn (it then sits inside the row, which shows its last part), so the rows between stay in view
+    /// when the view scrolls to the anchor. `maxContext` 0 puts the anchor at the latest turn, as before.
     /// `bottomRoom` is more empty space after all of it (the host's reserved room), on top of the latest turn's room.
     static func place(
-        parts: [(role: ConversationStackRole, height: CGFloat)], latestMinHeight: CGFloat?, bottomRoom: CGFloat = 0
+        parts: [(role: ConversationStackRole, height: CGFloat)], latestMinHeight: CGFloat?, bottomRoom: CGFloat = 0,
+        maxContext: CGFloat = 0
     ) -> Placement {
         var tops = [CGFloat](repeating: 0, count: parts.count)
         var y: CGFloat = 0
         var latestTop: CGFloat?
         var latestEnd: CGFloat?
+        var contextTop: CGFloat?
         for (index, part) in parts.enumerated() {
             if part.role == .anchor { continue }
             tops[index] = y
             if part.role == .latestStart { latestTop = y }
+            if part.role == .contextStart, latestTop == nil { contextTop = y }
             y += part.height
             if part.role == .footer || latestTop != nil { latestEnd = y }
         }
-        var room: CGFloat = 0
-        if let latestMinHeight, let latestTop, let latestEnd {
-            room = max(0, latestMinHeight - (latestEnd - latestTop))
+        // Where the view scrolls to: the context rows' top, kept within `maxContext` of the latest turn.
+        var anchorTop = latestTop
+        if let latestTop, let contextTop, contextTop < latestTop {
+            anchorTop = max(contextTop, latestTop - max(0, maxContext))
         }
-        for (index, part) in parts.enumerated() where part.role == .anchor { tops[index] = latestTop ?? y }
+        var room: CGFloat = 0
+        if let latestMinHeight, let anchorTop, let latestEnd {
+            room = max(0, latestMinHeight - (latestEnd - anchorTop))
+        }
+        for (index, part) in parts.enumerated() where part.role == .anchor { tops[index] = anchorTop ?? y }
         return Placement(tops: tops, totalHeight: y + room + max(0, bottomRoom), room: room)
     }
 }
@@ -74,6 +87,8 @@ struct ConversationStack: Layout {
     var latestMinHeight: CGFloat?
     /// Room the host reserved below everything.
     var bottomRoom: CGFloat = 0
+    /// How far above the latest turn the anchor may sit, to keep the context rows in view (0: at the latest turn).
+    var maxContext: CGFloat = 0
 
     private func parts(_ subviews: Subviews, width: CGFloat?) -> (parts: [(role: ConversationStackRole, height: CGFloat)], width: CGFloat) {
         var widest: CGFloat = 0
@@ -88,13 +103,15 @@ struct ConversationStack: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let measured = parts(subviews, width: proposal.width)
-        let plan = ConversationStackPlan.place(parts: measured.parts, latestMinHeight: latestMinHeight, bottomRoom: bottomRoom)
+        let plan = ConversationStackPlan.place(
+            parts: measured.parts, latestMinHeight: latestMinHeight, bottomRoom: bottomRoom, maxContext: maxContext)
         return CGSize(width: measured.width, height: plan.totalHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let measured = parts(subviews, width: bounds.width)
-        let plan = ConversationStackPlan.place(parts: measured.parts, latestMinHeight: latestMinHeight, bottomRoom: bottomRoom)
+        let plan = ConversationStackPlan.place(
+            parts: measured.parts, latestMinHeight: latestMinHeight, bottomRoom: bottomRoom, maxContext: maxContext)
         for (index, subview) in subviews.enumerated() {
             subview.place(
                 at: CGPoint(x: bounds.minX, y: bounds.minY + plan.tops[index]), anchor: .topLeading,
