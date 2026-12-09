@@ -2,9 +2,9 @@ import SwiftUI
 import Testing
 @testable import Work42UI
 
-// WOR-1010: the orb is drawn off the main thread from a copied frame, and must look exactly as it did. `LegacyOrbDrawing` is the drawing
-// as it was before that change (the instance methods of `VoiceOrb`, verbatim, reading the mixer inside the canvas); each state is rendered
-// both ways from the same mixer state and the pixels compared.
+// WOR-1010: the orb is drawn off the main thread from a copied frame. WOR-1070 changed how it looks (each ribbon sits at its pitch,
+// the glows and edge lines are drawn in one blurred layer each), so these tests no longer compare it with the old drawing. They check
+// what the new drawing must do: every state draws, a voice changes the picture, and the picture says which pitch the voice has.
 @MainActor
 struct VoiceOrbRenderTests {
 
@@ -20,7 +20,7 @@ struct VoiceOrbRenderTests {
         let follows = phase == .listening || phase == .speaking
         let energy = phase == .unavailable ? 0 : phase == .thinking ? 0.3 : bands.reduce(0, +) / Double(bands.count)
         var time = 1000.0
-        for step in 0..<12 {
+        for step in 0..<40 {
             time = 1000 + Double(step) * 0.05
             mixer.advance(to: time, towards: targets, level: energy, thinking: phase == .thinking, bands: follows ? bands : nil,
                           snap: phase == .unavailable)
@@ -41,48 +41,94 @@ struct VoiceOrbRenderTests {
         return (data, width, height)
     }
 
-    private func compare(_ phase: VoiceOrbPhase, bands: [Double], inkStrength: Double = 1) throws {
+    private func render(_ phase: VoiceOrbPhase, bands: [Double], inkStrength: Double = 1) throws -> (data: [UInt8], width: Int, height: Int) {
         let (mixer, energy, time) = mixer(for: phase, bands: bands)
-        let old = LegacyOrbDrawing(phase: phase, mixer: mixer, size: size, inkStrength: inkStrength, time: time, energy: energy)
         let frame = VoiceOrbFrame(
             time: time, energy: energy, thinking: phase == .thinking, clock: mixer.clock, level: mixer.level,
             weights: mixer.weights, colors: mixer.colors, bands: mixer.bands, size: size, inkStrength: inkStrength,
             waves: WaveMixer.waves)
-        let before = try pixels(old.body)
-        let after = try pixels(VoiceOrbFrameView(frame: frame))
-        #expect(before.width == after.width && before.height == after.height)
-        // Something was drawn (a blank render would pass the comparison trivially).
-        #expect(before.data.contains { $0 != 0 })
-        var worst = 0, differing = 0
-        for index in before.data.indices {
-            let delta = abs(Int(before.data[index]) - Int(after.data[index]))
-            worst = max(worst, delta)
-            if delta > 0 { differing += 1 }
+        return try pixels(VoiceOrbFrameView(frame: frame))
+    }
+
+    /// How much two renders differ in the columns `columns` (a share of the width, 0 to 1): the summed absolute channel difference.
+    private func difference(_ a: (data: [UInt8], width: Int, height: Int), _ b: (data: [UInt8], width: Int, height: Int),
+                            columns: ClosedRange<Double>) -> Int {
+        let first = Int(columns.lowerBound * Double(a.width)), last = Int(columns.upperBound * Double(a.width))
+        var total = 0
+        for y in 0..<a.height {
+            for x in first..<last {
+                let index = (y * a.width + x) * 4
+                for channel in 0..<3 { total += abs(Int(a.data[index + channel]) - Int(b.data[index + channel])) }
+            }
         }
-        // Identical, but for the renderer's own rounding noise: one run of the silent state differed by 1 of 255 in 2 of 331 776 values
-        // between two renders of the same code, so the bar is "at most 1, in under 0.01 % of the values", not bit for bit.
-        #expect(worst <= 1 && differing * 10_000 < before.data.count, "\(phase): \(differing) channel values differ, by up to \(worst)")
+        return total
     }
 
-    /// The renderer's own noise floor: the same old drawing rendered twice.
-    @Test func theOldDrawingAgainstItselfInSilence() throws {
-        let (mixer, energy, time) = mixer(for: .listening, bands: quiet)
-        let old = LegacyOrbDrawing(phase: .listening, mixer: mixer, size: size, inkStrength: 1, time: time, energy: energy)
-        let a = try pixels(old.body)
-        let b = try pixels(old.body)
-        let differing = a.data.indices.filter { a.data[$0] != b.data[$0] }.count
-        #expect(differing == 0, "\(differing) channel values differ between two renders of the same view")
-    }
-
-    private let speech = [0.9, 0.7, 0.5, 0.8, 0.3, 0.2, 0.6, 0.1, 0.4, 0.05, 0.0, 0.35]
     private let quiet = Array(repeating: 0.0, count: 12)
+    private let speech = [0.9, 0.7, 0.5, 0.8, 0.3, 0.2, 0.6, 0.1, 0.4, 0.05, 0.0, 0.35]
+    private let deep = [0.75, 0.7, 0.6, 0.5, 0.15, 0, 0, 0, 0, 0, 0, 0]
+    private let bright = [0, 0, 0, 0, 0, 0, 0, 0.15, 0.5, 0.6, 0.7, 0.75]
 
-    @Test func listeningLooksTheSame() throws { try compare(.listening, bands: speech) }
-    @Test func listeningInSilenceLooksTheSame() throws { try compare(.listening, bands: quiet) }
-    @Test func speakingLooksTheSame() throws { try compare(.speaking, bands: speech) }
-    @Test func thinkingLooksTheSame() throws { try compare(.thinking, bands: quiet) }
-    @Test func unavailableLooksTheSame() throws { try compare(.unavailable, bands: quiet) }
-    @Test func lightInkLooksTheSame() throws { try compare(.listening, bands: speech, inkStrength: 0.12) }
+    @Test func everyStateDrawsSomething() throws {
+        for phase in VoiceOrbPhase.allCases {
+            let image = try render(phase, bands: phase == .listening || phase == .speaking ? speech : quiet)
+            #expect(image.data.contains { $0 != 0 }, "\(phase) rendered nothing")
+        }
+    }
+
+    @Test func lightInkStillDrawsTheRibbons() throws {
+        let image = try render(.listening, bands: speech, inkStrength: 0.12)
+        #expect(image.data.contains { $0 != 0 })
+    }
+
+    @Test func aVoiceChangesThePicture() throws {
+        let silent = try render(.listening, bands: quiet)
+        let speaking = try render(.listening, bands: speech)
+        #expect(difference(silent, speaking, columns: 0...1) > 0, "speech and silence rendered the same")
+    }
+
+    @Test func aDeepVoiceChangesTheLeftOfTheOrbMoreAndAHighVoiceTheRight() throws {
+        let silent = try render(.listening, bands: quiet)
+        let deepVoice = try render(.listening, bands: deep)
+        let brightVoice = try render(.listening, bands: bright)
+
+        let deepLeft = difference(silent, deepVoice, columns: 0...0.4), deepRight = difference(silent, deepVoice, columns: 0.6...1)
+        #expect(deepLeft > deepRight, "a deep voice: left \(deepLeft), right \(deepRight)")
+
+        let brightLeft = difference(silent, brightVoice, columns: 0...0.4), brightRight = difference(silent, brightVoice, columns: 0.6...1)
+        #expect(brightRight > brightLeft, "a high voice: left \(brightLeft), right \(brightRight)")
+    }
+
+    @Test func eachRibbonSitsWhereItsPitchIs() {
+        // The swells of ribbon `index` are centred on 0.1 + 0.8 * index / 11, drifting 0.07 either side.
+        let mixer = WaveMixer()
+        let frame = VoiceOrbFrame(
+            time: 0, energy: 0.5, thinking: false, clock: 3, level: 0.5, weights: Array(repeating: 1, count: 12),
+            colors: mixer.colors, bands: Array(repeating: 1, count: 12), size: size, inkStrength: 1, waves: WaveMixer.waves)
+        func points(_ index: Int, level: Double) -> [CGPoint] {
+            var out: [CGPoint] = []
+            VoiceOrbDrawing.ribbon(WaveMixer.waves[index], index: index, in: CGSize(width: 1000, height: 1000), frame: frame,
+                                   weight: 1, level: level).front.forEach { element in
+                switch element {
+                case .move(let point), .line(let point): out.append(point)
+                default: break
+                }
+            }
+            return out
+        }
+        /// Where along the lens (0 to 1) a ribbon lifts when its level goes from 0 to 1: the lift's centre of mass across the width.
+        func liftCentre(_ index: Int) -> Double {
+            let rest = points(index, level: 0), lifted = points(index, level: 1)
+            let lift = zip(rest, lifted).map { abs($0.y - $1.y) }
+            return zip(lifted, lift).reduce(0) { $0 + Double($1.0.x) * Double($1.1) } / 1000 / max(1e-9, Double(lift.reduce(0, +)))
+        }
+        // A ribbon spans the lens, so look at where it lifts: the lowest ribbon lifts left of the middle, the highest right of it.
+        #expect(liftCentre(0) < 0.4, "\(liftCentre(0))")
+        #expect(liftCentre(11) > 0.6, "\(liftCentre(11))")
+        #expect(liftCentre(0) < liftCentre(5) && liftCentre(5) < liftCentre(11))
+        #expect(VoiceOrbDrawing.steps == 60)
+        #expect(VoiceOrbDrawing.maxLift == 0.35)
+    }
 
     // MARK: The glass's tint stops easing once it is there
 
@@ -108,137 +154,5 @@ struct VoiceOrbRenderTests {
     @Test func feedLevelsArePaddedAndClamped() {
         #expect(VoiceOrb.normalised([2, -1]) == [1, 0] + Array(repeating: 0, count: 10))
         #expect(VoiceOrb.normalised(Array(repeating: 0.5, count: 20)).count == VoiceBands.bandCount)
-    }
-}
-
-/// The orb's inside as it was drawn before WOR-1010: immediate-mode canvases on the main thread, reading the mixer. The state is
-/// advanced by the test instead of inside the canvas (advancing is `WaveMixer`'s own logic, tested in `VoiceOrbPaletteTests`).
-@MainActor
-private struct LegacyOrbDrawing {
-    var phase: VoiceOrbPhase
-    var mixer: WaveMixer
-    var size: CGFloat
-    var inkStrength: Double
-    var time: Double
-    var energy: Double
-
-    var body: some View {
-        ZStack {
-            inkFade
-            ink(time: time, energy: energy)
-            band(time: time, energy: energy)
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-    }
-
-    private var inkColor: Color { .black }
-
-    private func curveY(_ progress: Double, time: Double, energy: Double, lane: Double = 0) -> Double {
-        let speed = phase == .thinking ? 0.7 : 1.9
-        let envelope = pow(sin(.pi * progress), 1.2)
-        let hump = -0.045 * envelope
-        let tilt = sin(time * 0.8) * 0.03 * (progress - 0.5) * 2 * envelope
-        let bend = sin(progress * .pi * 2 + time * speed + lane * 1.7) * (0.008 + energy * 0.11) * envelope
-        return 0.545 + hump + tilt + bend
-    }
-
-    private func curve(in canvasSize: CGSize, time: Double, energy: Double, lane: Double = 0, dy: Double = 0) -> Path {
-        var path = Path()
-        for step in 0...120 {
-            let progress = Double(step) / 120
-            let point = CGPoint(x: progress * canvasSize.width,
-                                y: (curveY(progress, time: time, energy: energy, lane: lane) + dy) * canvasSize.height)
-            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
-        }
-        return path
-    }
-
-    private var inkFade: some View {
-        Circle().fill(LinearGradient(stops: [
-            .init(color: inkColor.opacity(0.35 * inkStrength), location: 0.50),
-            .init(color: inkColor.opacity(0.10 * inkStrength), location: 0.66),
-            .init(color: .clear, location: 0.80)
-        ], startPoint: .top, endPoint: .bottom))
-    }
-
-    private func ink(time: Double, energy: Double) -> some View {
-        Canvas { context, canvasSize in
-            var area = curve(in: canvasSize, time: time, energy: energy)
-            area.addLine(to: CGPoint(x: canvasSize.width, y: -1))
-            area.addLine(to: CGPoint(x: 0, y: -1))
-            area.closeSubpath()
-            context.addFilter(.blur(radius: size * 0.006))
-            context.fill(area, with: .linearGradient(
-                Gradient(stops: [
-                    .init(color: inkColor.opacity(0.72 * inkStrength), location: 0),
-                    .init(color: inkColor.opacity(0.58 * inkStrength), location: 0.7),
-                    .init(color: inkColor.opacity(0.42 * inkStrength), location: 1)
-                ]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: canvasSize.height * 0.55)))
-        }
-    }
-
-    private func band(time: Double, energy: Double) -> some View {
-        Canvas { context, canvasSize in
-            for index in WaveMixer.waves.indices.sorted(by: { mixer.weights[$0] < mixer.weights[$1] }) {
-                let weight = mixer.weights[index]
-                guard weight > 0.01 else { continue }
-                let ribbon = ribbon(WaveMixer.waves[index], in: canvasSize, time: mixer.clock, curveTime: time, weight: weight,
-                                    level: mixer.bands[index])
-                let color = Color(mixer.colors[index])
-                context.drawLayer { glow in
-                    glow.addFilter(.blur(radius: size * (0.02 + 0.03 * mixer.level)))
-                    glow.fill(ribbon.body, with: .color(color.opacity(0.45 * weight)))
-                }
-                context.fill(ribbon.body, with: .color(color.opacity(0.28 * weight)))
-                context.drawLayer { line in
-                    line.addFilter(.blur(radius: size * 0.0025))
-                    line.stroke(ribbon.front, with: .color(color.opacity(min(1, 0.4 + 0.6 * weight))),
-                                lineWidth: size * (0.003 + 0.006 * weight))
-                    line.stroke(ribbon.back, with: .color(color.opacity(0.5 * weight)), lineWidth: size * 0.003)
-                }
-            }
-            let core = curve(in: canvasSize, time: time, energy: 0)
-            context.drawLayer { glow in
-                glow.addFilter(.blur(radius: size * 0.030))
-                glow.stroke(core, with: .color(Color(red: 1, green: 0.95, blue: 0.82).opacity(0.55)), lineWidth: size * 0.034)
-            }
-            context.drawLayer { line in
-                line.addFilter(.blur(radius: size * 0.005))
-                line.stroke(core, with: .color(.white.opacity(0.9 - 0.4 * mixer.level)), lineWidth: size * 0.010)
-            }
-        }
-    }
-
-    private func ribbon(_ wave: WaveMixer.Wave, in canvasSize: CGSize, time: Double, curveTime: Double,
-                        weight: Double, level: Double) -> (front: Path, back: Path, body: Path) {
-        let lift = (0.018 + level * 0.32) * (0.45 + 0.55 * weight)
-        let sway = 0.25 + 0.75 * level
-        let lobes = wave.lobes.map { lobe in
-            let breath = pow(0.5 + 0.5 * sin(time * lobe.breath + lobe.phase * 1.7), 2)
-            return (center: 0.5 + 0.36 * sin(time * lobe.drift + lobe.phase),
-                    width: lobe.width,
-                    height: lift * (1 - 0.7 * sway * (1 - breath)))
-        }
-        var front: [CGPoint] = [], back: [CGPoint] = []
-        for step in 0...120 {
-            let progress = Double(step) / 120
-            let envelope = pow(sin(.pi * progress), 1.6)
-            var height = 0.0
-            for lobe in lobes { height += lobe.height * exp(-pow((progress - lobe.center) / lobe.width, 2)) }
-            let twist = sin(progress * .pi * 2 * wave.frequency + time * wave.speed + wave.phase)
-            let middle = curveY(progress, time: curveTime, energy: 0) + wave.offset
-            let x = progress * canvasSize.width
-            front.append(CGPoint(x: x, y: (middle - height * envelope * twist) * canvasSize.height))
-            back.append(CGPoint(x: x, y: (middle + height * envelope * twist * 0.45) * canvasSize.height))
-        }
-        var frontPath = Path(), backPath = Path(), body = Path()
-        frontPath.addLines(front)
-        backPath.addLines(back)
-        body.addLines(front)
-        body.addLines(back.reversed())
-        body.closeSubpath()
-        return (frontPath, backPath, body)
     }
 }

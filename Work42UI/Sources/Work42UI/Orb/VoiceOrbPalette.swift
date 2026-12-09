@@ -94,16 +94,24 @@ final class WaveMixer {
     private(set) var level: Double = 0
     /// Each ribbon's own level: its band of the voice while listening or speaking, else the overall level on every ribbon.
     private(set) var bands: [Double] = Array(repeating: 0, count: 12)
+    /// Where the ribbons are heading while they follow the voice: the band levels, eased (`followSeconds`), before the breathing is added.
+    private var followed: [Double] = Array(repeating: 0, count: 12)
     /// The ribbons' own time: it runs slower while thinking, and eases between speeds instead of jumping.
     private(set) var clock: Double = 0
     private var rate: Double = 1
     private var lastTime: Double?
 
+    /// Seconds a ribbon takes to follow its band most of the way (an exponential ease, the value Yan approved in `VoiceOrbLab`). Slow
+    /// enough that speech after a pause grows into the ribbons instead of jumping into them.
+    static let followSeconds = 0.173
+    /// How much of each ribbon is a slow breathing motion that is always there while listening or speaking, so speech grows out of
+    /// movement and not out of stillness.
+    static let breathingFloor = 0.06
+
     /// Moves the state to `time`. `snap` goes straight to the targets (Reduce Motion, and the unavailable state, where the clock stops).
     ///
-    /// `bands` are the voice's twelve band levels (`VoiceBands`), already quick to rise and slow to fall: they are followed almost as
-    /// they come (a 25 ms ease only so a change of state does not pop), so each ribbon stays crisp. Without them every ribbon takes
-    /// the overall `level`, smoothed as always.
+    /// `bands` are the voice's twelve band levels (`VoiceBands`): each ribbon follows its own, eased over `followSeconds`, with a little
+    /// breathing (`breathingFloor`) added. Without them every ribbon takes the overall `level`, smoothed as always (thinking).
     func advance(
         to time: Double, towards targets: [WavePalette.Target], level target: Double, thinking: Bool, bands: [Double]? = nil,
         snap: Bool = false
@@ -118,12 +126,19 @@ final class WaveMixer {
         let rise = 1 - exp(-dt / 0.05), fall = 1 - exp(-dt / 0.28)
         level += (target - level) * (snap ? 1 : target > level ? rise : fall)
         if let follow = bands {
-            let quick = snap ? 1 : 1 - exp(-dt / 0.025)
+            let ease = snap ? 1 : 1 - exp(-dt / Self.followSeconds)
+            let floor = Self.breathingFloor
             for index in self.bands.indices {
-                self.bands[index] += ((index < follow.count ? follow[index] : 0) - self.bands[index]) * quick
+                followed[index] += ((index < follow.count ? follow[index] : 0) - followed[index]) * ease
+                // Reduce Motion and the unavailable state have no clock to breathe with: the level is shown as it is.
+                let breathing = snap ? 0 : floor * (0.55 + 0.45 * sin(clock * 1.4 + Double(index) * 0.9))
+                self.bands[index] = snap ? followed[index] : breathing + (1 - floor) * followed[index]
             }
         } else {
-            for index in self.bands.indices { self.bands[index] = level }
+            for index in self.bands.indices {
+                self.bands[index] = level
+                followed[index] = level
+            }
         }
 
         let ease = first ? 1 : Float(1 - exp(-dt / 0.45))

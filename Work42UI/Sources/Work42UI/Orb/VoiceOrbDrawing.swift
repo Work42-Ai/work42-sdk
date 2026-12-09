@@ -39,10 +39,16 @@ enum VoiceOrbDrawing {
         return 0.545 + hump + tilt + bend
     }
 
+    /// Points along each curve and ribbon edge, less one: 60 look the same at the orb's sizes as 120 did, for half the path work.
+    nonisolated static let steps = 60
+
+    /// How far a ribbon at full level lifts, as a fraction of the lens (approved in `VoiceOrbLab`).
+    nonisolated static let maxLift = 0.35
+
     nonisolated static func curve(in canvasSize: CGSize, frame: VoiceOrbFrame, energy: Double, lane: Double = 0, dy: Double = 0) -> Path {
         var path = Path()
-        for step in 0...120 {
-            let progress = Double(step) / 120
+        for step in 0...steps {
+            let progress = Double(step) / Double(steps)
             let point = CGPoint(x: progress * canvasSize.width,
                                 y: (curveY(progress, time: frame.time, energy: energy, lane: lane, thinking: frame.thinking) + dy)
                                     * canvasSize.height)
@@ -74,21 +80,28 @@ enum VoiceOrbDrawing {
     nonisolated static func band(_ context: inout GraphicsContext, _ canvasSize: CGSize, _ frame: VoiceOrbFrame) {
         let size = frame.size
         // Faint ones first, so the leading ribbons sit on top.
-        for index in frame.waves.indices.sorted(by: { frame.weights[$0] < frame.weights[$1] }) {
+        let ribbons = frame.waves.indices.sorted(by: { frame.weights[$0] < frame.weights[$1] }).compactMap { index -> (
+            index: Int, weight: Double, color: Color, path: (front: Path, back: Path, body: Path))? in
             let weight = frame.weights[index]
-            guard weight > 0.01 else { continue }
-            let ribbon = ribbon(frame.waves[index], in: canvasSize, frame: frame, weight: weight, level: frame.bands[index])
-            let color = Color(frame.colors[index])
-            context.drawLayer { glow in
-                glow.addFilter(.blur(radius: size * (0.02 + 0.03 * frame.level)))
-                glow.fill(ribbon.body, with: .color(color.opacity(0.45 * weight)))
+            guard weight > 0.01 else { return nil }
+            return (index, weight, Color(frame.colors[index]),
+                    ribbon(frame.waves[index], index: index, in: canvasSize, frame: frame, weight: weight, level: frame.bands[index]))
+        }
+        // Every glow in ONE blurred layer, then the bodies, then every edge line in ONE more: three blur passes for the band, not two per
+        // ribbon. The glow's radius is fixed and its strength follows the level through opacity, so nothing about it changes the cost.
+        context.drawLayer { glow in
+            glow.addFilter(.blur(radius: size * 0.035))
+            for ribbon in ribbons {
+                glow.fill(ribbon.path.body, with: .color(ribbon.color.opacity(0.45 * ribbon.weight * (0.7 + 0.3 * frame.bands[ribbon.index]))))
             }
-            context.fill(ribbon.body, with: .color(color.opacity(0.28 * weight)))
-            context.drawLayer { line in
-                line.addFilter(.blur(radius: size * 0.0025))
-                line.stroke(ribbon.front, with: .color(color.opacity(min(1, 0.4 + 0.6 * weight))),
-                            lineWidth: size * (0.003 + 0.006 * weight))
-                line.stroke(ribbon.back, with: .color(color.opacity(0.5 * weight)), lineWidth: size * 0.003)
+        }
+        for ribbon in ribbons { context.fill(ribbon.path.body, with: .color(ribbon.color.opacity(0.28 * ribbon.weight))) }
+        context.drawLayer { lines in
+            lines.addFilter(.blur(radius: size * 0.0025))
+            for ribbon in ribbons {
+                lines.stroke(ribbon.path.front, with: .color(ribbon.color.opacity(min(1, 0.4 + 0.6 * ribbon.weight))),
+                             lineWidth: size * (0.003 + 0.006 * ribbon.weight))
+                lines.stroke(ribbon.path.back, with: .color(ribbon.color.opacity(0.5 * ribbon.weight)), lineWidth: size * 0.003)
             }
         }
         let core = curve(in: canvasSize, frame: frame, energy: 0)
@@ -102,25 +115,27 @@ enum VoiceOrbDrawing {
         }
     }
 
-    /// One ribbon across the lens: its two edges and the body between them. Along the ribbon, three swells drift side to side; the
-    /// ribbon's own band of the voice (`level`) lifts them (up to about a third of the lens) and sets how much they grow and shrink on
-    /// their own, so a ribbon with nothing in its band is nearly flat and still. The ribbon twists as a sine travels along it, so its
-    /// edges cross and part.
-    nonisolated static func ribbon(_ wave: WaveMixer.Wave, in canvasSize: CGSize, frame: VoiceOrbFrame, weight: Double, level: Double)
-        -> (front: Path, back: Path, body: Path)
+    /// One ribbon across the lens: its two edges and the body between them. Along the ribbon, three swells sit where the ribbon's pitch
+    /// is (ribbon `index` follows band `index`: the lowest ribbon on the left, the highest on the right) and drift a little around it;
+    /// the ribbon's own band of the voice (`level`) lifts them (up to `maxLift` of the lens) and sets how much they grow and shrink on
+    /// their own, so a ribbon with nothing in its band is nearly flat. The ribbon twists as a sine travels along it, so its edges cross
+    /// and part.
+    nonisolated static func ribbon(_ wave: WaveMixer.Wave, index: Int, in canvasSize: CGSize, frame: VoiceOrbFrame, weight: Double,
+                                   level: Double) -> (front: Path, back: Path, body: Path)
     {
         let time = frame.clock
-        let lift = (0.018 + level * 0.32) * (0.45 + 0.55 * weight)
+        let lift = (0.018 + level * maxLift) * (0.45 + 0.55 * weight)
         let sway = 0.25 + 0.75 * level
+        let home = 0.1 + 0.8 * Double(index) / Double(max(1, VoiceBands.bandCount - 1))
         let lobes = wave.lobes.map { lobe in
             let breath = pow(0.5 + 0.5 * sin(time * lobe.breath + lobe.phase * 1.7), 2)
-            return (center: 0.5 + 0.36 * sin(time * lobe.drift + lobe.phase),
-                    width: lobe.width,
+            return (center: home + 0.07 * sin(time * lobe.drift + lobe.phase),
+                    width: lobe.width * 0.8,
                     height: lift * (1 - 0.7 * sway * (1 - breath)))
         }
         var front: [CGPoint] = [], back: [CGPoint] = []
-        for step in 0...120 {
-            let progress = Double(step) / 120
+        for step in 0...steps {
+            let progress = Double(step) / Double(steps)
             let envelope = pow(sin(.pi * progress), 1.6)
             var height = 0.0
             for lobe in lobes { height += lobe.height * exp(-pow((progress - lobe.center) / lobe.width, 2)) }
