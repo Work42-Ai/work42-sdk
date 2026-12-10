@@ -37,7 +37,7 @@ extension VoiceOrbDrawing {
         // The 42 floats like the idle waves while the agent thinks: the colour and the strings drift together.
         let drift = morph.floatTransform(in: canvasSize)
 
-        // The brand colour, as soft light inside the glass, under the strings.
+        // The brand colour, a solid fill painted as the spinner paints it, inside the glass and under the strings.
         var painter = context
         painter.concatenate(drift)
         OrbBrandPaint.draw(&painter, canvasSize, paint: morph.paintLap, erase: morph.eraseLap)
@@ -122,13 +122,9 @@ extension VoiceOrbDrawing {
         context.drawLayer { glow in
             glow.addFilter(.blur(radius: size * 0.035))
             for s in layered {
-                glow.fill(body(s), with: shading(s, 0.45 * s.weight * (0.7 + 0.3 * s.level)))
-                // While it is still the logo a string has no body to glow: it glows along its line instead, and fades out as it
-                // becomes a ribbon (so a finished ribbon is exactly the orb's).
-                let lineGlow = 0.5 * (1 - s.waviness)
-                if lineGlow > 0.001 {
-                    glow.stroke(edge(s.front), with: shading(s, lineGlow), style: StrokeStyle(lineWidth: size * 0.014, lineCap: .round, lineJoin: .round))
-                }
+                // While it is still the logo a string has no glow (the colour is a solid fill, as the spinner's): the glow comes in
+                // as it becomes a ribbon, so a finished ribbon is exactly the orb's.
+                glow.fill(body(s), with: shading(s, s.waviness * 0.45 * s.weight * (0.7 + 0.3 * s.level)))
             }
         }
         for s in layered { context.fill(body(s), with: shading(s, 0.28 * s.weight)) }

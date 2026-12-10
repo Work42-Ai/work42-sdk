@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.1 (unreleased)
+
+No API change (`scripts/api-baseline.sh check` passes against 4.1.0).
+
+- `VoiceOrb`'s thinking 42: the brand colour is a solid, crisp fill painted and erased the way the spinner paints it, with no glow, and the closed 42's strings have no glow either; a string's glow comes in as it becomes a ribbon again. Plugins that draw `VoiceOrb` get the new look.
+
 ## 4.1.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.0.1).

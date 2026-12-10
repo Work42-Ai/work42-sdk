@@ -84,33 +84,26 @@ nonisolated enum OrbBrandPaint {
         let lapPaint = paint * 0.5, lapErase = 0.5 + erase * 0.5
         func fill(_ pencils: [Pencil], glyph: Path, colours: [Color]) {
             let box = glyph.boundingRect
-            // The colour is light inside the glass, in the waves' own language (a ribbon's glow and its translucent body), not a solid
-            // sticker: a wide soft glow under, and the colour itself translucent with blurred edges.
-            for (blur, opacity) in [(canvas.width * 0.045, 0.55), (canvas.width * 0.011, 0.42)] {
-                context.drawLayer { outer in
-                    outer.opacity = opacity
-                    outer.addFilter(.blur(radius: blur))
-                    outer.drawLayer { layer in
-                        layer.clipToLayer { mask in
-                            for pencil in pencils {
-                                func local(_ window: (Double, Double), _ at: Double) -> Double {
-                                    let t = min(1, max(0, (at - window.0) / (window.1 - window.0)))
-                                    return pencil.violet ? violetEase(t) : t
-                                }
-                                let end = local(pencil.paint, lapPaint), start = local(pencil.erase, lapErase)
-                                guard end > start else { continue }
-                                let stroke = pencil.path.applying(transform).trimmedPath(from: start, to: end)
-                                mask.drawLayer { piece in
-                                    if let clip = pencil.clip { piece.clip(to: Path(clip.applying(transform))) }
-                                    piece.stroke(stroke, with: .color(.white),
-                                                 style: StrokeStyle(lineWidth: pencil.width * scale, lineCap: .butt, lineJoin: .round))
-                                }
-                            }
+            // The spinner's own look: a solid, crisp fill (no glow, no blur) painted into the logo's shapes.
+            context.drawLayer { layer in
+                layer.clipToLayer { mask in
+                    for pencil in pencils {
+                        func local(_ window: (Double, Double), _ at: Double) -> Double {
+                            let t = min(1, max(0, (at - window.0) / (window.1 - window.0)))
+                            return pencil.violet ? violetEase(t) : t
                         }
-                        layer.fill(glyph, with: .linearGradient(Gradient(colors: colours), startPoint: CGPoint(x: 0, y: box.minY),
-                                                               endPoint: CGPoint(x: 0, y: box.maxY)))
+                        let end = local(pencil.paint, lapPaint), start = local(pencil.erase, lapErase)
+                        guard end > start else { continue }
+                        let stroke = pencil.path.applying(transform).trimmedPath(from: start, to: end)
+                        mask.drawLayer { piece in
+                            if let clip = pencil.clip { piece.clip(to: Path(clip.applying(transform))) }
+                            piece.stroke(stroke, with: .color(.white),
+                                         style: StrokeStyle(lineWidth: pencil.width * scale, lineCap: .butt, lineJoin: .round))
+                        }
                     }
                 }
+                layer.fill(glyph, with: .linearGradient(Gradient(colors: colours), startPoint: CGPoint(x: 0, y: box.minY),
+                                                       endPoint: CGPoint(x: 0, y: box.maxY)))
             }
         }
         var four = path(OrbGlyph.four, transform)
