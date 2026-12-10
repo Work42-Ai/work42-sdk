@@ -60,7 +60,7 @@ struct VoiceOrbMorphTests {
         let machine = OrbMorphMachine()
         var time = 0.0
         _ = run(machine, .listening, seconds: 1, from: &time)
-        #expect(machine.phase == .waves && machine.snapshot == nil && machine.inkAmount == 1)
+        #expect(machine.phase == .waves && machine.snapshot == nil)
         _ = run(machine, .speaking, seconds: 1, from: &time)
         #expect(machine.phase == .waves && machine.waveSpeaking)
     }

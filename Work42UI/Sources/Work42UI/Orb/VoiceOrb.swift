@@ -87,7 +87,9 @@ public struct VoiceOrb: View {
                 VoiceOrbFrameView(frame: VoiceOrbFrame(
                     time: time, energy: level, thinking: false, clock: mixer.clock, level: mixer.level,
                     weights: mixer.weights, colors: mixer.colors, bands: mixer.bands, size: size,
-                    inkStrength: inkStrength * morph.inkAmount, waves: WaveMixer.waves, morph: morph.snapshot))
+                    // The ink dome and the glass under it stay exactly as they are through the whole move: only the strings and the core
+                    // line change.
+                    inkStrength: inkStrength, waves: WaveMixer.waves, morph: morph.snapshot))
             } else {
                 let energy = phase == .unavailable ? 0 : phase == .thinking ? 0.3 : level
                 // The state is advanced here, on the main thread; the canvases only draw the copy.

@@ -64,10 +64,13 @@ enum VoiceOrbDrawing {
     nonisolated static func ink(_ context: inout GraphicsContext, _ canvasSize: CGSize, _ frame: VoiceOrbFrame) {
         let inkColor = Color.black, inkStrength = frame.inkStrength
         var area = curve(in: canvasSize, frame: frame, energy: frame.energy)
-        area.addLine(to: CGPoint(x: canvasSize.width, y: -1))
-        area.addLine(to: CGPoint(x: 0, y: -1))
+        // Well past the ball on three sides, so the wide feather below has ink to blur from and the top never thins at the rim.
+        let pad = canvasSize.width * 0.3
+        area.addLine(to: CGPoint(x: canvasSize.width + pad, y: -pad))
+        area.addLine(to: CGPoint(x: -pad, y: -pad))
         area.closeSubpath()
-        context.addFilter(.blur(radius: frame.size * 0.006))
+        // The lower edge is feathered wide: the dark top melts into the glass below with no line where the ink ends.
+        context.addFilter(.blur(radius: frame.size * 0.07))
         context.fill(area, with: .linearGradient(
             Gradient(stops: [
                 .init(color: inkColor.opacity(0.72 * inkStrength), location: 0),
@@ -174,12 +177,13 @@ struct VoiceOrbFrameView: View {
     var body: some View {
         let frame = frame
         ZStack {
-            // Just under the band the ink thins out into the glass, so the lower half keeps the glass's own colour.
-            Circle().fill(LinearGradient(stops: [
-                .init(color: Color.black.opacity(0.35 * frame.inkStrength), location: 0.50),
-                .init(color: Color.black.opacity(0.10 * frame.inkStrength), location: 0.66),
-                .init(color: .clear, location: 0.80)
-            ], startPoint: .top, endPoint: .bottom))
+            // Under the band the ink thins out into the glass over a long run: mostly a straight line down with a slight curve at both
+            // ends (many stops of one smooth curve), so no line shows where the dark ends and the glass's own colour takes over.
+            Circle().fill(LinearGradient(stops: (0...16).map { step in
+                let x = Double(step) / 16
+                let fade = 1 - (0.65 * x + 0.35 * x * x * (3 - 2 * x))
+                return .init(color: Color.black.opacity(0.42 * frame.inkStrength * fade), location: 0.02 + 0.86 * x)
+            } + [.init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
             Canvas(rendersAsynchronously: true) { context, canvasSize in
                 VoiceOrbDrawing.ink(&context, canvasSize, frame)
             }

@@ -17,6 +17,10 @@ nonisolated enum OrbBrandPaint {
         let clip: CGRect?
     }
 
+    /// The brand's orange and violet as the strings carry them (the 4 is orange, the 2 violet).
+    static let orangeLight = Color.Resolved(red: 1.0, green: 0.62, blue: 0.26, opacity: 1)
+    static let violetLight = Color.Resolved(red: 0.64, green: 0.46, blue: 1.0, opacity: 1)
+
     private static func line(_ a: (Double, Double), _ b: (Double, Double)) -> Path {
         var p = Path()
         p.move(to: CGPoint(x: a.0, y: a.1))
@@ -80,30 +84,39 @@ nonisolated enum OrbBrandPaint {
         let lapPaint = paint * 0.5, lapErase = 0.5 + erase * 0.5
         func fill(_ pencils: [Pencil], glyph: Path, colours: [Color]) {
             let box = glyph.boundingRect
-            context.drawLayer { layer in
-                layer.clipToLayer { mask in
-                    for pencil in pencils {
-                        func local(_ window: (Double, Double), _ at: Double) -> Double {
-                            let t = min(1, max(0, (at - window.0) / (window.1 - window.0)))
-                            return pencil.violet ? violetEase(t) : t
+            // The colour is light inside the glass, in the waves' own language (a ribbon's glow and its translucent body), not a solid
+            // sticker: a wide soft glow under, and the colour itself translucent with blurred edges.
+            for (blur, opacity) in [(canvas.width * 0.045, 0.55), (canvas.width * 0.011, 0.42)] {
+                context.drawLayer { outer in
+                    outer.opacity = opacity
+                    outer.addFilter(.blur(radius: blur))
+                    outer.drawLayer { layer in
+                        layer.clipToLayer { mask in
+                            for pencil in pencils {
+                                func local(_ window: (Double, Double), _ at: Double) -> Double {
+                                    let t = min(1, max(0, (at - window.0) / (window.1 - window.0)))
+                                    return pencil.violet ? violetEase(t) : t
+                                }
+                                let end = local(pencil.paint, lapPaint), start = local(pencil.erase, lapErase)
+                                guard end > start else { continue }
+                                let stroke = pencil.path.applying(transform).trimmedPath(from: start, to: end)
+                                mask.drawLayer { piece in
+                                    if let clip = pencil.clip { piece.clip(to: Path(clip.applying(transform))) }
+                                    piece.stroke(stroke, with: .color(.white),
+                                                 style: StrokeStyle(lineWidth: pencil.width * scale, lineCap: .butt, lineJoin: .round))
+                                }
+                            }
                         }
-                        let end = local(pencil.paint, lapPaint), start = local(pencil.erase, lapErase)
-                        guard end > start else { continue }
-                        let stroke = pencil.path.applying(transform).trimmedPath(from: start, to: end)
-                        mask.drawLayer { piece in
-                            if let clip = pencil.clip { piece.clip(to: Path(clip.applying(transform))) }
-                            piece.stroke(stroke, with: .color(.white), style: StrokeStyle(lineWidth: pencil.width * scale, lineCap: .butt, lineJoin: .round))
-                        }
+                        layer.fill(glyph, with: .linearGradient(Gradient(colors: colours), startPoint: CGPoint(x: 0, y: box.minY),
+                                                               endPoint: CGPoint(x: 0, y: box.maxY)))
                     }
                 }
-                layer.fill(glyph, with: .linearGradient(Gradient(colors: colours), startPoint: CGPoint(x: 0, y: box.minY),
-                                                       endPoint: CGPoint(x: 0, y: box.maxY)))
             }
         }
         var four = path(OrbGlyph.four, transform)
-        fill(orange, glyph: four, colours: [Color(red: 0.94, green: 0.60, blue: 0.24), Color(red: 0.80, green: 0.44, blue: 0.14)])
+        fill(orange, glyph: four, colours: [Color(red: 1.0, green: 0.64, blue: 0.28), Color(red: 0.97, green: 0.52, blue: 0.20)])
         four = path(OrbGlyph.twoTop, transform)
         four.addPath(path(OrbGlyph.twoBottom, transform))
-        fill(violet, glyph: four, colours: [Color(red: 0.50, green: 0.28, blue: 0.95), Color(red: 0.40, green: 0.20, blue: 0.82)])
+        fill(violet, glyph: four, colours: [Color(red: 0.64, green: 0.46, blue: 1.0), Color(red: 0.52, green: 0.32, blue: 0.96)])
     }
 }

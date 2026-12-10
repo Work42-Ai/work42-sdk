@@ -22,11 +22,30 @@ nonisolated struct VoiceOrbMorph: Sendable, Equatable {
     /// The colour's paint lap and erase lap, 0 to 1 each (the spinner's).
     var paintLap = 1.0
     var eraseLap = 1.0
+    /// How much the closed 42 floats, 0 (at rest) to 1, and the clock of its drift in seconds. It floats like the idle waves while the
+    /// agent thinks, easing in as the strings close and out before they let go.
+    var float = 0.0
+    var floatClock = 0.0
+
+    /// The 42's drift, a slow movement of the whole mark about the middle of the ball: a drift, a slight turn and a slight swell, each on
+    /// its own period so it never repeats exactly. The identity at rest.
+    func floatTransform(in canvas: CGSize) -> CGAffineTransform {
+        guard float > 0.0001 else { return .identity }
+        let c = floatClock, e = float, size = canvas.width
+        let dx = e * size * 0.016 * (sin(c * 0.62) + 0.4 * sin(c * 1.13 + 1))
+        let dy = e * size * 0.020 * (sin(c * 0.81 + 0.7) + 0.35 * sin(c * 1.37))
+        let turn = e * 0.035 * sin(c * 0.47 + 2), grow = 1 + e * 0.018 * sin(c * 0.55 + 4)
+        let mid = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
+        return CGAffineTransform(translationX: -mid.x, y: -mid.y)
+            .concatenating(CGAffineTransform(scaleX: grow, y: grow))
+            .concatenating(CGAffineTransform(rotationAngle: turn))
+            .concatenating(CGAffineTransform(translationX: mid.x + dx, y: mid.y + dy))
+    }
 
     /// How much of the orb is back, 0 (the 42) to 1 (the waves).
     var waveAmount: Double { gathering ? 1 - unspool : unspool }
 
-    /// How much of the orb's ink and core line shows: they come back with the strings.
+    /// How much of the orb's bright core line shows: it comes back with the strings. (The ink dome and the glass never change.)
     var inkAmount: Double {
         let t = min(1, max(0, (waveAmount - 0.05) / 0.95))
         return t * t * (3 - 2 * t)
@@ -70,17 +89,35 @@ final class OrbMorphMachine {
         return t * t * t * (t * (t * 6 - 15) + 10)
     }
 
-    /// The morph to draw, or nil when the orb is just its waves.
-    var snapshot: VoiceOrbMorph? { phase == .waves ? nil : state }
+    /// The colour laps ease in and out with a cubic, so each rests at both ends (the lab's choice: it suits the soft, organic 42).
+    private static func lapCurve(_ v: Double) -> Double {
+        let x = min(1, max(0, v))
+        return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2
+    }
 
-    /// How much of the orb's ink and core line shows (1 when it is just the waves).
-    var inkAmount: Double { phase == .waves ? 1 : state.inkAmount }
+    private var floatEffect = 0.0
+    private var floatClock = 0.0
+
+    /// The morph to draw, or nil when the orb is just its waves.
+    var snapshot: VoiceOrbMorph? {
+        guard phase != .waves else { return nil }
+        var morph = state
+        morph.float = floatEffect
+        morph.floatClock = floatClock
+        return morph
+    }
 
     func advance(to time: Double, requested: OrbMorphTarget) {
         let dt = min(0.1, max(0, time - (last ?? time)))
         last = time
         if requested != .thinking { waveSpeaking = requested == .speaking }
         guard dt > 0 || phase == .waves else { return }
+        floatClock += dt
+        if phase == .thinking {
+            floatEffect = min(1, floatEffect + dt / 0.8)
+        } else if phase != .entering {
+            floatEffect = max(0, floatEffect - dt / 0.5)
+        }
         switch phase {
         case .waves:
             state = VoiceOrbMorph()
@@ -90,7 +127,8 @@ final class OrbMorphMachine {
             let g = min(1, max(0, clock / Self.releaseSeconds))
             let s = min(1, max(0, (clock - (Self.releaseSeconds - Self.softenSeconds)) / Self.softenSeconds))
             state = VoiceOrbMorph(unspool: Self.curve(g), gathering: true, soften: 1 - Self.curve(s),
-                                  paintLap: Self.curve((clock - (Self.releaseSeconds - Self.overlapSeconds)) / Self.colourSeconds), eraseLap: 0)
+                                  paintLap: Self.lapCurve((clock - (Self.releaseSeconds - Self.overlapSeconds)) / Self.colourSeconds), eraseLap: 0)
+            floatEffect = Self.curve((g - 0.7) / 0.3)
             if clock >= Self.enterSeconds {
                 phase = .thinking
                 lapClock = Self.colourSeconds
@@ -126,11 +164,11 @@ final class OrbMorphMachine {
         let paintEnd = Self.colourSeconds, holdEnd = paintEnd + Self.holdPainted, eraseEnd = holdEnd + Self.colourSeconds
         var paint = 1.0, erase = 0.0
         if c < paintEnd {
-            paint = c / Self.colourSeconds
+            paint = Self.lapCurve(c / Self.colourSeconds)
         } else if c < holdEnd {
             paint = 1
         } else if c < eraseEnd {
-            erase = (c - holdEnd) / Self.colourSeconds
+            erase = Self.lapCurve((c - holdEnd) / Self.colourSeconds)
         } else {
             erase = 1
         }

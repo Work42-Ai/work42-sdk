@@ -162,9 +162,9 @@ nonisolated enum OrbGlyph {
         }
     }
 
-    /// Design space to canvas: the mark is 66% of the canvas width, centred.
+    /// Design space to canvas: the mark is 54% of the canvas width, centred (it sits inside the ball, not out to its edge).
     static func transform(for canvas: CGSize) -> CGAffineTransform {
-        let scale = canvas.width * 0.66 / bounds.width
+        let scale = canvas.width * 0.54 / bounds.width
         return CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: canvas.width / 2 - bounds.midX * scale,
                                  ty: canvas.height / 2 - bounds.midY * scale)
     }
