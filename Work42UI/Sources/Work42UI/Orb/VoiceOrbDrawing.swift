@@ -85,7 +85,7 @@ enum VoiceOrbDrawing {
             let weight = frame.weights[index]
             guard weight > 0.01 else { return nil }
             return (index, weight, Color(frame.colors[index]),
-                    ribbon(frame.waves[index], index: index, in: canvasSize, frame: frame, weight: weight, level: frame.bands[index]))
+                    ribbon(frame.waves[index], in: canvasSize, frame: frame, weight: weight, level: frame.bands[index]))
         }
         // Every glow in ONE blurred layer, then the bodies, then every edge line in ONE more: three blur passes for the band, not two per
         // ribbon. The glow's radius is fixed and its strength follows the level through opacity, so nothing about it changes the cost.
@@ -115,22 +115,20 @@ enum VoiceOrbDrawing {
         }
     }
 
-    /// One ribbon across the lens: its two edges and the body between them. Along the ribbon, three swells sit where the ribbon's pitch
-    /// is (ribbon `index` follows band `index`: the lowest ribbon on the left, the highest on the right) and drift a little around it;
-    /// the ribbon's own band of the voice (`level`) lifts them (up to `maxLift` of the lens) and sets how much they grow and shrink on
-    /// their own, so a ribbon with nothing in its band is nearly flat. The ribbon twists as a sine travels along it, so its edges cross
-    /// and part.
-    nonisolated static func ribbon(_ wave: WaveMixer.Wave, index: Int, in canvasSize: CGSize, frame: VoiceOrbFrame, weight: Double,
+    /// One ribbon across the lens: its two edges and the body between them. Along the ribbon, three swells drift side to side; the
+    /// ribbon's own band of the voice (`level`) lifts them (up to `maxLift` of the lens) and sets how much they grow and shrink on
+    /// their own, so a ribbon with nothing in its band is nearly flat and still. The ribbon twists as a sine travels along it, so its
+    /// edges cross and part.
+    nonisolated static func ribbon(_ wave: WaveMixer.Wave, in canvasSize: CGSize, frame: VoiceOrbFrame, weight: Double,
                                    level: Double) -> (front: Path, back: Path, body: Path)
     {
         let time = frame.clock
         let lift = (0.018 + level * maxLift) * (0.45 + 0.55 * weight)
         let sway = 0.25 + 0.75 * level
-        let home = 0.1 + 0.8 * Double(index) / Double(max(1, VoiceBands.bandCount - 1))
         let lobes = wave.lobes.map { lobe in
             let breath = pow(0.5 + 0.5 * sin(time * lobe.breath + lobe.phase * 1.7), 2)
-            return (center: home + 0.07 * sin(time * lobe.drift + lobe.phase),
-                    width: lobe.width * 0.8,
+            return (center: 0.5 + 0.36 * sin(time * lobe.drift + lobe.phase),
+                    width: lobe.width,
                     height: lift * (1 - 0.7 * sway * (1 - breath)))
         }
         var front: [CGPoint] = [], back: [CGPoint] = []

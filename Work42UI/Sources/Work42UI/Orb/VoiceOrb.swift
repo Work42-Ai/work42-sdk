@@ -56,10 +56,8 @@ public struct VoiceOrb: View {
         (0..<VoiceBands.bandCount).map { $0 < levels.count ? max(0, min(1, levels[$0])) : 0 }
     }
 
-    /// How loud the voice is as a whole, which bends the ink and lights the glow and the core: the loudest band, not the average. Each
-    /// ribbon follows its own pitch, so at any moment only a few bands are active and the average of the twelve is a fraction of what
-    /// the voice is doing: the whole orb moved far less than it did before the ribbons listened by pitch.
-    static func overallLevel(of levels: [Double]) -> Double { levels.max() ?? 0 }
+    /// How loud the voice is as a whole, which bends the ink and lights the glow and the core: the average of the bands.
+    static func overallLevel(of levels: [Double]) -> Double { levels.isEmpty ? 0 : levels.reduce(0, +) / Double(levels.count) }
 
     /// Listening and speaking move each ribbon with its own band. Thinking and the unavailable state have no voice to follow.
     private var followsBands: Bool { phase == .listening || phase == .speaking }

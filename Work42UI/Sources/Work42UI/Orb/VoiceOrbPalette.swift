@@ -104,9 +104,9 @@ final class WaveMixer {
     /// Seconds a ribbon takes to follow its band most of the way (an exponential ease, the value Yan approved in `VoiceOrbLab`). Slow
     /// enough that speech after a pause grows into the ribbons instead of jumping into them.
     static let followSeconds = 0.173
-    /// How much of each ribbon is a slow breathing motion that is always there while listening or speaking, so speech grows out of
-    /// movement and not out of stillness.
-    static let breathingFloor = 0.06
+    /// How much of each ribbon is a slow breathing motion that is always there while listening or speaking. None: a ribbon with
+    /// nothing in its band is still (the orb as it was before WOR-1073; the option stays for the lab).
+    static let breathingFloor = 0.0
 
     /// Moves the state to `time`. `snap` goes straight to the targets (Reduce Motion, and the unavailable state, where the clock stops).
     ///

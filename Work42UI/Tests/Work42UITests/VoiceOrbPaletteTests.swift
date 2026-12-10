@@ -94,7 +94,7 @@ struct VoiceOrbPaletteTests {
         let early = following(levels, seconds: 0.05)
         #expect(early.bands[2] < 0.4, "50 ms after a band jumps to full, its ribbon is still on the way: \(early.bands[2])")
         let later = following(levels, seconds: 0.173)
-        // One time constant (0.173 s): about 63 % of the way, with the breathing on top.
+        // One time constant (0.173 s): about 63 % of the way.
         #expect(later.bands[2] > 0.5 && later.bands[2] < 0.8, "\(later.bands[2])")
         let settled = following(levels, seconds: 1.5)
         #expect(settled.bands[2] > 0.95, "\(settled.bands[2])")
@@ -102,20 +102,14 @@ struct VoiceOrbPaletteTests {
 
     @Test func theFollowTimeIsTheApprovedOne() {
         #expect(WaveMixer.followSeconds == 0.173)
-        #expect(WaveMixer.breathingFloor == 0.06)
+        #expect(WaveMixer.breathingFloor == 0)
     }
 
-    @Test func aRibbonWithNothingInItsBandStillBreathesALittle() {
+    @Test func aRibbonWithNothingInItsBandIsStill() {
         var levels = [Double](repeating: 0, count: 12)
         levels[2] = 1
         let mixer = following(levels, seconds: 1.5)
-        let quiet = mixer.bands.enumerated().filter { $0.offset != 2 }.map(\.element)
-        #expect(quiet.allSatisfy { $0 > 0.005 && $0 <= WaveMixer.breathingFloor + 1e-9 }, "breathing, not still and not moving: \(quiet)")
-        // And the breathing is movement: the same ribbon is not at the same height a moment later.
-        let before = mixer.bands[0]
-        var time = 1.5
-        for _ in 0..<20 { time += 1.0 / 60; mixer.advance(to: time, towards: targets(.listening), level: 0.1, thinking: false, bands: levels) }
-        #expect(mixer.bands[0] != before)
+        #expect(mixer.bands.enumerated().allSatisfy { $0.offset == 2 || $0.element == 0 })
     }
 
     @Test func reduceMotionShowsTheLevelsAsTheyAreWithNoBreathing() {

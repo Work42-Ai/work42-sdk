@@ -17,11 +17,11 @@ import Accelerate
 import Foundation
 
 public nonisolated final class VoiceBands: @unchecked Sendable {
-    /// What shapes the levels. The defaults are the values Yan approved in `VoiceOrbLab` (WOR-1070); before that they were the values
-    /// approved for the orb in WOR-985 (rise 0.030, peakDecay 3, relativeFloor 0.2, no tilt, knee or ceiling).
+    /// What shapes the levels: the values approved for the orb in WOR-985. (WOR-1073 tried a shared reference for every band with a tilt,
+    /// a knee and a ceiling, so each ribbon heard only its own pitch; on a real voice that was quieter and less connected, WOR-1077.)
     public struct Tuning: Equatable, Sendable {
         /// Seconds for a band to rise most of the way to a louder sound.
-        public var rise = 0.12
+        public var rise = 0.030
         /// Seconds for a band to fall most of the way back to rest.
         public var fall = 0.150
         /// Seconds for a band's remembered peak to fade by 63%. Long, so a pause does not make the next word read as full volume.
@@ -30,15 +30,15 @@ public nonisolated final class VoiceBands: @unchecked Sendable {
         /// enough for a quiet microphone: a band's amplitude is the root of its bins' power, a small share of the waveform's peak, and a
         /// USB microphone's speech peaks a few thousandths (WOR-1076: at 0.004 such a voice never lifted the orb).
         public var floor = 0.0005
-        /// A band is never measured against less than this share of the loudest band's peak. 1 is one shared reference for every band, so
-        /// pitch shows; 0.2 judged each band mostly by its own peak.
-        public var relativeFloor = 0.5
-        /// Boost of the highest band over the lowest, in dB, growing from band to band: a voice has far less energy up high.
-        public var tiltDB = 12.0
+        /// A band is never measured against less than this share of the loudest band's peak. Low: each band is judged mostly by its own
+        /// peak, so every ribbon reaches full height whatever the pitch. 1 would be one shared reference for every band.
+        public var relativeFloor = 0.2
+        /// Boost of the highest band over the lowest, in dB, growing from band to band. 0: none.
+        public var tiltDB = 0.0
         /// Shapes the level: above 1 keeps quiet bands lower and makes peaks crisper.
         public var curve = 1.3
         /// Rounds the top of the level (`tanh`), so ordinary speech does not reach the ceiling. 0 is linear.
-        public var kneeGain = 1.2
+        public var kneeGain = 0.0
         /// The most a band can reach, 0 to 1.
         public var ceiling = 1.0
 
