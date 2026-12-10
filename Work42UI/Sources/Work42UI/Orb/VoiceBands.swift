@@ -4,9 +4,11 @@
 // the highest, so a high sound lifts only the high ribbons. Audio goes in (the microphone while the person talks, the agent's voice
 // while it speaks) and twelve levels, 0 to 1, come out.
 //
-// A band is the energy of the FFT bins between two log-spaced edges (90 Hz to 7 kHz). Each band's level rises quickly and falls slowly,
-// and is measured against that band's own recent peak (a voice is far weaker in the highs than in the lows, and a quiet band should
-// still move), but never against less than a share of the loudest band's peak, so a band with only leakage in it stays at rest.
+// A band is the energy of the FFT bins between two log-spaced edges (90 Hz to 7 kHz). Each band's level rises and falls smoothly. The
+// bands are measured against ONE shared reference, the loudest band's recent peak, so the pitch of a voice shows: a deep voice lifts
+// the low ribbons and leaves the high ones nearly still, and a high voice does the reverse. A voice is far weaker in the highs than in
+// the lows, so the highs are lifted first by `tiltDB`, a boost that grows from the lowest band to the highest. (Measured against its
+// own peak, every band reached full height whatever the pitch, and the orb looked the same for every voice.)
 //
 // Frames are kept with their audio time: the speaker feeds frames when it schedules them, ahead of when they play, and the orb reads
 // the levels for the time being heard now (`levels(at:)`).
@@ -15,20 +17,30 @@ import Accelerate
 import Foundation
 
 public nonisolated final class VoiceBands: @unchecked Sendable {
-    /// What shapes the levels. The defaults are the values approved for the orb (WOR-985).
+    /// What shapes the levels: the values approved for the orb in WOR-985. (WOR-1073 tried a shared reference for every band with a tilt,
+    /// a knee and a ceiling, so each ribbon heard only its own pitch; on a real voice that was quieter and less connected, WOR-1077.)
     public struct Tuning: Equatable, Sendable {
         /// Seconds for a band to rise most of the way to a louder sound.
         public var rise = 0.030
         /// Seconds for a band to fall most of the way back to rest.
         public var fall = 0.150
-        /// Seconds for a band's remembered peak to fade by 63%.
+        /// Seconds for a band's remembered peak to fade by 63%. Long, so a pause does not make the next word read as full volume.
         public var peakDecay = 3.0
-        /// The weakest peak (as a sound's amplitude, 1 = full scale) a band is measured against: below it a band reads near rest.
-        public var floor = 0.004
-        /// A band is never measured against less than this share of the loudest band's peak.
+        /// The weakest peak (as a sound's amplitude, 1 = full scale) a band is measured against: below it a band reads near rest. Low
+        /// enough for a quiet microphone: a band's amplitude is the root of its bins' power, a small share of the waveform's peak, and a
+        /// USB microphone's speech peaks a few thousandths (WOR-1076: at 0.004 such a voice never lifted the orb).
+        public var floor = 0.0005
+        /// A band is never measured against less than this share of the loudest band's peak. Low: each band is judged mostly by its own
+        /// peak, so every ribbon reaches full height whatever the pitch. 1 would be one shared reference for every band.
         public var relativeFloor = 0.2
+        /// Boost of the highest band over the lowest, in dB, growing from band to band. 0: none.
+        public var tiltDB = 0.0
         /// Shapes the level: above 1 keeps quiet bands lower and makes peaks crisper.
         public var curve = 1.3
+        /// Rounds the top of the level (`tanh`), so ordinary speech does not reach the ceiling. 0 is linear.
+        public var kneeGain = 0.0
+        /// The most a band can reach, 0 to 1.
+        public var ceiling = 1.0
 
         public init() {}
     }
@@ -162,19 +174,27 @@ public nonisolated final class VoiceBands: @unchecked Sendable {
     // MARK: One FFT frame
 
     /// Reads the first `size` samples of `buffer`, updates every band's peak and smoothed level, returns the shaped levels.
+    ///
+    /// Per band: lift the highs (`tiltDB`), remember the peak, measure against the shared reference, smooth (`rise` / `fall`), shape
+    /// (`curve`), round the top (`kneeGain`) and cap it (`ceiling`). The same stages, in the same order, as `OrbSim` in `VoiceOrbLab`.
     private func advanceFrame(hopSeconds dt: Double) -> [Double] {
         let amplitudes = bandAmplitudes()
         let t = tuningValue
+        let last = Double(Self.bandCount - 1)
+        let heard = (0..<Self.bandCount).map { amplitudes[$0] * pow(10, t.tiltDB * Double($0) / last / 20) }
+        for band in 0..<Self.bandCount {
+            peaks[band] = max(heard[band], peaks[band] * exp(-dt / max(0.05, t.peakDecay)))
+        }
         let loudest = peaks.max() ?? 0
         var out = [Double](repeating: 0, count: Self.bandCount)
         for band in 0..<Self.bandCount {
-            let energy = amplitudes[band]
-            peaks[band] = max(energy, peaks[band] * exp(-dt / max(0.05, t.peakDecay)))
             let reference = max(peaks[band], t.relativeFloor * loudest, t.floor)
-            let target = min(1, energy / reference)
+            let target = min(1, heard[band] / reference)
             let tau = target > smoothed[band] ? t.rise : t.fall
             smoothed[band] += (target - smoothed[band]) * (1 - exp(-dt / max(0.001, tau)))
-            out[band] = pow(min(1, max(0, smoothed[band])), t.curve)
+            var level = pow(min(1, max(0, smoothed[band])), t.curve)
+            if t.kneeGain > 0 { level = tanh(t.kneeGain * level) / tanh(t.kneeGain) }
+            out[band] = level * min(1, max(0, t.ceiling))
         }
         return out
     }

@@ -76,15 +76,48 @@ struct VoiceOrbPaletteTests {
 
     // MARK: The mixer
 
-    @Test func theMixerFollowsEachBandAlmostAsItComes() {
+    /// A mixer that has followed `levels` for `seconds` at 60 frames a second, listening.
+    private func following(_ levels: [Double], seconds: Double, snap: Bool = false) -> WaveMixer {
         let mixer = WaveMixer()
+        var time = 0.0
+        mixer.advance(to: time, towards: targets(.listening), level: 0.1, thinking: false, bands: levels, snap: snap)
+        while time < seconds {
+            time += 1.0 / 60
+            mixer.advance(to: time, towards: targets(.listening), level: 0.1, thinking: false, bands: levels, snap: snap)
+        }
+        return mixer
+    }
+
+    @Test func aRibbonEasesTowardItsBandInsteadOfJumpingToIt() {
         var levels = [Double](repeating: 0, count: 12)
         levels[2] = 1
-        var time = 0.0
-        mixer.advance(to: time, towards: targets(.listening), level: 0.1, thinking: false, bands: levels)
-        for _ in 0..<10 { time += 1.0 / 60; mixer.advance(to: time, towards: targets(.listening), level: 0.1, thinking: false, bands: levels) }
-        #expect(mixer.bands[2] > 0.95, "a band's level is followed within about 100 ms: \(mixer.bands[2])")
-        #expect(mixer.bands.enumerated().allSatisfy { $0.offset == 2 || $0.element < 0.001 }, "the other ribbons stay at rest")
+        let early = following(levels, seconds: 0.05)
+        #expect(early.bands[2] < 0.4, "50 ms after a band jumps to full, its ribbon is still on the way: \(early.bands[2])")
+        let later = following(levels, seconds: 0.173)
+        // One time constant (0.173 s): about 63 % of the way.
+        #expect(later.bands[2] > 0.5 && later.bands[2] < 0.8, "\(later.bands[2])")
+        let settled = following(levels, seconds: 1.5)
+        #expect(settled.bands[2] > 0.95, "\(settled.bands[2])")
+    }
+
+    @Test func theFollowTimeIsTheApprovedOne() {
+        #expect(WaveMixer.followSeconds == 0.173)
+        #expect(WaveMixer.breathingFloor == 0)
+    }
+
+    @Test func aRibbonWithNothingInItsBandIsStill() {
+        var levels = [Double](repeating: 0, count: 12)
+        levels[2] = 1
+        let mixer = following(levels, seconds: 1.5)
+        #expect(mixer.bands.enumerated().allSatisfy { $0.offset == 2 || $0.element == 0 })
+    }
+
+    @Test func reduceMotionShowsTheLevelsAsTheyAreWithNoBreathing() {
+        var levels = [Double](repeating: 0, count: 12)
+        levels[2] = 0.5
+        let mixer = following(levels, seconds: 0.2, snap: true)
+        #expect(mixer.bands[2] == 0.5)
+        #expect(mixer.bands.enumerated().allSatisfy { $0.offset == 2 || $0.element == 0 })
     }
 
     @Test func withoutBandsEveryRibbonTakesTheOverallLevel() {

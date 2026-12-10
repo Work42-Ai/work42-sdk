@@ -276,6 +276,9 @@ public final class BrowserSurfaceCache {
     /// Callers pass the full per-tab key when building or retrieving a live view.
     private var liveViews: [String: WebSectionLiveView] = [:]
 
+    /// Where each page `WebViewIdleReaper` gave up was, by the same per-tab key: the next page built there opens at that address.
+    @ObservationIgnored private var resumeURLs: [String: URL] = [:]
+
     /// The app uses `shared`. Internal so tests that wipe a whole cache (`teardownAll(withPrefix: "")`) wipe one of their own,
     /// never the process-wide one another suite is reading at the same time (WOR-914).
     init() {}
@@ -378,16 +381,44 @@ public final class BrowserSurfaceCache {
     public func liveView(forKey key: String, building spec: WebSectionSpec) -> WebSectionLiveView {
         // Never hand back a view that was torn down: its delegates are detached, so it could not report a load.
         if let live = liveViews[key], !live.isTornDown { return live }
-        let live = WebSectionView.makeLiveView(spec: spec)
+        // A page `WebViewIdleReaper` gave up for being unseen comes back at the address it was on.
+        var built = spec
+        if let url = resumeURLs.removeValue(forKey: key) { built.url = url }
+        let live = WebSectionView.makeLiveView(spec: built)
+        live.onIdleUnload = { [weak self] live in self?.giveUp(live, forKey: key) }
         liveViews[key] = live
         return live
+    }
+
+    /// The page something is driving without a window (an agent or device action, a stream): the cached one, or, if it was given
+    /// up for being unseen, a new one at the address it was on, with its first load started at once. The page counts as in use for
+    /// another `WebViewIdleReaper.idleLimit`.
+    public func drivenLiveView(forKey key: String, building spec: WebSectionSpec) -> WebSectionLiveView? {
+        WebViewIdleReaper.shared.driven(existingLiveView(forKey: key)) { liveView(forKey: key, building: spec) }
+    }
+
+    /// Forgets where the page at `key` was when it was given up: its address was changed meanwhile (another device moved the tab),
+    /// so it builds from the tab's own address instead.
+    func forgetResumeURL(forKey key: String) {
+        resumeURLs[key] = nil
+    }
+
+    /// `WebViewIdleReaper` is giving the page up: the address it is on is kept, the web view is torn down and the process behind it
+    /// goes. The surface's model and its tabs stay, so showing the surface again builds the page at that address.
+    private func giveUp(_ live: WebSectionLiveView, forKey key: String) {
+        guard liveViews[key] === live else { return }
+        resumeURLs[key] = live.resumeURL
+        live.teardown()
+        liveViews.removeValue(forKey: key)
     }
 
     /// Stores a popup web view WebKit created as the live view at `key`. Nothing is loaded: WebKit loads the
     /// popup's own request, and the popup keeps `window.opener`.
     func adoptLiveView(forKey key: String, webView: WKWebView, spec: WebSectionSpec) -> WebSectionLiveView {
         let live = WebSectionView.makeLiveView(adopting: webView, spec: spec)
+        live.isAdopted = true
         liveViews[key] = live
+        resumeURLs[key] = nil
         return live
     }
 
@@ -406,6 +437,7 @@ public final class BrowserSurfaceCache {
     func releaseLiveView(forKey key: String) {
         liveViews[key]?.teardown()
         liveViews.removeValue(forKey: key)
+        resumeURLs[key] = nil
     }
 
     // MARK: - Teardown
@@ -435,6 +467,8 @@ public final class BrowserSurfaceCache {
             liveViews[liveKey]?.teardown()
             liveViews.removeValue(forKey: liveKey)
         }
+        // Pages given up for being unseen have no live view to find above, only an address to come back to.
+        for resumeKey in resumeURLs.keys where resumeKey.hasPrefix(tabPrefix) { resumeURLs[resumeKey] = nil }
     }
 
     /// Tear down every cached surface whose `cacheKey` starts with `prefix`
@@ -1394,11 +1428,27 @@ private struct BrowserSurfaceReady: View {
     private func wireModel(to live: WebSectionLiveView, tab: BrowserTab) {
         model.bind(to: live.webView)
         model.syncZoom(from: live.webView)
-        model.activeLiveView = { [weak live] in live }
+        // What a driver (an agent or device action, a stream to another device) acts on: this page, or, if `WebViewIdleReaper` gave
+        // it up for being unseen, a new one at the address it was on. Holding the page weakly is what lets it go.
+        let liveKey = tabLiveKey(for: tab.id)
+        let pageSpec = WebSectionSpec(
+            url: tab.url ?? live.webView.url ?? URL(string: "about:blank")!,
+            selector: spec.selector, dataStoreKey: spec.dataStoreKey, title: spec.title)
+        model.activeLiveView = { [weak live] in
+            WebViewIdleReaper.shared.driven(live) {
+                BrowserSurfaceCache.shared.drivenLiveView(forKey: liveKey, building: pageSpec)
+            }
+        }
         // Another device moved a tab (the shared address): its page here, if it has one yet, shows it.
         let prefix = cacheKey
         model.showInTab = { id, url in
-            BrowserSurfaceCache.shared.existingLiveView(forKey: "\(prefix):\(id)")?.show(url)
+            let key = "\(prefix):\(id)"
+            if let page = BrowserSurfaceCache.shared.existingLiveView(forKey: key) {
+                page.show(url)
+            } else {
+                // No page (given up for being unseen): the tab's own address, which the model has just updated, is where it opens.
+                BrowserSurfaceCache.shared.forgetResumeURL(forKey: key)
+            }
         }
         // Track in-page navigation (link clicks, SPA pushState) onto the tab's
         // URL so a remount or tab-template restore reopens the actual visited page.

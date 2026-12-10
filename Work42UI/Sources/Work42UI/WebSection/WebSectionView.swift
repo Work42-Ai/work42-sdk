@@ -1530,11 +1530,48 @@ public final class WebSectionLiveView {
     /// Observes `.work42BrowserCookiesImported`. Removed in `teardown()`.
     private var cookieImportObserver: NSObjectProtocol?
 
+    // MARK: Letting go of a page nobody is looking at (WOR-1070)
+
+    /// What the cache holding this page does when `WebViewIdleReaper` gives it up: record the address, `teardown()`, forget the view.
+    /// Nil for a view no cache owns, which the reaper then leaves alone.
+    public var onIdleUnload: (@MainActor (WebSectionLiveView) -> Void)?
+
+    /// A page WebKit created for a window the page opened (and keeps `window.opener` for): never given up.
+    public var isAdopted = false
+
+    /// The address to come back to when this page is given up: where it is now, unless it has not loaded anything (no address, or the
+    /// blank page).
+    public var resumeURL: URL? {
+        guard let url = webView.url, url.absoluteString != "about:blank" else { return nil }
+        return url
+    }
+
+    /// How many mounted containers of this page are in a window now (a remount briefly has two).
+    private var containersInWindow = 0
+
+    /// A container that shows this page entered or left a window. While any is in one, the page is on screen.
+    func containerWindowChanged(inWindow: Bool) {
+        containersInWindow = max(0, containersInWindow + (inWindow ? 1 : -1))
+        if containersInWindow > 0 {
+            WebViewIdleReaper.shared.attached(self)
+        } else {
+            WebViewIdleReaper.shared.detached(self)
+        }
+    }
+
+    /// Starts a first load that is waiting for a window. For a driver (an agent, a device) acting on a page nobody shows: loading
+    /// detached is why the load is held for a window, but the DOM can be read and driven all the same, and a driver is not going to
+    /// wait for a window that will not come. Nothing happens for a page with no held load.
+    public func startHeldLoadForDriving() {
+        (webView as? OverscrollPassthroughWebView)?.replayDeferredLoadForDriving()
+    }
+
     init(webView: WKWebView, coordinator: WebSectionView.Coordinator, isPersistent: Bool, dataStoreKey: String? = nil) {
         self.webView = webView
         self.coordinator = coordinator
         self.isPersistent = isPersistent
         self.dataStoreKey = isPersistent ? dataStoreKey : nil
+        defer { WebViewIdleReaper.shared.track(self) }
         if isPersistent {
             cookieImportObserver = NotificationCenter.default.addObserver(
                 forName: .work42BrowserCookiesImported, object: nil, queue: .main
@@ -2158,6 +2195,7 @@ public final class WebSectionLiveView {
     /// retaining the message proxy. Idempotent.
     public func teardown() {
         isTornDown = true
+        WebViewIdleReaper.shared.untrack(self)
         if let cookieImportObserver { NotificationCenter.default.removeObserver(cookieImportObserver) }
         cookieImportObserver = nil
         idleCheck?.cancel()
@@ -2543,6 +2581,18 @@ final class CachedWebViewContainer: NSView {
             \(self.elapsed(), privacy: .public) after it was made: \(self.placement, privacy: .public)
             """)
         if window != nil { timeline?.cancel() }
+        reportWindow()
+    }
+
+    /// Tells the live view when this container enters or leaves a window, once per change: `WebViewIdleReaper` gives up a page no
+    /// window has shown for two minutes.
+    private var reportedInWindow = false
+
+    private func reportWindow() {
+        let inWindow = window != nil
+        guard inWindow != reportedInWindow else { return }
+        reportedInWindow = inWindow
+        live?.containerWindowChanged(inWindow: inWindow)
     }
 
     override func layout() {
@@ -2591,6 +2641,17 @@ final class CachedWebViewContainer: UIView {
     var placement: String { "frame=\(Int(frame.width))x\(Int(frame.height)) window=\(window != nil)" }
     func elapsed() -> String { String(format: "%.2fs", Date().timeIntervalSince(mountedAt)) }
     func startPlacementTimeline(label: String) {}
+
+    /// Tells the live view when this container enters or leaves a window, once per change (see the macOS container).
+    private var reportedInWindow = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        let inWindow = window != nil
+        guard inWindow != reportedInWindow else { return }
+        reportedInWindow = inWindow
+        live?.containerWindowChanged(inWindow: inWindow)
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
