@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.0 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 4.0.1).
+
+- `EnvironmentValues.activityShowsMark` and `View.activityShowsMark(_:)` (WOR-1080): whether a chat's live activity line draws the 42 mark. `true` (the default) is the chat as it was; a host sets it to `false` while voice mode's orb is on screen, and the line keeps its sentence and its seconds.
+- `VoiceOrb` (WOR-1070): the orb listens by pitch (the band response approved in `VoiceOrbLab`), eases in and out with an exponential follow instead of jumping, and draws in three blurred layers instead of about 26. While thinking it is the brand's 42 made of its own waves: the colour loops as soft translucent light, the 42 floats, and the strings let go back into the waves. No API change; plugins that draw `VoiceOrb` get the new look.
+- The web view cache gives back a hidden page's WebKit process after two minutes without it being shown or driven (`WebViewIdleReaper`), and rebuilds it at the same URL on demand (WOR-1075).
+
 ## 4.0.1 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.0.0).

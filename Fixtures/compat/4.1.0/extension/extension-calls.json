@@ -1,0 +1,1130 @@
+[
+  {
+    "method" : "insert",
+    "payload" : "eyJ0ZXh0IjoiaGkifQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "composer",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "attach",
+    "payload" : "eyJzb3VyY2VMYWJlbCI6ImEuc3dpZnQiLCJib2R5IjoibGV0IGEgPSAxIiwiZXhjZXJwdCI6ImxldCBhIn0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "composer",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "presentCommentableSelection",
+    "payload" : "eyJzb3VyY2VMYWJlbCI6ImEuc3dpZnQiLCJleGNlcnB0IjoibGV0IGEifQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "composer",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "clearCommentableSelection",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "composer",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "run",
+    "payload" : "eyJjb21tYW5kIjoiZWNobyBmcm96ZW4ifQ==",
+    "requestId" : "15017F81-DD4F-47BF-84A4-D62EDE825FF5",
+    "sdkVersion" : "4.1.0",
+    "service" : "shell",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "run",
+    "payload" : "eyJjb21tYW5kIjoiZWNobyBmcm96ZW4iLCJ0aW1lb3V0U2Vjb25kcyI6MzB9",
+    "requestId" : "63AF2E66-39A6-4D50-BF94-876C24EE6430",
+    "sdkVersion" : "4.1.0",
+    "service" : "shell",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "start",
+    "payload" : "eyJzdHJlYW1JZCI6IjU4NTlEQTBBLTc2NzgtNEMwMy1BQkY3LTNGNjVCNTE3NjVFMSIsImFyZ3VtZW50cyI6eyJjb21tYW5kIjoiZWNobyBmcm96ZW4ifX0=",
+    "requestId" : "D0DAD1A6-C90A-4108-8815-05366E551D63",
+    "sdkVersion" : "4.1.0",
+    "service" : "shell",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "stop",
+    "payload" : "eyJzdHJlYW1JZCI6IjU4NTlEQTBBLTc2NzgtNEMwMy1BQkY3LTNGNjVCNTE3NjVFMSJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "shell",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjU4NTlEQTBBLTc2NzgtNEMwMy1BQkY3LTNGNjVCNTE3NjVFMSIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "write",
+    "payload" : "eyJwYXRoIjoibm90ZXNcL2EubWQiLCJkYXRhIjoiYUdrPSJ9",
+    "requestId" : "1504D1DD-6789-4E69-8031-A420E2A1654A",
+    "sdkVersion" : "4.1.0",
+    "service" : "files",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "remove",
+    "payload" : "eyJwYXRoIjoibm90ZXNcL2EubWQifQ==",
+    "requestId" : "70C6C744-5ACA-4605-96EC-75C7B9058986",
+    "sdkVersion" : "4.1.0",
+    "service" : "files",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "execute",
+    "payload" : "eyJwYXJhbXMiOnsibiI6MX0sImlkIjoiY291bnRlci5ydW4ifQ==",
+    "requestId" : "759A9C3D-5994-47FE-A2F2-0E8B79038147",
+    "sdkVersion" : "4.1.0",
+    "service" : "intents",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "get",
+    "payload" : "eyJuYW1lc3BhY2UiOiJ0b2RvcyIsImtleSI6Iml0ZW1zIn0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "storage",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "list",
+    "payload" : "eyJuYW1lc3BhY2UiOiJ0b2RvcyJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "storage",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "set",
+    "payload" : "eyJ2YWx1ZSI6WyJhIl0sImtleSI6InRvZG9zXC9pdGVtcyJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "storage",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "delete",
+    "payload" : "eyJrZXkiOiJ0b2Rvc1wvaXRlbXMifQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "storage",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "person",
+    "payload" : "eyJrZXkiOiJ0b2Rvc1wvc2VlbiJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "storage",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "setPerson",
+    "payload" : "eyJ2YWx1ZSI6dHJ1ZSwia2V5IjoidG9kb3NcL3NlZW4ifQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "storage",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "deletePerson",
+    "payload" : "eyJrZXkiOiJ0b2Rvc1wvc2VlbiJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "storage",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "people",
+    "payload" : "eyJrZXkiOiJ0b2Rvc1wvc2VlbiJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "storage",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "present",
+    "payload" : "eyJzZXNzaW9uSWQiOiJzLWZyb3plbiIsIndpZGdldElkIjoiY291bnRlciJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "pill",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "dismiss",
+    "payload" : "eyJ3aWRnZXRJZCI6ImNvdW50ZXIifQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "pill",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "isPresented",
+    "payload" : "eyJ3aWRnZXRJZCI6ImNvdW50ZXIifQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "pill",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "listTools",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "tools",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "call",
+    "payload" : "eyJzZXJ2ZXIiOiJ3b3JrNDItc2Vzc2lvbiIsImFyZ3VtZW50cyI6eyJrZXkiOiJhXC9iIn0sInRvb2wiOiJzdG9yYWdlX2dldCJ9",
+    "requestId" : "2104B6D3-F6EF-4F1E-834D-AB9130FC267C",
+    "sdkVersion" : "4.1.0",
+    "service" : "tools",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "read",
+    "payload" : "eyJwYXRoIjoiUkVBRE1FLm1kIn0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "files",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "list",
+    "payload" : "eyJwYXRoIjoiZG9jcyJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "files",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "currentUser",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "account",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "members",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "collaboration",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "report",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "collaboration",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "agent" : true,
+    "method" : "ping",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "activity",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "selectTab",
+    "payload" : "eyJpZCI6IjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDA0MiJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "browser",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "updateTab",
+    "payload" : "eyJ0aXRsZSI6IkRvY3MiLCJ1cmwiOiJodHRwczpcL1wvZXhhbXBsZS5jb20iLCJpZCI6IjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDA0MiIsImljb24iOiJnbG9iZSJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "browser",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "setTabs",
+    "payload" : "eyJ0YWJzIjpbXX0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "browser",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "browserSpot",
+    "payload" : "eyJzcG90SWQiOiJtYWluIiwic3BlYyI6eyJpY29uIjoiZ2xvYmUiLCJ1cmwiOiJodHRwczpcL1wvZXhhbXBsZS5jb21cL3MtZnJvemVuIiwic2VsZWN0b3IiOiIiLCJkYXRhU3RvcmVLZXkiOiJicm93c2VyIiwidGl0bGUiOiJQYWdlIiwiY2FjaGVLZXkiOiJtYWluIn0sImZyYW1lIjp7InkiOjQ0LCJoZWlnaHQiOjQwMCwieCI6MCwid2lkdGgiOjY0MH19",
+    "sdkVersion" : "4.1.0",
+    "service" : "scene",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "browserSpot",
+    "payload" : "eyJzcG90SWQiOiJtYWluIiwic3BlYyI6eyJpY29uIjoiZ2xvYmUiLCJ1cmwiOiJodHRwczpcL1wvZXhhbXBsZS5jb21cL3MtZnJvemVuIiwic2VsZWN0b3IiOiIiLCJkYXRhU3RvcmVLZXkiOiJicm93c2VyIiwidGl0bGUiOiJQYWdlIiwiY2FjaGVLZXkiOiJtYWluIn0sImhhc1NlbGVjdGlvblJlc29sdmVyIjp0cnVlLCJmcmFtZSI6eyJ5Ijo0NCwiaGVpZ2h0Ijo0MDAsIngiOjAsIndpZHRoIjo2NDB9fQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "scene",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "browserSpot",
+    "payload" : "eyJzcG90SWQiOiJtYWluIiwic3BlYyI6eyJpY29uIjoiZ2xvYmUiLCJ1cmwiOiJodHRwczpcL1wvZXhhbXBsZS5jb21cL3MtZnJvemVuIiwic2VsZWN0b3IiOiIiLCJkYXRhU3RvcmVLZXkiOiJicm93c2VyIiwidGl0bGUiOiJQYWdlIiwiY2FjaGVLZXkiOiJtYWluIn0sImhhc1NlbGVjdGlvblJlc29sdmVyIjp0cnVlfQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "scene",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "status",
+    "payload" : "eyJwZXJtaXNzaW9uIjoibWljcm9waG9uZSJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "permissions",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "request",
+    "payload" : "eyJwZXJtaXNzaW9uIjoiY2FsZW5kYXJzIn0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "permissions",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "inputDevices",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "audio",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "startRecording",
+    "payload" : "eyJzdHJlYW1JZCI6IkJGNEVGMzk0LUY3NjItNEUxMS05QTYwLTc3MTI5MUFGQ0ExQyIsImFyZ3VtZW50cyI6eyJyZXF1ZXN0Ijp7InNvdXJjZXMiOlsibWljcm9waG9uZSJdLCJkaXJlY3RvcnkiOiJyZWNvcmRpbmdzIn19fQ==",
+    "requestId" : "A0CA3278-6C53-4AD3-91EC-9EA007386257",
+    "sdkVersion" : "4.1.0",
+    "service" : "audio",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "stop",
+    "payload" : "eyJzdHJlYW1JZCI6IkJGNEVGMzk0LUY3NjItNEUxMS05QTYwLTc3MTI5MUFGQ0ExQyJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "audio",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IkJGNEVGMzk0LUY3NjItNEUxMS05QTYwLTc3MTI5MUFGQ0ExQyIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "startRecording",
+    "payload" : "eyJzdHJlYW1JZCI6IjgzRTAzMDg1LUY2OUUtNEI1RC1BMUY5LTdDOUFFNzEwNzMyMCIsImFyZ3VtZW50cyI6eyJyZXF1ZXN0Ijp7InNvdXJjZXMiOlsibWljcm9waG9uZSIsInN5c3RlbS1hdWRpbyJdLCJtaWNyb3Bob25lRGV2aWNlIjoiQnVpbHRJbk1pY3JvcGhvbmVEZXZpY2UiLCJkaXJlY3RvcnkiOiJyZWNvcmRpbmdzIn19fQ==",
+    "requestId" : "7BF742C9-889F-40F2-91B5-200BC05E2E6F",
+    "sdkVersion" : "4.1.0",
+    "service" : "audio",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "stop",
+    "payload" : "eyJzdHJlYW1JZCI6IjgzRTAzMDg1LUY2OUUtNEI1RC1BMUY5LTdDOUFFNzEwNzMyMCJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "audio",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjgzRTAzMDg1LUY2OUUtNEI1RC1BMUY5LTdDOUFFNzEwNzMyMCIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "transcribe",
+    "payload" : "eyJsb2NhbGUiOiJlbl9VUyIsImZpbGUiOiJmaWxlOlwvXC9cL3RtcFwvZnJvemVuXC9yZWNvcmRpbmdzXC9taWMubTRhIn0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "speech",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "events",
+    "payload" : "eyJmcm9tIjo4MjE2OTI4MDAsInRvIjo4MjE3NzkyMDB9",
+    "sdkVersion" : "4.1.0",
+    "service" : "calendar",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "stat",
+    "payload" : "eyJwYXRoIjoiflwvRG9jdW1lbnRzXC9ub3Rlcy50eHQifQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "diskRead",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "list",
+    "payload" : "eyJjdXJzb3IiOiJjIiwicGF0aCI6In5cL0RvY3VtZW50cyIsImxpbWl0IjoxMH0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "diskRead",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "read",
+    "payload" : "eyJwYXRoIjoiflwvRG9jdW1lbnRzXC9ub3Rlcy50eHQiLCJvZmZzZXQiOjAsImxlbmd0aCI6MTZ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "diskRead",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "send",
+    "payload" : "eyJwYXJhbWV0ZXJzIjpbXSwiZXZlbnRDbGFzcyI6ImNvcmUiLCJ0YXJnZXQiOiJjb20uYXBwbGUubWFpbCIsImV2ZW50SUQiOiJnZXRkIn0=",
+    "requestId" : "5FC354FA-D393-46FB-8186-2AFF5258DF1B",
+    "sdkVersion" : "4.1.0",
+    "service" : "automation",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "search",
+    "payload" : "eyJ0ZXh0IjoiQWRhIiwiZmllbGRzIjpbIm5hbWUiLCJlbWFpbHMiXSwiY3Vyc29yIjoiYyIsImxpbWl0IjoxMH0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "contacts",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "get",
+    "payload" : "eyJmaWVsZHMiOlsibmFtZSJdLCJpZHMiOlsiYy0xIl19",
+    "sdkVersion" : "4.1.0",
+    "service" : "contacts",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "me",
+    "payload" : "eyJmaWVsZHMiOlsibmFtZSIsImVtYWlscyJdfQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "contacts",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "lists",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "reminders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "list",
+    "payload" : "eyJsaXN0SWRzIjpbImwxIl0sImNvbXBsZXRlZCI6ZmFsc2V9",
+    "sdkVersion" : "4.1.0",
+    "service" : "reminders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "add",
+    "payload" : "eyJ0aXRsZSI6IlNlbmQgdGhlIG5vdGVzIn0=",
+    "requestId" : "71FF57D4-6033-412D-8E51-715E2B96E18D",
+    "sdkVersion" : "4.1.0",
+    "service" : "reminders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "update",
+    "payload" : "eyJpZCI6InItMSIsImNoYW5nZXMiOnsidGl0bGUiOiJTZW5kIHRoZSBub3RlcyIsImNsZWFyRHVlIjp0cnVlfX0=",
+    "requestId" : "33E68EAE-0926-43C3-95A2-462229B49FBF",
+    "sdkVersion" : "4.1.0",
+    "service" : "reminders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "complete",
+    "payload" : "eyJpZCI6InItMSIsImNvbXBsZXRlZCI6dHJ1ZX0=",
+    "requestId" : "27B5A819-6926-4AC8-A955-C89CCC068D16",
+    "sdkVersion" : "4.1.0",
+    "service" : "reminders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "delete",
+    "payload" : "eyJpZCI6InItMSJ9",
+    "requestId" : "B27BA3B4-5AA9-4B7D-971C-796536AD55E7",
+    "sdkVersion" : "4.1.0",
+    "service" : "reminders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "devices",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "camera",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "capturePhoto",
+    "payload" : "eyJkZXZpY2UiOiJjLTEiLCJtYXhEaW1lbnNpb24iOjgwMH0=",
+    "requestId" : "D7DF6376-5E50-41A3-BFD0-C279C199EC33",
+    "sdkVersion" : "4.1.0",
+    "service" : "camera",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "scanCodes",
+    "payload" : "eyJkZXZpY2UiOiJjLTEiLCJ0aW1lb3V0U2Vjb25kcyI6NX0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "camera",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "accessLevel",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "photos",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "albums",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "photos",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "assets",
+    "payload" : "eyJsaW1pdCI6MjB9",
+    "sdkVersion" : "4.1.0",
+    "service" : "photos",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "thumbnail",
+    "payload" : "eyJpZCI6ImEtMSIsIm1heERpbWVuc2lvbiI6MjAwfQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "photos",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "export",
+    "payload" : "eyJkaXJlY3RvcnkiOiJvdXQiLCJpZCI6ImEtMSJ9",
+    "requestId" : "83E6AA8F-B401-438C-8918-16789AE2E141",
+    "sdkVersion" : "4.1.0",
+    "service" : "photos",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "pickPhotos",
+    "payload" : "eyJkaXJlY3RvcnkiOiJwaWNrZWQiLCJsaW1pdCI6Mn0=",
+    "requestId" : "5452358D-7D97-4662-8B51-1B273B6B13BA",
+    "sdkVersion" : "4.1.0",
+    "service" : "picker",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "pickFiles",
+    "payload" : "eyJsaW1pdCI6MSwiZGlyZWN0b3J5IjoicGlja2VkIiwidHlwZXMiOlsicHVibGljLnBkZiJdfQ==",
+    "requestId" : "7E84AD28-6550-4864-B127-D809A484153D",
+    "sdkVersion" : "4.1.0",
+    "service" : "picker",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "current",
+    "payload" : "eyJtYXhBZ2VTZWNvbmRzIjo2MCwicHJlY2lzaW9uIjoibmVpZ2hib3VyaG9vZCIsImluY2x1ZGVQbGFjZSI6dHJ1ZX0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "location",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "state",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "bluetooth",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "scan",
+    "payload" : "eyJzZXJ2aWNlVVVJRHMiOlsiMTgwRCJdLCJkdXJhdGlvblNlY29uZHMiOjN9",
+    "sdkVersion" : "4.1.0",
+    "service" : "bluetooth",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "playlists",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "mediaLibrary",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "tracks",
+    "payload" : "eyJ0ZXh0IjoibHVuZSIsInBsYXlsaXN0SWQiOiJwMSIsImxpbWl0Ijo1MH0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "mediaLibrary",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "post",
+    "payload" : "eyJ0aXRsZSI6Ik1lZXRpbmcgaW4gMiBtaW4ifQ==",
+    "requestId" : "E593377E-3A0D-4172-AA66-8B8E66F626ED",
+    "sdkVersion" : "4.1.0",
+    "service" : "notifications",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "remove",
+    "payload" : "eyJpZHMiOlsibi0xIl19",
+    "sdkVersion" : "4.1.0",
+    "service" : "notifications",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "pending",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "notifications",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "settings",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "notifications",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "stat",
+    "payload" : "eyJwYXRoIjoiflwvRG93bmxvYWRzXC9hLnBkZiJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "folders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "list",
+    "payload" : "eyJjdXJzb3IiOiJjIiwicGF0aCI6In5cL0Rvd25sb2FkcyIsImxpbWl0IjoxMH0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "folders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "read",
+    "payload" : "eyJwYXRoIjoiflwvRG93bmxvYWRzXC9hLnBkZiIsIm9mZnNldCI6MCwibGVuZ3RoIjoxNn0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "folders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "create",
+    "payload" : "eyJzb3VyY2UiOnsiZGF0YSI6ImVBPT0ifSwiZm9sZGVyIjoiflwvRG93bmxvYWRzIiwibmFtZSI6ImEucGRmIn0=",
+    "requestId" : "F784AF1F-C370-416C-BA9A-FA1B32156440",
+    "sdkVersion" : "4.1.0",
+    "service" : "folders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "windows",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "screenCapture",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "capture",
+    "payload" : "eyJ0YXJnZXQiOnsia2luZCI6IndpbmRvdyIsImlkIjo0Mn0sIm1heERpbWVuc2lvbiI6MTAwMH0=",
+    "requestId" : "09A0C435-1DE1-47F1-8986-F0801810078B",
+    "sdkVersion" : "4.1.0",
+    "service" : "screenCapture",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "pick",
+    "payload" : "eyJ0YXJnZXQiOnsia2luZCI6InBpY2tlciJ9fQ==",
+    "requestId" : "E5B56554-3597-4994-9773-1DB26B34FBAF",
+    "sdkVersion" : "4.1.0",
+    "service" : "screenCapture",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "focused",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "accessibility",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "tree",
+    "payload" : "eyJtYXhOb2RlcyI6MTAsImluY2x1ZGVWYWx1ZXMiOnRydWUsIm1heERlcHRoIjoyfQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "accessibility",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "state",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "presence",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "append",
+    "payload" : "eyJjb21tZW50Ijp7InN0YXJ0TGluZSI6MywiYm9keSI6IldoeT8iLCJleGNlcnB0IjoiQWxwaGEgYnJhdm8iLCJ0aXRsZSI6IkNvdW50ZXIiLCJpY29uIjoibnVtYmVyIiwia2luZCI6IndpZGdldERvY3VtZW50IiwicGF0aCI6InMtZnJvemVuXC9wbGFuXC9zcGVjIiwiaWQiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAzOTEiLCJzbHVnIjoiY291bnRlciIsImVuZExpbmUiOjV9fQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "comments",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "update",
+    "payload" : "eyJpZCI6IjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDM5MSIsImJvZHkiOiJXaHkgbm90PyJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "comments",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "remove",
+    "payload" : "eyJpZCI6IjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDM5MSJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "comments",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "clear",
+    "payload" : "eyJpZHMiOlsiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMzkxIl19",
+    "sdkVersion" : "4.1.0",
+    "service" : "comments",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "presentSelection",
+    "payload" : "eyJzb3VyY2VMYWJlbCI6InNwZWM6M+KAkzUiLCJ0b2tlbiI6IjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDkzOSIsImV4Y2VycHQiOiJBbHBoYSBicmF2byJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "comments",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "clearSelection",
+    "payload" : "eyJ0b2tlbiI6IjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDkzOSJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "comments",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "report",
+    "payload" : "eyJhY3Rpdml0eSI6InR5cGluZyIsInNlbGVjdGlvbiI6eyJiYWNrd2FyZCI6ZmFsc2UsInBsYWNlIjp7InNlc3Npb24iOiJzLWZyb3plbiIsIndpZGdldCI6ImxheW91dC1jb3VudGVyIn0sInN0YXJ0Ijp7InF1b3RlIjoiQWxwaGEiLCJzdWZmaXgiOiIgYnJhdm8iLCJwcmVmaXgiOiIifX19",
+    "sdkVersion" : "4.1.0",
+    "service" : "collab",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "report",
+    "payload" : "e30=",
+    "sdkVersion" : "4.1.0",
+    "service" : "collab",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "invocation" : "00000000-0000-0000-0000-000000000940",
+    "method" : "setPerson",
+    "payload" : "eyJ2YWx1ZSI6dHJ1ZSwia2V5IjoicGxhblwvcmV2aWV3ZWQifQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "storage",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "state",
+    "payload" : "eyJpbnRlbnRzIjpbeyJjb25maXJtZWQiOmZhbHNlLCJ2aWV3ZXJzIjpbeyJwcmltYXJ5RGV2aWNlIjp0cnVlLCJ2aWV3ZXJJZCI6ImxvY2FsIiwidGl0bGUiOiJBcHByb3ZlIFBsYW4iLCJlbmFibGVkIjp0cnVlLCJjb25maXJtZWQiOmZhbHNlfSx7InByaW1hcnlEZXZpY2UiOmZhbHNlLCJ2aWV3ZXJJZCI6InAtZnJvemVuIiwidGl0bGUiOiJBcHByb3ZlIFBsYW4iLCJlbmFibGVkIjp0cnVlLCJjb25maXJtZWQiOmZhbHNlfV0sIm5hbWUiOiJhcHByb3ZlUGxhbiIsImVuYWJsZWQiOnRydWV9LHsiY29uZmlybWVkIjpmYWxzZSwibmFtZSI6InJlZnJlc2giLCJlbmFibGVkIjp0cnVlfV0sImhlYWRlckxhYmVscyI6W119",
+    "sdkVersion" : "4.1.0",
+    "service" : "widget",
+    "sessionId" : "s-frozen",
+    "widgetId" : "approve"
+  },
+  {
+    "method" : "watch",
+    "payload" : "eyJzdHJlYW1JZCI6IjU1ODVDQkQyLThGQzQtNDcyNS1CMDNBLUU4ODU2NjNENTEzMCIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "comments",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjU1ODVDQkQyLThGQzQtNDcyNS1CMDNBLUU4ODU2NjNENTEzMCIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "watch",
+    "payload" : "eyJzdHJlYW1JZCI6IjgwRUEyQUJCLURGMTgtNEMyMi1BRDNGLTZCQUQ3MEUzQTJCNCIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "collab",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjgwRUEyQUJCLURGMTgtNEMyMi1BRDNGLTZCQUQ3MEUzQTJCNCIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "watch",
+    "payload" : "eyJzdHJlYW1JZCI6IjVFM0MzQThGLTk1QzktNEM3MS1COTFCLUNGMzY0MkMzRjU2QyIsImFyZ3VtZW50cyI6eyJwYXRoIjoiZG9jcyJ9fQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "files",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjVFM0MzQThGLTk1QzktNEM3MS1COTFCLUNGMzY0MkMzRjU2QyIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cursors",
+    "payload" : "eyJzdHJlYW1JZCI6IjczNkQyNjEzLTc5RDMtNDNBQy05ODI4LUQxOEQ3ODlEMTMxOSIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "collaboration",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjczNkQyNjEzLTc5RDMtNDNBQy05ODI4LUQxOEQ3ODlEMTMxOSIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "subscribe",
+    "payload" : "eyJzdHJlYW1JZCI6IkJGNUEzQTM0LTU0QUItNERDRS04MjdGLTFDODZENUM4QzU0QiIsImFyZ3VtZW50cyI6eyJzZXNzaW9uIjoicy1mcm96ZW4iLCJ3aWRnZXQiOiJjb3VudGVyIiwic3RyZWFtIjoiZXZlbnRzIn19",
+    "sdkVersion" : "4.1.0",
+    "service" : "streams",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IkJGNUEzQTM0LTU0QUItNERDRS04MjdGLTFDODZENUM4QzU0QiIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "tabs",
+    "payload" : "eyJzdHJlYW1JZCI6IjhFMTAzODdELThGMjItNDczQS1BODk1LTQ1QTE4RUNENjk5MyIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "browser",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjhFMTAzODdELThGMjItNDczQS1BODk1LTQ1QTE4RUNENjk5MyIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "events",
+    "payload" : "eyJzdHJlYW1JZCI6IjAxMDk1NTAyLUUzRDMtNEY0Ri04OTVFLUFEOEU4REYyMDgwNiIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "browser",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjAxMDk1NTAyLUUzRDMtNEY0Ri04OTVFLUFEOEU4REYyMDgwNiIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "inputDeviceChanges",
+    "payload" : "eyJzdHJlYW1JZCI6IjlBRUM2QjEyLTBCNUQtNENFNy1BOTk0LTc2OTY5OTU1MjAxNSIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "audio",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjlBRUM2QjEyLTBCNUQtNENFNy1BOTk0LTc2OTY5OTU1MjAxNSIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "watch",
+    "payload" : "eyJzdHJlYW1JZCI6IkM1MzA5MkU3LTI4RkUtNDdDMS04OUY4LTM2MjA2RkVBRkRBNyIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "microphoneActivity",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IkM1MzA5MkU3LTI4RkUtNDdDMS04OUY4LTM2MjA2RkVBRkRBNyIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "watch",
+    "payload" : "eyJzdHJlYW1JZCI6IjQ5OTNBM0NFLTY5OTgtNEEyQi04RjJDLUVCMkJBRUEzM0Q1MyIsImFyZ3VtZW50cyI6eyJidW5kbGVJZHMiOlsidXMuem9vbS54b3MiXX19",
+    "sdkVersion" : "4.1.0",
+    "service" : "microphoneActivity",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjQ5OTNBM0NFLTY5OTgtNEEyQi04RjJDLUVCMkJBRUEzM0Q1MyIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "liveTranscript",
+    "payload" : "eyJzdHJlYW1JZCI6IjlBNEVCRTc1LTgzRTQtNDFFNi1CMDBELThDQTlCNjgwRTcwMSIsImFyZ3VtZW50cyI6eyJyZWNvcmRpbmciOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwNDMifX0=",
+    "sdkVersion" : "4.1.0",
+    "service" : "speech",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6IjlBNEVCRTc1LTgzRTQtNDFFNi1CMDBELThDQTlCNjgwRTcwMSIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "liveTranscript",
+    "payload" : "eyJzdHJlYW1JZCI6Ijc4MTkxMzVELTkzNjItNDY3OS1CQjcyLTMwODY3NEZCNTMwMiIsImFyZ3VtZW50cyI6eyJyZWNvcmRpbmciOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwNDMiLCJwYXJ0aWFsUmVzdWx0cyI6dHJ1ZX19",
+    "sdkVersion" : "4.1.0",
+    "service" : "speech",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6Ijc4MTkxMzVELTkzNjItNDY3OS1CQjcyLTMwODY3NEZCNTMwMiIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "changes",
+    "payload" : "eyJzdHJlYW1JZCI6Ijg5MjFFQUJBLURERTMtNEQwQS1CMDlCLTAzQzU3MkU2QTVBQiIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "calendar",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJzdHJlYW1JZCI6Ijg5MjFFQUJBLURERTMtNEQwQS1CMDlCLTAzQzU3MkU2QTVBQiIsImFyZ3VtZW50cyI6e319",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "changes",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IkQ2NTA5NkY4LTVDOTYtNDMyRS04RERBLTk1MTU1MkMzODBBNyJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "contacts",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IkQ2NTA5NkY4LTVDOTYtNDMyRS04RERBLTk1MTU1MkMzODBBNyJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "changes",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IkQzMkQzMTBFLUNFNzAtNENDQS1CRjM3LTRCMTI2MTU5NUQ0NiJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "reminders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IkQzMkQzMTBFLUNFNzAtNENDQS1CRjM3LTRCMTI2MTU5NUQ0NiJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "responses",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IjNGQjc1OERBLTI0NDUtNDE2Mi05OTNGLUM1QzFCNkNGRkVEQyJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "notifications",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IjNGQjc1OERBLTI0NDUtNDE2Mi05OTNGLUM1QzFCNkNGRkVEQyJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "watch",
+    "payload" : "eyJhcmd1bWVudHMiOnsicGF0aCI6In5cL0Rvd25sb2FkcyJ9LCJzdHJlYW1JZCI6IkE4NzM3MUQ3LUM2ODQtNDY2MC04NDcxLUYyNUE2NkNERDdDQSJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "folders",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IkE4NzM3MUQ3LUM2ODQtNDY2MC04NDcxLUYyNUE2NkNERDdDQSJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "focusChanges",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IjU1QTE3MTg5LUJFRDYtNDdCNy1BNEY1LTgyM0YzQ0I4RENCRCJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "accessibility",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IjU1QTE3MTg5LUJFRDYtNDdCNy1BNEY1LTgyM0YzQ0I4RENCRCJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "changes",
+    "payload" : "eyJhcmd1bWVudHMiOnsiaWRsZVRocmVzaG9sZFNlY29uZHMiOjYwfSwic3RyZWFtSWQiOiJENUI2OTY3My1CQjk3LTQ0MTAtQTA1Qi1ENUFFNTIyNTU4NkQifQ==",
+    "sdkVersion" : "4.1.0",
+    "service" : "presence",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "cancel",
+    "payload" : "eyJhcmd1bWVudHMiOnt9LCJzdHJlYW1JZCI6IkQ1QjY5NjczLUJCOTctNDQxMC1BMDVCLUQ1QUU1MjI1NTg2RCJ9",
+    "sdkVersion" : "4.1.0",
+    "service" : "stream",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  }
+]
