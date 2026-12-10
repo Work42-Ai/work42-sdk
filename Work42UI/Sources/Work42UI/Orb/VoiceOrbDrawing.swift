@@ -23,6 +23,8 @@ struct VoiceOrbFrame: Sendable {
     var inkStrength: Double
     /// The twelve ribbons' fixed characters (`WaveMixer.waves`, main-actor state, so read where the frame is made).
     var waves: [WaveMixer.Wave]
+    /// The thinking 42 coming together or apart (WOR-1079); nil when the orb is just its waves.
+    var morph: VoiceOrbMorph?
 }
 
 /// The orb's drawing. File-level and `nonisolated`: a canvas renderer may run on any thread.
@@ -78,6 +80,10 @@ enum VoiceOrbDrawing {
     /// The band: twelve ribbons of light on the curve, around a white-hot core. Drawn in their own colours (normal blending), over the
     /// tinted glass, not mixed into it.
     nonisolated static func band(_ context: inout GraphicsContext, _ canvasSize: CGSize, _ frame: VoiceOrbFrame) {
+        if let morph = frame.morph {
+            morphBand(&context, canvasSize, frame, morph)
+            return
+        }
         let size = frame.size
         // Faint ones first, so the leading ribbons sit on top.
         let ribbons = frame.waves.indices.sorted(by: { frame.weights[$0] < frame.weights[$1] }).compactMap { index -> (
@@ -122,6 +128,20 @@ enum VoiceOrbDrawing {
     nonisolated static func ribbon(_ wave: WaveMixer.Wave, in canvasSize: CGSize, frame: VoiceOrbFrame, weight: Double,
                                    level: Double) -> (front: Path, back: Path, body: Path)
     {
+        let edges = ribbonPoints(wave, in: canvasSize, frame: frame, weight: weight, level: level)
+        var frontPath = Path(), backPath = Path(), body = Path()
+        frontPath.addLines(edges.front)
+        backPath.addLines(edges.back)
+        body.addLines(edges.front)
+        body.addLines(edges.back.reversed())
+        body.closeSubpath()
+        return (frontPath, backPath, body)
+    }
+
+    /// The two edges of a ribbon as points (`steps + 1` of each): what the thinking 42's strings turn into and out of.
+    nonisolated static func ribbonPoints(_ wave: WaveMixer.Wave, in canvasSize: CGSize, frame: VoiceOrbFrame, weight: Double,
+                                         level: Double) -> (front: [CGPoint], back: [CGPoint])
+    {
         let time = frame.clock
         let lift = (0.018 + level * maxLift) * (0.45 + 0.55 * weight)
         let sway = 0.25 + 0.75 * level
@@ -143,13 +163,7 @@ enum VoiceOrbDrawing {
             front.append(CGPoint(x: x, y: (middle - height * envelope * twist) * canvasSize.height))
             back.append(CGPoint(x: x, y: (middle + height * envelope * twist * 0.45) * canvasSize.height))
         }
-        var frontPath = Path(), backPath = Path(), body = Path()
-        frontPath.addLines(front)
-        backPath.addLines(back)
-        body.addLines(front)
-        body.addLines(back.reversed())
-        body.closeSubpath()
-        return (frontPath, backPath, body)
+        return (front, back)
     }
 }
 

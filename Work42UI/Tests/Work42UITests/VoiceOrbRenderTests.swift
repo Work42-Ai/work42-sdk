@@ -46,7 +46,7 @@ struct VoiceOrbRenderTests {
         let frame = VoiceOrbFrame(
             time: time, energy: energy, thinking: phase == .thinking, clock: mixer.clock, level: mixer.level,
             weights: mixer.weights, colors: mixer.colors, bands: mixer.bands, size: size, inkStrength: inkStrength,
-            waves: WaveMixer.waves)
+            waves: WaveMixer.waves, morph: nil)
         return try pixels(VoiceOrbFrameView(frame: frame))
     }
 

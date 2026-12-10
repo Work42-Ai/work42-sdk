@@ -28,6 +28,8 @@ public struct VoiceOrb: View {
     @Environment(\.voiceOrbPaused) private var paused
     @Environment(\.voiceOrbLevelFeed) private var feed
     @State private var mixer = WaveMixer()
+    /// The thinking 42 and the moves into and out of it.
+    @State private var morph = OrbMorphMachine()
 
     /// - Parameters:
     ///   - phase: what the orb shows.
@@ -64,21 +66,38 @@ public struct VoiceOrb: View {
 
     public var body: some View {
         // Resolved when the inputs change, not on every frame.
-        let targets = WavePalette.targets(for: phase, theme: (themeAccent ?? DT.systemAccent).resolve(in: environment),
-                                          agent: agent.resolve(in: environment), environment: environment)
+        let theme = (themeAccent ?? DT.systemAccent).resolve(in: environment), agentColor = agent.resolve(in: environment)
+        let targets = WavePalette.targets(for: phase, theme: theme, agent: agentColor, environment: environment)
+        // The thinking 42 moves between the waves and the logo, so the ribbons' colours are always a wave state's (never the thinking
+        // palette's): listening's or speaking's, whichever it comes from or goes to.
+        let listeningTargets = WavePalette.targets(for: .listening, theme: theme, agent: agentColor, environment: environment)
+        let speakingTargets = WavePalette.targets(for: .speaking, theme: theme, agent: agentColor, environment: environment)
+        // Reduce Motion and the unavailable state keep their own look (no morph).
+        let morphs = !reduceMotion && phase != .unavailable
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || phase == .unavailable || paused)) { timeline in
             let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
             // A host that feeds the levels is read here, once a frame, so the levels never go through observed state.
             let levels = feed.map { Self.normalised($0.read()) } ?? self.levels
             let level = Self.overallLevel(of: levels)
-            let energy = phase == .unavailable ? 0 : phase == .thinking ? 0.3 : level
-            // The state is advanced here, on the main thread; the canvases only draw the copy.
-            let _ = mixer.advance(to: time, towards: targets, level: energy, thinking: phase == .thinking,
-                                  bands: followsBands ? levels : nil, snap: reduceMotion || phase == .unavailable)
-            VoiceOrbFrameView(frame: VoiceOrbFrame(
-                time: time, energy: energy, thinking: phase == .thinking, clock: mixer.clock, level: mixer.level,
-                weights: mixer.weights, colors: mixer.colors, bands: mixer.bands, size: size, inkStrength: inkStrength,
-                waves: WaveMixer.waves))
+            if morphs {
+                let wanted: OrbMorphTarget = phase == .thinking ? .thinking : phase == .speaking ? .speaking : .listening
+                let _ = morph.advance(to: time, requested: wanted)
+                let _ = mixer.advance(to: time, towards: morph.waveSpeaking ? speakingTargets : listeningTargets, level: level,
+                                      thinking: false, bands: levels, snap: false)
+                VoiceOrbFrameView(frame: VoiceOrbFrame(
+                    time: time, energy: level, thinking: false, clock: mixer.clock, level: mixer.level,
+                    weights: mixer.weights, colors: mixer.colors, bands: mixer.bands, size: size,
+                    inkStrength: inkStrength * morph.inkAmount, waves: WaveMixer.waves, morph: morph.snapshot))
+            } else {
+                let energy = phase == .unavailable ? 0 : phase == .thinking ? 0.3 : level
+                // The state is advanced here, on the main thread; the canvases only draw the copy.
+                let _ = mixer.advance(to: time, towards: targets, level: energy, thinking: phase == .thinking,
+                                      bands: followsBands ? levels : nil, snap: reduceMotion || phase == .unavailable)
+                VoiceOrbFrameView(frame: VoiceOrbFrame(
+                    time: time, energy: energy, thinking: phase == .thinking, clock: mixer.clock, level: mixer.level,
+                    weights: mixer.weights, colors: mixer.colors, bands: mixer.bands, size: size, inkStrength: inkStrength,
+                    waves: WaveMixer.waves, morph: nil))
+            }
         }
         .saturation(phase == .unavailable ? 0 : 1)
         .accessibilityElement()
