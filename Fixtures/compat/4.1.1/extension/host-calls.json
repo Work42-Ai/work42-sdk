@@ -1,0 +1,265 @@
+[
+  {
+    "call" : {
+      "method" : "handshake",
+      "payload" : "e30=",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension"
+    },
+    "reply" : {
+      "payload" : "eyJ3aWRnZXRzIjpbeyJpbnRlbnRzIjpbeyJpY29uIjoicGxheSIsIm5hbWUiOiJydW4iLCJrZXl3b3JkcyI6W10sInBsYWNlbWVudCI6WyJwYWxldHRlIl0sImFjdGlvbkFyZWFTdHlsZSI6ImxhYmVsZWQiLCJ0aXRsZSI6IlJ1biJ9XSwicHJlZmVyc0RlZmF1bHRXaWRnZXRIZWFkZXIiOmZhbHNlLCJpZCI6ImNvdW50ZXIiLCJpY29uIjoibnVtYmVyIiwidGl0bGUiOiJDb3VudGVyIiwiY29sbGFib3JhdGlvbiI6eyJzaGFyZWQiOnsiY29uZmxpY3QiOnsibGFzdFdyaXRlV2lucyI6e319LCJjdXJzb3JzIjp7Im5vbmUiOnt9fX19LCJoYXNCYWNrZ3JvdW5kQWdlbnQiOmZhbHNlLCJsaW5rSW50ZW50cyI6W10sImlzQnJvd3NlckJhY2tlZCI6ZmFsc2UsIm1pblNpemUiOnsid2lkdGgiOjAsImhlaWdodCI6MH0sInNjb3BlcyI6W3siaWQiOiJ1c2UiLCJ0aXRsZSI6IlVzZSJ9XX0seyJpbnRlbnRzIjpbeyJpY29uIjoibWljIiwibmFtZSI6Im1pYyIsImtleXdvcmRzIjpbXSwicGxhY2VtZW50IjpbImFjdGlvbkFyZWEiXSwiYWN0aW9uQXJlYVN0eWxlIjoibWVudSIsInRpdGxlIjoiTWljcm9waG9uZSJ9XSwicHJlZmVyc0RlZmF1bHRXaWRnZXRIZWFkZXIiOmZhbHNlLCJpZCI6InRvb2xzIiwiaWNvbiI6IndyZW5jaCIsInRpdGxlIjoiVG9vbHMiLCJjb2xsYWJvcmF0aW9uIjp7InNoYXJlZCI6eyJjb25mbGljdCI6eyJsYXN0V3JpdGVXaW5zIjp7fX0sImN1cnNvcnMiOnsibm9uZSI6e319fX0sImhhc0JhY2tncm91bmRBZ2VudCI6ZmFsc2UsImxpbmtJbnRlbnRzIjpbXSwibWNwcyI6W3sidG9vbHMiOlt7ImlkIjoic2VhcmNoIiwiY2hhbmdlc0RhdGEiOmZhbHNlLCJkZXNjcmlwdGlvbiI6IlNlYXJjaGVzIHRoZSBub3Rlcy4iLCJpbnB1dFNjaGVtYSI6eyJwcm9wZXJ0aWVzIjp7InF1ZXJ5Ijp7InR5cGUiOiJzdHJpbmciLCJkZXNjcmlwdGlvbiI6IldoYXQgdG8gc2VhcmNoIGZvciJ9fSwicmVxdWlyZWQiOlsicXVlcnkiXSwidHlwZSI6Im9iamVjdCJ9LCJsb25nUnVubmluZyI6ZmFsc2V9XSwiaWQiOiJub3RlcyJ9XSwiaXNCcm93c2VyQmFja2VkIjpmYWxzZSwibWluU2l6ZSI6eyJ3aWR0aCI6MCwiaGVpZ2h0IjowfSwic2NvcGVzIjpbeyJpZCI6InVzZSIsInRpdGxlIjoiVXNlIn1dfSx7Imhvc3RCcm93c2VyIjp7InNwb3RJRHMiOlsibWFpbiJdLCJkYXRhU3RvcmVLZXkiOiJicm93c2VyIn0sImludGVudHMiOltdLCJwcmVmZXJzRGVmYXVsdFdpZGdldEhlYWRlciI6ZmFsc2UsImlkIjoiYnJvd3NlciIsImljb24iOiJnbG9iZSIsInRpdGxlIjoiQnJvd3NlciIsImNvbGxhYm9yYXRpb24iOnsic2hhcmVkIjp7ImNvbmZsaWN0Ijp7Imxhc3RXcml0ZVdpbnMiOnt9fSwiY3Vyc29ycyI6eyJub25lIjp7fX19fSwiaGFzQmFja2dyb3VuZEFnZW50IjpmYWxzZSwibGlua0ludGVudHMiOltdLCJpc0Jyb3dzZXJCYWNrZWQiOmZhbHNlLCJtaW5TaXplIjp7IndpZHRoIjowLCJoZWlnaHQiOjB9LCJzY29wZXMiOlt7ImlkIjoidXNlIiwidGl0bGUiOiJVc2UifV19LHsiaW50ZW50cyI6W3sibmFtZSI6ImFwcHJvdmVQbGFuIiwiaWNvbiI6ImNoZWNrbWFyay5zZWFsLmZpbGwiLCJwbGFjZW1lbnQiOlsiYWN0aW9uQXJlYSIsInBhbGV0dGUiXSwidGl0bGUiOiJBcHByb3ZlIFBsYW4iLCJwZXJWaWV3ZXIiOnRydWUsImtleXdvcmRzIjpbXSwiaGFzQ29uZmlybWVkVGFwIjp0cnVlLCJhdWRpZW5jZSI6eyJhbGxvd2VkIjpbeyJvd25lcnMiOnt9fSx7InJvbGUiOnsiXzAiOiJyZXZpZXdlciJ9fV0sInJlcXVpcmVzUHJpbWFyeURldmljZSI6ZmFsc2V9LCJhY3Rpb25BcmVhU3R5bGUiOiJsYWJlbGVkIn0seyJuYW1lIjoicmVmcmVzaCIsImljb24iOiJhcnJvdy5jbG9ja3dpc2UiLCJwbGFjZW1lbnQiOlsicGFsZXR0ZSJdLCJ0aXRsZSI6IlJlZnJlc2giLCJhZ2VudHNBbGxvd2VkIjp0cnVlLCJrZXl3b3JkcyI6W10sImFjdGlvbkFyZWFTdHlsZSI6ImxhYmVsZWQifV0sInByZWZlcnNEZWZhdWx0V2lkZ2V0SGVhZGVyIjpmYWxzZSwiaWQiOiJhcHByb3ZlIiwiaWNvbiI6ImNoZWNrbWFyay5zZWFsIiwidGl0bGUiOiJBcHByb3ZlIiwiY29sbGFib3JhdGlvbiI6eyJzaGFyZWQiOnsiY29uZmxpY3QiOnsibGFzdFdyaXRlV2lucyI6e319LCJjdXJzb3JzIjp7Im5vbmUiOnt9fX19LCJoYXNCYWNrZ3JvdW5kQWdlbnQiOmZhbHNlLCJsaW5rSW50ZW50cyI6W10sImlzQnJvd3NlckJhY2tlZCI6ZmFsc2UsIm1pblNpemUiOnsid2lkdGgiOjAsImhlaWdodCI6MH0sInNjb3BlcyI6W3siaWQiOiJ1c2UiLCJ0aXRsZSI6IlVzZSJ9XX1dLCJzZGtWZXJzaW9uIjoiNC4xLjEiLCJoYXNTZXNzaW9uSG9va3MiOnRydWV9"
+    }
+  },
+  {
+    "call" : {
+      "method" : "performIntent",
+      "payload" : "eyJuYW1lIjoicnVuIiwid29ya3RyZWVQYXRoIjoiXC90bXBcL2Zyb3plbiIsInBhcmFtcyI6eyJuIjoxfX0=",
+      "requestId" : "DE60481B-505F-42F0-8141-D6EAA88940B3",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "openLink",
+      "payload" : "eyJ1cmwiOiJodHRwczpcL1wvZXhhbXBsZS5jb21cL2EiLCJ3b3JrdHJlZVBhdGgiOiJcL3RtcFwvZnJvemVuIiwiaW5kZXgiOjB9",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "error" : {
+        "message" : "widget 'counter' has no link intent 0",
+        "suggestion" : "the host must use an index from the widget's description"
+      }
+    }
+  },
+  {
+    "call" : {
+      "method" : "callTool",
+      "payload" : "eyJvd25lcklkIjoidG9vbHMiLCJ0b29sIjoic2VhcmNoIiwiY2hhdElkIjoiY2hhdC1mcm96ZW4iLCJpbnZvY2F0aW9uSWQiOiJpLWZyb3plbiIsIndvcmt0cmVlUGF0aCI6IlwvdG1wXC9mcm96ZW4iLCJvd25lciI6IndpZGdldCIsImFyZ3VtZW50cyI6eyJxdWVyeSI6InN0YW5kdXAifSwibWNwIjoibm90ZXMifQ==",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "tools"
+    },
+    "reply" : {
+      "payload" : "eyJyZXN1bHQiOnsiY29udGVudCI6W3sidHlwZSI6InRleHQiLCJ0ZXh0Ijoie1wicXVlcnlcIjpcInN0YW5kdXBcIn0ifV0sInN0cnVjdHVyZWQiOnsicXVlcnkiOiJzdGFuZHVwIn19fQ=="
+    }
+  },
+  {
+    "call" : {
+      "method" : "cancelTool",
+      "payload" : "eyJpbnZvY2F0aW9uSWQiOiJpLWZyb3plbiJ9",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "selectMenuOption",
+      "payload" : "eyJuYW1lIjoibWljIiwib3B0aW9uSWQiOiJ1c2IifQ==",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "tools"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "resolveStartURL",
+      "payload" : "e30=",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "activate",
+      "payload" : "eyJ3b3JrdHJlZVBhdGgiOiJcL3RtcFwvZnJvemVuIn0=",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "browser"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "resolveStartURL",
+      "payload" : "e30=",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "browser"
+    },
+    "reply" : {
+      "payload" : "eyJzdGFydCI6eyJ1cmwiOiJodHRwczpcL1wvZXhhbXBsZS5jb21cL3MtZnJvemVuIiwiZGF0YVN0b3JlS2V5IjoiYnJvd3NlciIsInRpdGxlIjoiUGFnZSIsInNlbGVjdG9yIjoiIiwiaWNvbiI6Imdsb2JlIiwiY2FjaGVLZXkiOiJtYWluIn19"
+    }
+  },
+  {
+    "call" : {
+      "method" : "resolveSelection",
+      "payload" : "eyJkb21Db250ZXh0Ijp7InBhdGgiOiJTb3VyY2VzXC9BLnN3aWZ0In0sInBhZ2VUaXRsZSI6IlBhZ2UiLCJzcG90SWQiOiJtYWluIiwidmlld1JlY3QiOnsieSI6MjAsIndpZHRoIjoxMjAsIngiOjEwLCJoZWlnaHQiOjE2fSwidGV4dCI6ImxldCB4ID0gMSIsInBhZ2VVUkwiOiJodHRwczpcL1wvZXhhbXBsZS5jb21cL3MtZnJvemVuIn0=",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "browser"
+    },
+    "reply" : {
+      "payload" : "eyJhbm5vdGF0aW9uIjp7ImV4Y2VycHQiOiJsZXQgeCA9IDEiLCJzb3VyY2VMYWJlbCI6IlBhZ2UgwrcgU291cmNlc1wvQS5zd2lmdDpMMTLigJNMMTgifX0="
+    }
+  },
+  {
+    "call" : {
+      "method" : "isSamePage",
+      "payload" : "eyJ1cmwiOiJodHRwczpcL1wvZXhhbXBsZS5jb21cL3MtZnJvemVuXC9maWxlcyIsInBhZ2VVUkwiOiJodHRwczpcL1wvZXhhbXBsZS5jb21cL3MtZnJvemVuIn0=",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "browser"
+    },
+    "reply" : {
+      "payload" : "eyJzYW1lIjp0cnVlfQ=="
+    }
+  },
+  {
+    "call" : {
+      "method" : "viewers",
+      "payload" : "eyJ2aWV3ZXJzIjpbeyJ3b3JrZmxvd1JvbGVzIjpbXSwia2luZCI6InBlcnNvbiIsImRpc3BsYXlOYW1lIjoiWW91IiwiaWQiOiJsb2NhbCIsImNvbG9yS2V5IjoibG9jYWwiLCJyb2xlIjoib3duZXIiLCJpc1ByaW1hcnlEZXZpY2UiOnRydWV9LHsid29ya2Zsb3dSb2xlcyI6WyJyZXZpZXdlciJdLCJraW5kIjoicGVyc29uIiwiZGlzcGxheU5hbWUiOiJSZXZpZXdlciIsImlkIjoicC1mcm96ZW4iLCJjb2xvcktleSI6InAtZnJvemVuIiwicm9sZSI6Im1lbWJlciIsImlzUHJpbWFyeURldmljZSI6ZmFsc2V9XX0=",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "performIntent",
+      "payload" : "eyJuYW1lIjoicnVuIiwid29ya3RyZWVQYXRoIjoiXC90bXBcL2Zyb3plbiIsImNvbmZpcm1lZFRhcCI6ZmFsc2UsImludm9jYXRpb24iOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDA5NDAiLCJhY3RvciI6eyJ3b3JrZmxvd1JvbGVzIjpbInJldmlld2VyIl0sImtpbmQiOiJwZXJzb24iLCJkaXNwbGF5TmFtZSI6IlJldmlld2VyIiwiaWQiOiJwLWZyb3plbiIsImNvbG9yS2V5IjoicC1mcm96ZW4iLCJyb2xlIjoibWVtYmVyIiwiaXNQcmltYXJ5RGV2aWNlIjpmYWxzZX0sInBhcmFtcyI6e319",
+      "requestId" : "06CD2AD1-90D2-4EB9-AB33-9FD0B01387A2",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "performIntent",
+      "payload" : "eyJuYW1lIjoiYXBwcm92ZVBsYW4iLCJ3b3JrdHJlZVBhdGgiOiJcL3RtcFwvZnJvemVuIiwiY29uZmlybWVkVGFwIjpmYWxzZSwiaW52b2NhdGlvbiI6IjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDk0MCIsImFjdG9yIjp7IndvcmtmbG93Um9sZXMiOlsicmV2aWV3ZXIiXSwia2luZCI6InBlcnNvbiIsImRpc3BsYXlOYW1lIjoiUmV2aWV3ZXIiLCJpZCI6InAtZnJvemVuIiwiY29sb3JLZXkiOiJwLWZyb3plbiIsInJvbGUiOiJtZW1iZXIiLCJpc1ByaW1hcnlEZXZpY2UiOmZhbHNlfSwicGFyYW1zIjp7fX0=",
+      "requestId" : "8B83CB7D-256A-4F91-B627-6BDE1980F2DF",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "approve"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "performIntent",
+      "payload" : "eyJuYW1lIjoiYXBwcm92ZVBsYW4iLCJ3b3JrdHJlZVBhdGgiOiJcL3RtcFwvZnJvemVuIiwiY29uZmlybWVkVGFwIjp0cnVlLCJpbnZvY2F0aW9uIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwOTQwIiwiYWN0b3IiOnsid29ya2Zsb3dSb2xlcyI6WyJyZXZpZXdlciJdLCJraW5kIjoicGVyc29uIiwiZGlzcGxheU5hbWUiOiJSZXZpZXdlciIsImlkIjoicC1mcm96ZW4iLCJjb2xvcktleSI6InAtZnJvemVuIiwicm9sZSI6Im1lbWJlciIsImlzUHJpbWFyeURldmljZSI6ZmFsc2V9LCJwYXJhbXMiOnt9fQ==",
+      "requestId" : "9A35FF40-E345-488C-A824-31C926CAD42B",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "approve"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "commitSelection",
+      "payload" : "eyJib2R5IjoiZGljdGF0ZWQiLCJ0b2tlbiI6IjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDkzOSJ9",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "backgroundStart",
+      "payload" : "eyJ0YXNrSWQiOiJ0LWZyb3plbiJ9",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "error" : {
+        "message" : "widget 'counter' has no background agent",
+        "suggestion" : "conform the widget to Work42WidgetBackground, or stop asking for one"
+      }
+    }
+  },
+  {
+    "call" : {
+      "method" : "backgroundStop",
+      "payload" : "e30=",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen",
+      "widgetId" : "counter"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "hook",
+      "payload" : "eyJuYW1lIjoiZnJvemVuIiwid29ya3RyZWVQYXRoIjoiXC90bXBcL2Zyb3plbiIsImV2ZW50Ijoib25DcmVhdGUiLCJwYXJhbXMiOnt9fQ==",
+      "requestId" : "2DA75624-925F-4638-BBE9-4AE76CB3ABF8",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "call" : {
+      "method" : "releaseSession",
+      "payload" : "e30=",
+      "sdkVersion" : "4.1.1",
+      "service" : "extension",
+      "sessionId" : "s-frozen"
+    },
+    "reply" : {
+      "payload" : "e30="
+    }
+  }
+]
