@@ -32,9 +32,11 @@ public struct Mark42: View {
     }
 }
 
-/// The drawing, nonisolated so a canvas may run it on any thread.
-nonisolated enum Mark42Renderer {
-    static func draw(_ context: inout GraphicsContext, size: CGSize, style: Glass42Style, tint: Color?) {
+/// The drawing, nonisolated so a canvas may run it on any thread. `Mark42` uses `draw`; a surface that paints the glass itself (the
+/// Mac launch's colour bloom, the voice orb's pencils) clips a context to its own shape and calls `glass`.
+public nonisolated enum Mark42Renderer {
+    /// The whole mark, aspect-fit and centred in `size`.
+    public static func draw(_ context: inout GraphicsContext, size: CGSize, style: Glass42Style, tint: Color?) {
         let box = Mark42Geometry.bounds
         guard size.width > 0, size.height > 0 else { return }
         let scale = min(size.width / box.width, size.height / box.height)
@@ -52,8 +54,8 @@ nonisolated enum Mark42Renderer {
 
     /// One glyph: the tinted body, the gloss, the specular rim and the cool edge. `warmLight` (0 to 1) adds the voice orb's warm bottom
     /// light on the glyph's lower half; the still mark leaves it at 0. `glyph` is in canvas points and `scale` is points per design unit.
-    static func glass(_ context: inout GraphicsContext, glyph: Path, scale: CGFloat, style: Glass42Style, top: Color, bottom: Color,
-                      warmLight: Double = 0) {
+    public static func glass(_ context: inout GraphicsContext, glyph: Path, scale: CGFloat, style: Glass42Style, top: Color, bottom: Color,
+                             warmLight: Double = 0) {
         let box = glyph.boundingRect
         let light = Glass42Style.light
         let rim = style.rimOpacities
