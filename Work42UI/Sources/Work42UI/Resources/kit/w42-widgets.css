@@ -155,7 +155,7 @@
   .wk-mk-status.is-error { color: var(--w42-chip-fg-failure); }
 
   /* ---- The 42 brand loader: THE shared loading indicator for every widget ----
-     The glass logo loader: the web twin of the native `LoadingIndicator` (the animated 42 mark on a
+     The glass logo loader: the web twin of the native `LoadingIndicator` (the animated glass 42 mark on a
      Liquid Glass capsule). Translucent fill, blur, a light rim and a soft shadow; the mark sits in a
      circle with an optional label beside it, and the capsule is a plain circle when there is no label. */
   .wk-loader {
@@ -171,12 +171,10 @@
   }
   .wk-loader-mark { width: 33px; height: 33px; flex: none; }
   .wk-loader-mark svg, .wk-loader42 { width: 100%; height: 100%; display: block; }
-  .wk-l42-o { fill: rgb(255 138 61); }
-  .wk-l42-v { fill: rgb(91 33 182); }
-  .wk-l42-shade { fill: rgb(60 60 67 / .14); }
-  .dark .wk-l42-o { fill: rgb(255 160 96); }
-  .dark .wk-l42-v { fill: rgb(122 73 225); }
-  .dark .wk-l42-shade { fill: rgb(235 235 245 / .14); }
+  /* The painted 42 is glass (WOR-1089, `Glass42Style.standard`): its tinted body, gloss, rim and edge are SVG gradients inside the
+     loader, the same in light and dark. Only the undiscovered circuit follows the theme: a faint glass silhouette. */
+  .wk-l42-shade { fill: rgb(60 60 67 / .09); stroke: rgb(255 255 255 / .3); stroke-width: 1.6; }
+  .dark .wk-l42-shade { fill: rgb(235 235 245 / .09); }
   .wk-loader-text { padding-right: 9px; font: 500 var(--w42-f12) var(--w42-font-family); color: var(--w42-text-secondary); white-space: nowrap; }
   .wk-loader-text:empty { display: none; }
   /* Reduced motion shows the fully painted static mark. */

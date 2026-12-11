@@ -770,17 +770,14 @@ public enum CanvasTemplate {
     }
     .w42-loader-mark { width: 76px; height: 76px; }
     .w42-loader-mark svg, .w42-loader42 { width: 100%; height: 100%; display: block; }
-    .w42-l42-o { fill: #FF8A3D; }
-    .w42-l42-v { fill: #5B21B6; }
-    .w42-l42-shade { fill: rgba(60,60,67,0.14); }
+    /* The painted 42 is glass (WOR-1089, Glass42Style.standard): SVG gradients inside the loader, the same in light and dark. */
+    .w42-l42-shade { fill: rgba(60,60,67,0.09); stroke: rgba(255,255,255,0.3); stroke-width: 1.6; }
     .w42-loader-text {
       font: 500 13px var(--w42-font-family, -apple-system, system-ui, sans-serif);
       color: var(--w42-text-secondary, #6b6b70); text-align: center;
     }
     @media (prefers-color-scheme: dark) {
-      .w42-l42-o { fill: #FFA060; }
-      .w42-l42-v { fill: #7A49E1; }
-      .w42-l42-shade { fill: rgba(235,235,245,0.14); }
+      .w42-l42-shade { fill: rgba(235,235,245,0.09); }
     }
     /* Reduced motion mirrors the native fallback: the fully-painted static mark. */
     @media (prefers-reduced-motion: reduce) {
