@@ -18,8 +18,8 @@ nonisolated enum OrbBrandPaint {
         let clip: CGRect?
     }
 
-    /// How solid the ribbon surface's body is, as Yan tuned it in the orb playground (0 clear, 1 solid).
-    static let ribbonSolidity = 0.20
+    /// How solid the ribbon surface's body is (0 clear, 1 solid). 0.20 from the playground washed out on the iPad's small orb, so 0.6.
+    static let ribbonSolidity = 0.6
 
     /// The brand's orange and violet as the strings carry them (the 4 is orange, the 2 violet).
     static let orangeLight = Color.Resolved(red: 1.0, green: 0.62, blue: 0.26, opacity: 1)
