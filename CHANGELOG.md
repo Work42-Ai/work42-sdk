@@ -1,8 +1,8 @@
 # Changelog
 
-## 4.1.1 (unreleased)
+## 4.2.0 (unreleased)
 
-Additions only (`scripts/api-baseline.sh check` passes against 4.1.0).
+Additions only (`scripts/api-baseline.sh check` passes against 4.1.1).
 
 - **The glass 42 (WOR-1089).** Every 42 in the SDK is drawn as glass, the look of the app icon: a tinted body that is clearer through the middle, a gloss over the upper half, a specular rim lit from the top-left and a faint cool edge (`Glass42Style.standard`). Plugins get it by rebuilding; nothing in a plugin changes.
   - `Loader42` (and so `LoadingIndicator`, `ThinkingIndicator` and `LoadingGate`) paints the glass under the same pencil masks: the motion, timing and easing are unchanged, the unpainted circuit is a faint glass silhouette, and `.mono` tints the same glass.
