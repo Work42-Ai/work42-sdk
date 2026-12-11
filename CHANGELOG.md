@@ -1,10 +1,16 @@
 # Changelog
 
-## 4.1.1 (unreleased)
+## 4.2.0 (unreleased)
 
-No API change (`scripts/api-baseline.sh check` passes against 4.1.0).
+Additions only (`scripts/api-baseline.sh check` passes against 4.1.1).
 
-- `VoiceOrb`'s thinking 42: the brand colour is a solid, crisp fill painted and erased the way the spinner paints it, with no glow, and the closed 42's strings have no glow either; a string's glow comes in as it becomes a ribbon again. Plugins that draw `VoiceOrb` get the new look.
+- **The glass 42 (WOR-1089).** Every 42 in the SDK is drawn as glass, the look of the app icon: a tinted body that is clearer through the middle, a gloss over the upper half, a specular rim lit from the top-left and a faint cool edge (`Glass42Style.standard`). Plugins get it by rebuilding; nothing in a plugin changes.
+  - `Loader42` (and so `LoadingIndicator`, `ThinkingIndicator` and `LoadingGate`) paints the glass under the same pencil masks: the motion, timing and easing are unchanged, the unpainted circuit is a faint glass silhouette, and `.mono` tints the same glass.
+  - `VoiceOrb`'s thinking 42 is not glass: it is the ribbons' own surface (a soft glow, a see-through body at solidity 0.6 and a thin bright edge line) and sits inside the ball: it bends toward the rim, casts a soft shadow, catches the orb's bottom light, tilts slowly and splits red and blue at its edges. The listening and speaking waves are drawn exactly as before.
+  - The artifact kit's loader (the current kit and the frozen legacy kit) draws the same glass; each loader on a page gets its own ids.
+  - New public API: `Mark42` (the still glass 42, with an optional mono `tint`), `Mark42Geometry` (the one source of the 42's outlines), `Glass42Style` (the look and its tints) and `Mark42Renderer` (draw the mark, or one glyph, into a `GraphicsContext`).
+  - `Work42CommentCapsule` draws `Mark42`; the `work42-mark42.png` resource is gone (nothing in the public API read it).
+- `VoiceOrb`'s thinking 42: the brand colour is a solid, crisp fill painted and erased the way the spinner paints it, with no glow, and the closed 42's strings have no glow either; a string's glow comes in as it becomes a ribbon again. Plugins that draw `VoiceOrb` get the new look. (Superseded by the glass 42 above.)
 
 ## 4.1.0 (unreleased)
 

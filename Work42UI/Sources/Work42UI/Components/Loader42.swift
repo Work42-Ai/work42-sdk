@@ -8,9 +8,15 @@
 // the erase ends where the paint begins — so the restart is invisible.
 //
 // This is a 1:1 port of the approved SVG artifact (`42-circuit-loader`):
-// same glyph outlines (contour-traced from docs/brand/work42-mark.png),
 // same per-limb pencil paths/widths, same keyTimes and cubic-bezier
-// splines. Keep the two in sync if either changes.
+// splines. Keep the two in sync if either changes. The glyph outlines are
+// `Mark42Geometry`'s (contour-traced from docs/brand/work42-mark.png).
+//
+// The paint is glass (WOR-1089): the pencils reveal a tinted body with a
+// gloss, a specular rim and a cool edge (`Glass42Style`, the same look as
+// the still `Mark42`), and the part the pencil hasn't reached yet is a
+// faint glass silhouette. The glass is static layers under the pencil
+// masks: the motion is exactly what it was with flat fills.
 //
 // Performance: everything runs as Core Animation keyframe animations on
 // CAShapeLayer stroke ends inside mask layers — zero per-frame SwiftUI
@@ -114,9 +120,11 @@ public final class Loader42View: Loader42BaseView {
     private static let designSize: CGFloat = 256
 
     private let container = CALayer()
-    private var shadeLayers: [CAShapeLayer] = []
-    private var orangeFill = CAShapeLayer()
-    private var violetFills: [CAShapeLayer] = []
+    /// The undiscovered circuit: each side's faint glass silhouette.
+    private var shadeGlyphs: [GlassGlyphLayers] = []
+    /// The painted glass: the 4, and the 2 (its top piece and bottom bar as one glyph).
+    private var orangeGlyph: GlassGlyphLayers?
+    private var violetGlyph: GlassGlyphLayers?
     private var pencils: [CAShapeLayer] = []
 
     // MARK: Init
@@ -139,57 +147,8 @@ public final class Loader42View: Loader42BaseView {
 
     // MARK: Geometry (glyph outlines + pencil routes, design coords)
 
-    /// The 4. Extends 1pt past the seam (x135) so the abutting fills can
-    /// never show an anti-aliased hairline; the 2 renders on top of it.
-    private static func orangeGlyphPath() -> CGPath {
-        let p = CGMutablePath()
-        p.move(to: .init(x: 50, y: 140))
-        p.addLine(to: .init(x: 96, y: 140))
-        p.addLine(to: .init(x: 96, y: 128))
-        p.addLine(to: .init(x: 80, y: 128))
-        p.addLine(to: .init(x: 103, y: 103))
-        p.addLine(to: .init(x: 135, y: 103))
-        p.addLine(to: .init(x: 135, y: 128))
-        p.addLine(to: .init(x: 126, y: 128))
-        p.addLine(to: .init(x: 126, y: 188))
-        p.addLine(to: .init(x: 96, y: 188))
-        p.addLine(to: .init(x: 96, y: 166))
-        p.addLine(to: .init(x: 8, y: 166))
-        p.addLine(to: .init(x: 7, y: 141))
-        p.addLine(to: .init(x: 16, y: 134))
-        p.addLine(to: .init(x: 80, y: 64))
-        p.addLine(to: .init(x: 135, y: 64))
-        p.addLine(to: .init(x: 135, y: 90))
-        p.addLine(to: .init(x: 100, y: 90))
-        p.closeSubpath()
-        return p
-    }
-
-    /// The 2's top piece (bar + curl + middle bar).
-    private static func violetTopPath() -> CGPath {
-        let p = CGMutablePath()
-        p.move(to: .init(x: 134, y: 64))
-        p.addLine(to: .init(x: 222, y: 64))
-        p.addCurve(to: .init(x: 249, y: 87),
-                   control1: .init(x: 238, y: 64), control2: .init(x: 249, y: 71))
-        p.addLine(to: .init(x: 249, y: 107))
-        p.addCurve(to: .init(x: 228, y: 128),
-                   control1: .init(x: 249, y: 121), control2: .init(x: 240, y: 128))
-        p.addLine(to: .init(x: 134, y: 128))
-        p.addLine(to: .init(x: 134, y: 103))
-        p.addLine(to: .init(x: 213, y: 103))
-        p.addQuadCurve(to: .init(x: 218, y: 98.5), control: .init(x: 218, y: 103))
-        p.addLine(to: .init(x: 218, y: 94.5))
-        p.addQuadCurve(to: .init(x: 213, y: 90), control: .init(x: 218, y: 90))
-        p.addLine(to: .init(x: 134, y: 90))
-        p.closeSubpath()
-        return p
-    }
-
-    /// The 2's bottom bar.
-    private static func violetBottomPath() -> CGPath {
-        CGPath(rect: CGRect(x: 135, y: 139, width: 114, height: 27), transform: nil)
-    }
+    // The glyph outlines themselves are `Mark42Geometry`'s: the 4 extends 1pt past the seam (x135) so the abutting fills can never show
+    // an anti-aliased hairline, and the 2 renders on top of it.
 
     /// One pencil = one limb of the choreography.
     private struct Pencil {
@@ -280,33 +239,31 @@ public final class Loader42View: Loader42BaseView {
         container.bounds = CGRect(x: 0, y: 0, width: Self.designSize, height: Self.designSize)
         root.addSublayer(container)
 
-        // Undiscovered circuit: the exact silhouette as a dim shade.
-        for path in [Self.orangeGlyphPath(), Self.violetTopPath(), Self.violetBottomPath()] {
-            let shade = CAShapeLayer()
-            shade.path = path
-            shade.frame = container.bounds
-            container.addSublayer(shade)
-            shadeLayers.append(shade)
+        // Undiscovered circuit: the exact silhouette as a faint glass shade.
+        for path in [Mark42Geometry.four, Mark42Geometry.two] {
+            let shade = GlassGlyphLayers(path: path, designSize: Self.designSize)
+            container.addSublayer(shade.root)
+            shadeGlyphs.append(shade)
         }
 
-        // Painted layers, each revealed only by its own side's pencils.
-        orangeFill.path = Self.orangeGlyphPath()
-        orangeFill.frame = container.bounds
-        orangeFill.mask = Self.makeMask(
+        // Painted glass, each side revealed only by its own side's pencils. (A glass glyph clips itself to the glyph with its own
+        // mask, so the pencil mask sits on a group around it.)
+        let orange = GlassGlyphLayers(path: Mark42Geometry.four, designSize: Self.designSize)
+        orangeGlyph = orange
+        let orangeGroup = CALayer()
+        orangeGroup.frame = container.bounds
+        orangeGroup.addSublayer(orange.root)
+        orangeGroup.mask = Self.makeMask(
             clip: CGRect(x: 0, y: 0, width: 135, height: 256),
             pencils: Self.orangePencils(), into: &pencils
         )
-        container.addSublayer(orangeFill)
+        container.addSublayer(orangeGroup)
 
+        let violet = GlassGlyphLayers(path: Mark42Geometry.two, designSize: Self.designSize)
+        violetGlyph = violet
         let violetGroup = CALayer()
         violetGroup.frame = container.bounds
-        for path in [Self.violetTopPath(), Self.violetBottomPath()] {
-            let fill = CAShapeLayer()
-            fill.path = path
-            fill.frame = container.bounds
-            violetGroup.addSublayer(fill)
-            violetFills.append(fill)
-        }
+        violetGroup.addSublayer(violet.root)
         violetGroup.mask = Self.makeMask(
             clip: CGRect(x: 133, y: 0, width: 123, height: 256),
             pencils: Self.violetPencils(), into: &pencils
@@ -359,46 +316,38 @@ public final class Loader42View: Loader42BaseView {
 
     // MARK: Colors
 
-    private func applyColors() {
-        var orange = PlatformColor(srgbRed: 1.0, green: 0.541, blue: 0.239, alpha: 1) // #FF8A3D
-        var violet = PlatformColor(srgbRed: 0.357, green: 0.129, blue: 0.714, alpha: 1) // #5B21B6
-        let isDark = Self.isDark(self)
-        if isDark {
-            orange = PlatformColor(srgbRed: 1.0, green: 0.627, blue: 0.376, alpha: 1) // #FFA060
-            violet = PlatformColor(srgbRed: 0.478, green: 0.286, blue: 0.882, alpha: 1) // #7A49E1
-        }
-        if case .mono(let color) = style {
-            let mono = PlatformColor(color)
-            orange = mono
-            violet = mono
-        }
-        #if canImport(AppKit)
-        let shade = NSColor.labelColor.withAlphaComponent(0.14)
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            for layer in shadeLayers { layer.fillColor = shade.cgColor }
-            orangeFill.fillColor = orange.cgColor
-            for layer in violetFills { layer.fillColor = violet.cgColor }
-        }
-        #else
-        let shade = UIColor.label.withAlphaComponent(0.14)
-        traitCollection.performAsCurrent {
-            for layer in shadeLayers { layer.fillColor = shade.cgColor }
-            orangeFill.fillColor = orange.cgColor
-            for layer in violetFills { layer.fillColor = violet.cgColor }
-        }
-        #endif
-    }
+    /// The unpainted circuit: a faint glass silhouette, tinted with the label colour so it reads on light and dark.
+    private static let shadeStyle = Glass42Style(solidity: 0.09, shine: 0.35, depth: 0)
 
-    private static func isDark(_ view: Loader42BaseView) -> Bool {
-        #if canImport(AppKit)
-        var dark = false
-        view.effectiveAppearance.performAsCurrentDrawingAppearance {
-            dark = view.effectiveAppearance.bestMatch(from: [.darkAqua, .vibrantDark]) != nil
+    private func applyColors() {
+        var orange = (top: Glass42Style.orange.top.cgColor(), bottom: Glass42Style.orange.bottom.cgColor())
+        var violet = (top: Glass42Style.violet.top.cgColor(), bottom: Glass42Style.violet.bottom.cgColor())
+        var shade = CGColor(gray: 0.5, alpha: 1)
+        // Dynamic colours (the label colour, a caller's mono tint) resolve under the view's own appearance.
+        func resolve() {
+            #if canImport(AppKit)
+            shade = NSColor.labelColor.cgColor
+            #else
+            shade = UIColor.label.cgColor
+            #endif
+            if case .mono(let color) = style {
+                let mono = PlatformColor(color).cgColor
+                orange = (mono, mono)
+                violet = (mono, mono)
+            }
         }
-        return dark
+        #if canImport(AppKit)
+        effectiveAppearance.performAsCurrentDrawingAppearance { resolve() }
         #else
-        return view.traitCollection.userInterfaceStyle == .dark
+        traitCollection.performAsCurrent { resolve() }
         #endif
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        orangeGlyph?.apply(style: .standard, top: orange.top, bottom: orange.bottom)
+        violetGlyph?.apply(style: .standard, top: violet.top, bottom: violet.bottom)
+        for glyph in shadeGlyphs { glyph.apply(style: Self.shadeStyle, top: shade, bottom: shade) }
+        CATransaction.commit()
     }
 
     private func applyScale() {
@@ -407,6 +356,8 @@ public final class Loader42View: Loader42BaseView {
         CATransaction.setDisableActions(true)
         container.position = CGPoint(x: bounds.midX, y: bounds.midY)
         container.transform = CATransform3DMakeScale(scale, scale, 1)
+        // The rim and the edge never draw thinner than a point, however small the mark.
+        for glyph in shadeGlyphs + [orangeGlyph, violetGlyph].compactMap({ $0 }) { glyph.setScale(scale) }
         CATransaction.commit()
     }
 
@@ -494,5 +445,95 @@ public final class Loader42View: Loader42BaseView {
                 pencil.add(anim, forKey: key)
             }
         }
+    }
+}
+
+// MARK: - One glyph in glass
+
+/// One glyph drawn as glass with Core Animation layers (the look of `Mark42`, from `Glass42Style`): the tinted body, the gloss over the
+/// upper half, the specular rim and the cool edge, all clipped to the glyph. Nothing in here animates: the pencil masks around it reveal
+/// it, so the spinner stays pure Core Animation.
+///
+/// Every gradient layer covers the whole design box and takes its own start and end points from the glyph's bounding box, so a gradient
+/// and the mask that clips it share one coordinate space.
+private final class GlassGlyphLayers {
+    /// Everything for this glyph, clipped to the glyph's outline.
+    let root = CALayer()
+    private let body = CAGradientLayer()
+    private let gloss = CAGradientLayer()
+    private let rim = CAGradientLayer()
+    private let rimStroke = CAShapeLayer()
+    private let edge = CAShapeLayer()
+
+    init(path: CGPath, designSize: CGFloat) {
+        let bounds = CGRect(x: 0, y: 0, width: designSize, height: designSize)
+        let box = path.boundingBoxOfPath
+        root.frame = bounds
+
+        let clip = CAShapeLayer()
+        clip.frame = bounds
+        clip.path = path
+        root.mask = clip
+
+        // Unit coordinates of the glyph's box inside the design box (y runs down, as the design coordinates do).
+        let top = box.minY / designSize, middle = box.midY / designSize, bottom = box.maxY / designSize
+        let left = box.minX / designSize, right = box.maxX / designSize
+
+        // Body: the tint, clearer through the middle.
+        body.frame = bounds
+        body.startPoint = CGPoint(x: 0.5, y: top)
+        body.endPoint = CGPoint(x: 0.5, y: bottom)
+        body.locations = [0, NSNumber(value: Glass42Style.bodyMiddleStop), 1]
+        root.addSublayer(body)
+
+        // Gloss: white over the upper half, fading to clear at the glyph's mid-height.
+        gloss.frame = bounds
+        gloss.startPoint = CGPoint(x: 0.5, y: top)
+        gloss.endPoint = CGPoint(x: 0.5, y: middle)
+        root.addSublayer(gloss)
+
+        // Rim: a stroke of the outline, lit from the top-left, seen through the glyph's clip (so only its inner half shows).
+        rim.frame = bounds
+        rim.startPoint = CGPoint(x: left, y: top)
+        rim.endPoint = CGPoint(x: right, y: bottom)
+        rimStroke.frame = bounds
+        rimStroke.path = path
+        rimStroke.fillColor = nil
+        rimStroke.strokeColor = PlatformColor.white.cgColor
+        rimStroke.lineJoin = .round
+        rimStroke.lineWidth = Glass42Style.rimWidth
+        rim.mask = rimStroke
+        root.addSublayer(rim)
+
+        // Edge: the faint cool line along the outline.
+        edge.frame = bounds
+        edge.path = path
+        edge.fillColor = nil
+        edge.lineJoin = .round
+        edge.lineWidth = Glass42Style.edgeWidth
+        root.addSublayer(edge)
+    }
+
+    /// Colours the stack: `top` and `bottom` are the tint at the glyph's top and bottom (the same colour for a mono mark).
+    func apply(style: Glass42Style, top: CGColor, bottom: CGColor) {
+        let edgeOpacity = style.bodyEdgeOpacity, middleOpacity = style.bodyMiddleOpacity
+        body.colors = [top.copy(alpha: edgeOpacity) ?? top, top.copy(alpha: middleOpacity) ?? top, bottom.copy(alpha: edgeOpacity) ?? bottom]
+
+        let light = Glass42Style.light
+        gloss.colors = [light.cgColor(opacity: style.glossOpacity), light.cgColor(opacity: 0)]
+
+        let rimOpacities = style.rimOpacities
+        rim.colors = [light.cgColor(opacity: rimOpacities.start), light.cgColor(opacity: rimOpacities.middle),
+                      light.cgColor(opacity: rimOpacities.end)]
+        rim.locations = [0, 0.5, 1]
+
+        edge.strokeColor = Glass42Style.edge.cgColor(opacity: style.edgeOpacity)
+    }
+
+    /// `scale` is points per design unit: a line never draws thinner than one point.
+    func setScale(_ scale: CGFloat) {
+        guard scale > 0 else { return }
+        rimStroke.lineWidth = max(Glass42Style.rimWidth, Glass42Style.minimumLineWidth / scale)
+        edge.lineWidth = max(Glass42Style.edgeWidth, Glass42Style.minimumLineWidth / scale)
     }
 }

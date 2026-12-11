@@ -111,3 +111,19 @@ static float3 environment(float3 r) {
     float3 rgb = (mirrored * fresnel + spec + crescent) * edge;
     return half4(half3(rgb), half(fresnel * edge));
 }
+
+/// The thinking 42 seen through the ball (WOR-1089). Content near the rim is sampled from further out, so it looks pushed in and squeezed
+/// the way it does through a glass sphere (`bend`); `disp` splits red and blue radially (dispersion), strongest at the rim. Both 0 is the
+/// identity.
+[[ stitchable ]] half4 insideSphere(float2 position, SwiftUI::Layer layer, float2 center, float radius, float bend, float disp) {
+    float2 d = position - center;
+    float r2 = dot(d, d) / (radius * radius);
+    float k = bend * 0.55;
+    float sR = 1.0 + k * r2 * (1.0 + disp * 1.5);
+    float sG = 1.0 + k * r2;
+    float sB = 1.0 + k * r2 * (1.0 - disp * 1.5);
+    half4 g = layer.sample(center + d * sG);
+    half4 r = layer.sample(center + d * sR);
+    half4 b = layer.sample(center + d * sB);
+    return half4(r.r, g.g, b.b, max(g.a, max(r.a, b.a)));
+}

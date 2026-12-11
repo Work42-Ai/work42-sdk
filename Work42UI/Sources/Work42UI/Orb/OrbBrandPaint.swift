@@ -1,7 +1,8 @@
 // OrbBrandPaint.swift - the brand colour on the orb's 42, painted the way `Loader42` paints it (WOR-1079).
 //
 // A pencil per limb, its stroke growing along its route inside a mask, over the logo's own shapes: the same routes, widths, windows and
-// easing as the spinner (design space 256 x 256). One lap paints; a second lap erases along the same route.
+// easing as the spinner (design space 256 x 256). One lap paints; a second lap erases along the same route. The colour is the ribbons' own surface
+// (WOR-1099), a glow, a see-through body and a thin edge line, with a soft shadow so it sits inside the ball. Every other 42 is glass.
 
 import SwiftUI
 
@@ -16,6 +17,9 @@ nonisolated enum OrbBrandPaint {
         let violet: Bool
         let clip: CGRect?
     }
+
+    /// How solid the ribbon surface's body is (0 clear, 1 solid). 0.20 from the playground washed out on the iPad's small orb, so 0.6.
+    static let ribbonSolidity = 0.6
 
     /// The brand's orange and violet as the strings carry them (the 4 is orange, the 2 violet).
     static let orangeLight = Color.Resolved(red: 1.0, green: 0.62, blue: 0.26, opacity: 1)
@@ -76,40 +80,66 @@ nonisolated enum OrbBrandPaint {
         return path.applying(transform)
     }
 
-    /// Draws the colour: `paint` and `erase` are the two laps, 0 to 1.
-    static func draw(_ context: inout GraphicsContext, _ canvas: CGSize, paint: Double, erase: Double) {
+    /// Draws the colour: `paint` and `erase` are the two laps, 0 to 1. The colour is glass (`Glass42Style`, drawn by `Mark42Renderer`, the
+    /// same look as the still mark and the spinner), painted into the logo's shapes the way the spinner paints it. `touches` give it
+    /// depth inside the ball: a soft contact shadow under it, and the orb's warm bottom light on its lower edges (the bend, the tilt and
+    /// the dispersion are applied where the whole 42 is drawn, `VoiceOrbDrawing.morphBand` and `VoiceOrbFrameView`).
+    static func draw(_ context: inout GraphicsContext, _ canvas: CGSize, paint: Double, erase: Double,
+                     style: Glass42Style = .standard, touches: OrbInsideTouches = .standard) {
         guard paint > 0.0001, erase < 0.9999 else { return }
         let transform = OrbGlyph.transform(for: canvas)
+        // Points per design unit (`OrbGlyph.transform` is design space to canvas).
         let scale = transform.a
         let lapPaint = paint * 0.5, lapErase = 0.5 + erase * 0.5
-        func fill(_ pencils: [Pencil], glyph: Path, colours: [Color]) {
-            let box = glyph.boundingRect
-            // The spinner's own look: a solid, crisp fill (no glow, no blur) painted into the logo's shapes.
-            context.drawLayer { layer in
-                layer.clipToLayer { mask in
-                    for pencil in pencils {
-                        func local(_ window: (Double, Double), _ at: Double) -> Double {
-                            let t = min(1, max(0, (at - window.0) / (window.1 - window.0)))
-                            return pencil.violet ? violetEase(t) : t
-                        }
-                        let end = local(pencil.paint, lapPaint), start = local(pencil.erase, lapErase)
-                        guard end > start else { continue }
-                        let stroke = pencil.path.applying(transform).trimmedPath(from: start, to: end)
-                        mask.drawLayer { piece in
-                            if let clip = pencil.clip { piece.clip(to: Path(clip.applying(transform))) }
-                            piece.stroke(stroke, with: .color(.white),
-                                         style: StrokeStyle(lineWidth: pencil.width * scale, lineCap: .butt, lineJoin: .round))
-                        }
+        func fill(_ pencils: [Pencil], glyph: Path, colours: (top: Glass42Style.RGB, bottom: Glass42Style.RGB)) {
+            // What the pencils have painted so far: each stroke grown along its route, as a mask.
+            func paintMask(_ mask: inout GraphicsContext) {
+                for pencil in pencils {
+                    func local(_ window: (Double, Double), _ at: Double) -> Double {
+                        let t = min(1, max(0, (at - window.0) / (window.1 - window.0)))
+                        return pencil.violet ? violetEase(t) : t
+                    }
+                    let end = local(pencil.paint, lapPaint), start = local(pencil.erase, lapErase)
+                    guard end > start else { continue }
+                    let stroke = pencil.path.applying(transform).trimmedPath(from: start, to: end)
+                    mask.drawLayer { piece in
+                        if let clip = pencil.clip { piece.clip(to: Path(clip.applying(transform))) }
+                        piece.stroke(stroke, with: .color(.white),
+                                     style: StrokeStyle(lineWidth: pencil.width * scale, lineCap: .butt, lineJoin: .round))
                     }
                 }
-                layer.fill(glyph, with: .linearGradient(Gradient(colors: colours), startPoint: CGPoint(x: 0, y: box.minY),
-                                                       endPoint: CGPoint(x: 0, y: box.maxY)))
+            }
+            // A soft contact shadow under the painted part, so the 42 floats above the ink.
+            if touches.shadow > 0.001 {
+                context.drawLayer { shade in
+                    shade.translateBy(x: scale * 3 * touches.shadow, y: scale * 7 * touches.shadow)
+                    shade.addFilter(.blur(radius: scale * 4.5 * touches.shadow))
+                    shade.clipToLayer { paintMask(&$0) }
+                    shade.fill(glyph, with: .color(Color.black.opacity(0.45 * touches.shadow)))
+                }
+            }
+            // The ribbons' own surface, not glass (WOR-1099): a soft glow, a see-through body and a thin bright edge line, in the limb's
+            // colour, the way `VoiceOrbDrawing.band` draws a ribbon.
+            let tint = colours.top.color()
+            context.drawLayer { layer in
+                layer.clipToLayer { paintMask(&$0) }
+                layer.drawLayer { glow in
+                    glow.addFilter(.blur(radius: scale * 9))
+                    glow.fill(glyph, with: .color(tint.opacity(0.45)))
+                    glow.stroke(glyph, with: .color(tint.opacity(0.55)), lineWidth: scale * 5)
+                }
+                layer.fill(glyph, with: .color(tint.opacity(ribbonSolidity)))
+                layer.drawLayer { line in
+                    line.addFilter(.blur(radius: scale * 0.6))
+                    line.stroke(glyph, with: .color(tint.opacity(0.95)), lineWidth: scale * 2.2)
+                    line.stroke(glyph, with: .color(Color.white.opacity(0.35)), lineWidth: scale * 0.8)
+                }
             }
         }
         var four = path(OrbGlyph.four, transform)
-        fill(orange, glyph: four, colours: [Color(red: 1.0, green: 0.64, blue: 0.28), Color(red: 0.97, green: 0.52, blue: 0.20)])
+        fill(orange, glyph: four, colours: Glass42Style.orange)
         four = path(OrbGlyph.twoTop, transform)
         four.addPath(path(OrbGlyph.twoBottom, transform))
-        fill(violet, glyph: four, colours: [Color(red: 0.64, green: 0.46, blue: 1.0), Color(red: 0.52, green: 0.32, blue: 0.96)])
+        fill(violet, glyph: four, colours: Glass42Style.violet)
     }
 }

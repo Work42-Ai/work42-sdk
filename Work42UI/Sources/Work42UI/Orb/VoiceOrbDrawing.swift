@@ -174,6 +174,13 @@ enum VoiceOrbDrawing {
 struct VoiceOrbFrameView: View {
     let frame: VoiceOrbFrame
 
+    /// How much of the orb is the 42 right now, 0 (the waves, or no morph at all) to 1 (the closed 42): what the touches that bend and
+    /// split the 42 scale by, so the listening and speaking orb is drawn exactly as it was.
+    static func formed(_ frame: VoiceOrbFrame) -> Double {
+        guard let morph = frame.morph else { return 0 }
+        return min(1, max(0, 1 - morph.waveAmount))
+    }
+
     var body: some View {
         let frame = frame
         ZStack {
@@ -190,6 +197,13 @@ struct VoiceOrbFrameView: View {
             Canvas(rendersAsynchronously: true) { context, canvasSize in
                 VoiceOrbDrawing.band(&context, canvasSize, frame)
             }
+            // The thinking 42 bends toward the rim and splits at its edges like it is seen through the glass (WOR-1089). Both fade
+            // with the 42 (and are 0 for the waves and with no morph), so the listening and speaking orb is exactly as it was.
+            .layerEffect(ShaderLibrary.bundle(.module).insideSphere(
+                .float2(CGPoint(x: frame.size / 2, y: frame.size / 2)), .float(frame.size / 2),
+                .float(OrbInsideTouches.standard.bend * VoiceOrbFrameView.formed(frame)),
+                .float(OrbInsideTouches.standard.dispersion * VoiceOrbFrameView.formed(frame))),
+                maxSampleOffset: CGSize(width: frame.size * 0.3, height: frame.size * 0.3))
         }
         .frame(width: frame.size, height: frame.size)
         .clipShape(Circle())

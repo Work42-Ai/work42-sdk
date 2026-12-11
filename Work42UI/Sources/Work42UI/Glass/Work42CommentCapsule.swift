@@ -1,4 +1,4 @@
-// Work42CommentCapsule.swift — the native comment bubble: the brand 42 mark in a
+// Work42CommentCapsule.swift — the native comment bubble: the brand 42 mark (`Mark42`, the glass 42) in a
 // Liquid Glass capsule. It replaces the accent-blue `plus.bubble.fill` circle that
 // every highlight-to-comment surface (artifacts, browser, spec) used to draw.
 //
@@ -13,12 +13,6 @@ import AppKit
 #else
 import UIKit
 #endif
-
-/// The 42 brand mark (tile removed), loaded once from the Work42UI bundle.
-private let work42Mark42Image: PlatformImage? = {
-    guard let url = Bundle.module.url(forResource: "work42-mark42", withExtension: "png") else { return nil }
-    return PlatformImage.loadFile(at: url)
-}()
 
 public extension Notification.Name {
     /// Posted by whatever finished with a highlight (a dictated comment was delivered): every selectable text view and web view drops
@@ -70,7 +64,6 @@ public struct Work42CommentCapsule: View {
         var height: CGFloat { self == .regular ? 30 : 18 }
         var markHeight: CGFloat { self == .regular ? 14 : 9 }
         var hPadding: CGFloat { self == .regular ? 11 : 5 }
-        var fontSize: CGFloat { self == .regular ? DT.f11 : DT.f9 }
     }
 
     private let label: String?
@@ -113,15 +106,8 @@ public struct Work42CommentCapsule: View {
     public var body: some View {
         Button(action: action) {
             HStack(spacing: revealed && label != nil ? 7 : 0) {
-                if let image = work42Mark42Image {
-                    Image(platformImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(height: size.markHeight)
-                } else {
-                    Text("42").font(.system(size: size.fontSize, weight: .bold, design: .rounded))
-                }
+                Mark42()
+                    .frame(height: size.markHeight)
                 if revealed, let label {
                     Text(label)
                         .font(.system(size: size == .regular ? DT.f11 : DT.f9, weight: .medium))
