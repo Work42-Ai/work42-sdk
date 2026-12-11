@@ -1,6 +1,6 @@
 // OrbGlyph.swift - the brand mark's outline as the strings the orb's ribbons become while the agent thinks (WOR-1079).
 //
-// The contours are `Loader42`'s (design space 256 x 256, y down): the 4, the 2's top piece (bar, curl, middle bar) and the 2's bottom
+// The contours are `Mark42Geometry`'s (design space 256 x 256, y down): the 4, the 2's top piece (bar, curl, middle bar) and the 2's bottom
 // bar. Joined they have three loops: the outline, the hole (the counter of the 4 and the slot of the 2 run into one another) and the bar
 // under the 2. Each loop is a rope, cut where `cuts` says and run round the same way (down first from the cut): `ropes` has each one
 // twice, exact and with its corners rounded, point for point, so the rounding can be animated by blending the two.
@@ -9,47 +9,16 @@ import SwiftUI
 
 nonisolated enum OrbGlyph {
     /// The mark's box in design space.
-    static let bounds = CGRect(x: 7, y: 64, width: 242, height: 124)
+    static let bounds = Mark42Geometry.bounds
 
-    private static func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+    /// The 4 (`Mark42Geometry.four`).
+    static let four: [CGPoint] = Mark42Geometry.fourPoints
 
-    private static func cubic(_ a: CGPoint, _ c1: CGPoint, _ c2: CGPoint, _ b: CGPoint) -> [CGPoint] {
-        (1...24).map { step in
-            let t = Double(step) / 24, u = 1 - t
-            return CGPoint(x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x,
-                           y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y)
-        }
-    }
+    /// The 2's top piece (`Mark42Geometry.twoTop`), its curves sampled.
+    static let twoTop: [CGPoint] = Mark42Geometry.twoTopPoints
 
-    private static func quad(_ a: CGPoint, _ c: CGPoint, _ b: CGPoint) -> [CGPoint] {
-        (1...12).map { step in
-            let t = Double(step) / 12, u = 1 - t
-            return CGPoint(x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y)
-        }
-    }
-
-    /// The 4 (`Loader42.orangeGlyphPath`).
-    static let four: [CGPoint] = [
-        p(50, 140), p(96, 140), p(96, 128), p(80, 128), p(103, 103), p(135, 103), p(135, 128), p(126, 128), p(126, 188), p(96, 188),
-        p(96, 166), p(8, 166), p(7, 141), p(16, 134), p(80, 64), p(135, 64), p(135, 90), p(100, 90),
-    ]
-
-    /// The 2's top piece (`Loader42.violetTopPath`).
-    static let twoTop: [CGPoint] = {
-        var points = [p(134, 64), p(222, 64)]
-        points += cubic(p(222, 64), p(238, 64), p(249, 71), p(249, 87))
-        points.append(p(249, 107))
-        points += cubic(p(249, 107), p(249, 121), p(240, 128), p(228, 128))
-        points += [p(134, 128), p(134, 103), p(213, 103)]
-        points += quad(p(213, 103), p(218, 103), p(218, 98.5))
-        points.append(p(218, 94.5))
-        points += quad(p(218, 94.5), p(218, 90), p(213, 90))
-        points.append(p(134, 90))
-        return points
-    }()
-
-    /// The 2's bottom bar (`Loader42.violetBottomPath`).
-    static let twoBottom: [CGPoint] = [p(135, 139), p(249, 139), p(249, 166), p(135, 166)]
+    /// The 2's bottom bar (`Mark42Geometry.twoBottom`).
+    static let twoBottom: [CGPoint] = Mark42Geometry.twoBottomPoints
 
     /// Where each of the three loops (the outline, the hole, the bar) is cut: the share of the way round it from its left tip, going
     /// down first. Preset C of the lab.
