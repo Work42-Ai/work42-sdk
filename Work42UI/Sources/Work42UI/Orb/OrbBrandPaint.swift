@@ -1,8 +1,8 @@
 // OrbBrandPaint.swift - the brand colour on the orb's 42, painted the way `Loader42` paints it (WOR-1079).
 //
 // A pencil per limb, its stroke growing along its route inside a mask, over the logo's own shapes: the same routes, widths, windows and
-// easing as the spinner (design space 256 x 256). One lap paints; a second lap erases along the same route. The colour is glass (WOR-1089):
-// the spinner's look (`Glass42Style`), with a soft shadow and the orb's warm bottom light so it sits inside the ball.
+// easing as the spinner (design space 256 x 256). One lap paints; a second lap erases along the same route. The colour is the ribbons' own surface
+// (WOR-1099), a glow, a see-through body and a thin edge line, with a soft shadow so it sits inside the ball. Every other 42 is glass.
 
 import SwiftUI
 
@@ -17,6 +17,9 @@ nonisolated enum OrbBrandPaint {
         let violet: Bool
         let clip: CGRect?
     }
+
+    /// How solid the ribbon surface's body is, as Yan tuned it in the orb playground (0 clear, 1 solid).
+    static let ribbonSolidity = 0.20
 
     /// The brand's orange and violet as the strings carry them (the 4 is orange, the 2 violet).
     static let orangeLight = Color.Resolved(red: 1.0, green: 0.62, blue: 0.26, opacity: 1)
@@ -115,10 +118,22 @@ nonisolated enum OrbBrandPaint {
                     shade.fill(glyph, with: .color(Color.black.opacity(0.45 * touches.shadow)))
                 }
             }
+            // The ribbons' own surface, not glass (WOR-1099): a soft glow, a see-through body and a thin bright edge line, in the limb's
+            // colour, the way `VoiceOrbDrawing.band` draws a ribbon.
+            let tint = colours.top.color()
             context.drawLayer { layer in
                 layer.clipToLayer { paintMask(&$0) }
-                Mark42Renderer.glass(&layer, glyph: glyph, scale: scale, style: style, top: colours.top.color(),
-                                     bottom: colours.bottom.color(), warmLight: touches.light)
+                layer.drawLayer { glow in
+                    glow.addFilter(.blur(radius: scale * 9))
+                    glow.fill(glyph, with: .color(tint.opacity(0.45)))
+                    glow.stroke(glyph, with: .color(tint.opacity(0.55)), lineWidth: scale * 5)
+                }
+                layer.fill(glyph, with: .color(tint.opacity(ribbonSolidity)))
+                layer.drawLayer { line in
+                    line.addFilter(.blur(radius: scale * 0.6))
+                    line.stroke(glyph, with: .color(tint.opacity(0.95)), lineWidth: scale * 2.2)
+                    line.stroke(glyph, with: .color(Color.white.opacity(0.35)), lineWidth: scale * 0.8)
+                }
             }
         }
         var four = path(OrbGlyph.four, transform)
