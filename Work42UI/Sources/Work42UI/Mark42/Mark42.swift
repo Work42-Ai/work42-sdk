@@ -50,8 +50,10 @@ nonisolated enum Mark42Renderer {
               top: tint ?? Glass42Style.violet.top.color(), bottom: tint ?? Glass42Style.violet.bottom.color())
     }
 
-    /// One glyph: the tinted body, the gloss, the specular rim and the cool edge.
-    private static func glass(_ context: inout GraphicsContext, glyph: Path, scale: CGFloat, style: Glass42Style, top: Color, bottom: Color) {
+    /// One glyph: the tinted body, the gloss, the specular rim and the cool edge. `warmLight` (0 to 1) adds the voice orb's warm bottom
+    /// light on the glyph's lower half; the still mark leaves it at 0. `glyph` is in canvas points and `scale` is points per design unit.
+    static func glass(_ context: inout GraphicsContext, glyph: Path, scale: CGFloat, style: Glass42Style, top: Color, bottom: Color,
+                      warmLight: Double = 0) {
         let box = glyph.boundingRect
         let light = Glass42Style.light
         let rim = style.rimOpacities
@@ -81,6 +83,12 @@ nonisolated enum Mark42Renderer {
             // The faint cool edge.
             inner.stroke(glyph, with: .color(Glass42Style.edge.color(opacity: style.edgeOpacity)),
                          lineWidth: max(Glass42Style.minimumLineWidth, Glass42Style.edgeWidth * scale))
+            // The orb's warm light catches the lower edges.
+            if warmLight > 0.001 {
+                inner.fill(glyph, with: .linearGradient(
+                    Gradient(colors: [Glass42Style.warmLight.color(opacity: 0), Glass42Style.warmLight.color(opacity: 0.5 * warmLight)]),
+                    startPoint: CGPoint(x: 0, y: box.midY), endPoint: CGPoint(x: 0, y: box.maxY)))
+            }
         }
     }
 }

@@ -34,13 +34,27 @@ extension VoiceOrbDrawing {
         let transform = OrbGlyph.transform(for: canvasSize)
         let lead = 0.55
 
-        // The 42 floats like the idle waves while the agent thinks: the colour and the strings drift together.
-        let drift = morph.floatTransform(in: canvasSize)
+        // The 42 floats like the idle waves while the agent thinks: the colour and the strings drift together, and (WOR-1089) turn
+        // slowly about the middle of the ball, so the 42 looks like it hangs in it. The turn fades in as the 42 forms.
+        let touches = OrbInsideTouches.standard
+        var floatAndTilt = morph.floatTransform(in: canvasSize)
+        let tiltAmount = touches.tilt * (1 - morph.waveAmount)
+        if tiltAmount > 0.001 {
+            let t = frame.time, mid = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
+            let squash = 1 - 0.09 * tiltAmount * (0.5 + 0.5 * sin(t * 0.5))
+            let tilt = CGAffineTransform(a: squash, b: 0.05 * tiltAmount * sin(t * 0.43), c: 0.06 * tiltAmount * sin(t * 0.37 + 1), d: 1,
+                                         tx: 0, ty: 0)
+            floatAndTilt = floatAndTilt
+                .concatenating(CGAffineTransform(translationX: -mid.x, y: -mid.y))
+                .concatenating(tilt)
+                .concatenating(CGAffineTransform(translationX: mid.x, y: mid.y))
+        }
+        let drift = floatAndTilt
 
-        // The brand colour, a solid fill painted as the spinner paints it, inside the glass and under the strings.
+        // The brand colour, glass painted as the spinner paints it, inside the ball and under the strings.
         var painter = context
         painter.concatenate(drift)
-        OrbBrandPaint.draw(&painter, canvasSize, paint: morph.paintLap, erase: morph.eraseLap)
+        OrbBrandPaint.draw(&painter, canvasSize, paint: morph.paintLap, erase: morph.eraseLap, touches: touches)
 
         func along(_ line: [CGPoint], _ p: Double) -> CGPoint {
             let at = p * Double(line.count - 1)

@@ -53,6 +53,8 @@ public nonisolated struct Glass42Style: Sendable, Equatable {
     public static let light = RGB(1, 1, 1)
     /// The faint cool edge.
     public static let edge = RGB(0.16, 0.42, 0.57)
+    /// The warm light that comes up from the bottom of the voice orb and catches the 42's lower edges.
+    public static let warmLight = RGB(1.0, 0.84, 0.58)
 
     // MARK: Derived opacities and widths (design units are the 256-unit box of `Mark42Geometry`)
 
