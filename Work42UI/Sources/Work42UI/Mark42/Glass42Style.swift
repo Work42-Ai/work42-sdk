@@ -21,8 +21,8 @@ public nonisolated struct Glass42Style: Sendable, Equatable {
         self.depth = depth
     }
 
-    /// The tuned look: every surface uses it.
-    public static let standard = Glass42Style(solidity: 0.78, shine: 0.90, depth: 0.50)
+    /// The tuned look: every surface uses it. Solidity 0.95 after Yan saw 0.78 wash out on the iPad (WOR-1098).
+    public static let standard = Glass42Style(solidity: 0.95, shine: 0.90, depth: 0.50)
 
     // MARK: Colours
 

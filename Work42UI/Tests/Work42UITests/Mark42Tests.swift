@@ -44,12 +44,12 @@ struct Mark42Tests {
 
     @Test func standardStyleIsTheTunedLook() {
         let style = Glass42Style.standard
-        #expect(style.solidity == 0.78)
+        #expect(style.solidity == 0.95)
         #expect(style.shine == 0.90)
         #expect(style.depth == 0.50)
         // Clearer through the middle than at the top and the bottom.
         #expect(style.bodyMiddleOpacity < style.bodyEdgeOpacity)
-        #expect(abs(style.bodyMiddleOpacity - 0.78 * (1 - 0.45 * 0.50)) < 1e-9)
+        #expect(abs(style.bodyMiddleOpacity - 0.95 * (1 - 0.45 * 0.50)) < 1e-9)
         #expect(abs(style.glossOpacity - 0.55 * 0.90) < 1e-9)
         #expect(abs(style.edgeOpacity - 0.3 * 0.90) < 1e-9)
     }
