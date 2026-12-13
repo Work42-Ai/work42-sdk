@@ -318,6 +318,11 @@ nonisolated public protocol WidgetStorageService: Sendable {
 
     /// Every person's value at `key`, by the person's id (who approved, who has read it). Read-only. Default: throws.
     func people(key: String) async throws -> [String: WidgetJSONValue]
+
+    /// `namespace` as `list(namespace:)` answers it now, then again each time it changes, for as long as the stream is iterated (SDK
+    /// 4.3.0). A widget that draws from storage another device writes (a collaborator, an agent, the same plugin on a Mac) reads
+    /// this instead of asking again and again. Default: finishes at once, for a host that cannot tell when storage changes.
+    func changes(namespace: String) -> AsyncStream<[String: WidgetJSONValue]>
 }
 
 // MARK: - Pill

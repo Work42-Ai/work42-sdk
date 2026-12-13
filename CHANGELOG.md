@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.0 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 4.2.0).
+
+- `WidgetStorageService.changes(namespace:)` (WOR-1023): the namespace as `list(namespace:)` answers it now, then again after each change, for as long as the stream is iterated. A widget that draws from storage other devices write reads it instead of asking again and again. The default finishes at once, so a host or a test double that cannot tell when storage changes needs no change; Work42 on a Mac reads the namespace again every second, and on another device the widget's own storage stream carries it.
+
 ## 4.2.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.1.1).
