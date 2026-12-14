@@ -165,6 +165,23 @@ struct HostBrowserActivationTests {
         #expect(b.services?.sessionId == "s-b")
     }
 
+    @Test("extension.activate with refresh runs an active instance's activation again, on the same instance (WOR-1111)")
+    func activateRefresh() async throws {
+        let host = FakeHost()
+        let runtime = hostBrowserRuntime(host)
+        let plain = ExtensionPayload.SessionContext(worktreePath: "/tmp/a")
+        var refresh = plain
+        refresh.refresh = true
+        for context in [plain, refresh, plain, refresh] {
+            let reply = await runtime.handle(try hostCall("activate", sessionId: "s-a", widgetId: "pages", context))
+            #expect(reply.error == nil, "\(reply.error?.message ?? "")")
+        }
+        let instance = try pages(runtime, "s-a")
+        #expect(runtime.activeInstanceCount == 1)
+        // The first call activates; each refresh activates again; a plain repeat is left alone.
+        #expect(instance.activations == 3)
+    }
+
     @Test("extension.activate needs a widget and a session, and a widget the extension has")
     func activateRefusals() async throws {
         let host = FakeHost(); defer { withExtendedLifetime(host) {} }
