@@ -346,4 +346,10 @@ extension WidgetStorageService {
 
     /// Every person's value at `key`, by the person's id: who approved, who has read it. Read-only.
     public func people(key: String) async throws -> [String: WidgetJSONValue] { throw unavailable }
+
+    /// A host that cannot tell when storage changes has no changes to report: the stream finishes at once, and the widget keeps to
+    /// reading `list(namespace:)` when it needs to.
+    nonisolated public func changes(namespace: String) -> AsyncStream<[String: WidgetJSONValue]> {
+        AsyncStream { $0.finish() }
+    }
 }

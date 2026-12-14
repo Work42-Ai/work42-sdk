@@ -135,4 +135,18 @@ struct CollaborationTests {
         await #expect(throws: WidgetServiceError.self) { _ = try await Plain().person(key: "approval") }
         await #expect(throws: WidgetServiceError.self) { _ = try await Plain().people(key: "approval") }
     }
+
+    @Test("a storage service written before `changes` still conforms, and has no changes to report (SDK 4.3.0)")
+    func changesDefaultsToNone() async {
+        // The four original requirements only: nothing here names `changes`, as a plugin written for an older SDK does not.
+        struct Plain: WidgetStorageService {
+            func get(namespace: String, key: String) async throws -> WidgetJSONValue? { nil }
+            func list(namespace: String) async throws -> [String: WidgetJSONValue] { ["k": .string("v")] }
+            func set(key: String, value: WidgetJSONValue) async throws {}
+            func delete(key: String) async throws {}
+        }
+        var received = 0
+        for await _ in Plain().changes(namespace: "plan") { received += 1 }
+        #expect(received == 0, "the default finishes at once, so a loop over it ends instead of waiting")
+    }
 }

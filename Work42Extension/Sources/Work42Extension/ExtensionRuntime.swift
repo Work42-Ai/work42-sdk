@@ -49,6 +49,10 @@ extension ExtensionPayload {
         /// `scene.attach` only (3.9.0): the widget the scene's comments name (`\.widgetCommentContext`). Absent (older hosts): the
         /// widget's own id, title and icon.
         public var commentContext: WidgetCommentContext?
+        /// `extension.activate` only: the widget is already activated for this session and has no page yet. The runtime runs its
+        /// `activate(services:)` again, so a widget that reads the session's data while it activates reads it again (the data may
+        /// have been attached or written after the first read). Absent or false (older hosts): an activated instance is left alone.
+        public var refresh: Bool?
         public init(worktreePath: String?) { self.worktreePath = worktreePath }
         public init(worktreePath: String?, surface: String?) { self.worktreePath = worktreePath; self.surface = surface }
         public init(worktreePath: String?, surface: String?, hostBrowser: Bool?) {
@@ -276,7 +280,11 @@ public final class Work42ExtensionRuntime {
             case .activate:
                 let key = try instanceKey(call)
                 let context = try ExtensionJSON.decode(ExtensionPayload.SessionContext.self, from: call.payload)
-                _ = try instance(widgetId: key.widgetId, sessionId: key.sessionId, worktreePath: context.worktreePath)
+                let existing = instances[InstanceKey(widgetId: key.widgetId, sessionId: key.sessionId)]
+                let (widget, services) = try instance(widgetId: key.widgetId, sessionId: key.sessionId,
+                                                      worktreePath: context.worktreePath)
+                // An instance that was already active and is asked to refresh reads the session's data again.
+                if existing != nil, context.refresh == true { widget.activate(services: services) }
                 return try .success(ExtensionEmpty())
             case .resolveSelection:
                 let args = try ExtensionJSON.decode(ExtensionPayload.ResolveSelection.self, from: call.payload)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.3.0 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 4.2.0).
+
+- `WidgetStorageService.changes(namespace:)` (WOR-1023): the namespace as `list(namespace:)` answers it now, then again after each change, for as long as the stream is iterated. A widget that draws from storage other devices write reads it instead of asking again and again. The default finishes at once, so a host or a test double that cannot tell when storage changes needs no change; Work42 on a Mac reads the namespace again every second, and on another device the widget's own storage stream carries it.
+
+- `ExtensionPayload.SessionContext.refresh` (WOR-1111): sent with `extension.activate` for a widget that is already activated in a session and has no page yet. The runtime runs the widget's `activate(services:)` again, so a widget that reads the session's data while it activates (the Linear documents) reads it again after the host has attached the session's services or the data was stored. Absent from older hosts, which leave an activated widget alone.
+
 ## 4.2.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.1.1).
