@@ -27,21 +27,31 @@ export class W42PluginHeader extends DataElement<PluginPageData> {
     const d = this.data;
     if (!d) return;
     const p = d.plugin;
-    render(
+    const root = render(
       this,
       `:host { display: block; }
        ${headingCss} ${tileCss}
-       header { display: flex; gap: var(--w42-space-5); align-items: center; }
-       .body { flex: 1; min-width: 0; }
-       h1 { margin: 0; font-weight: var(--w42-weight-display); font-size: var(--w42-font-size-display); letter-spacing: var(--w42-letter-spacing-display); color: var(--w42-text-primary); }
-       .tag { margin-top: var(--w42-space-1); font-size: var(--w42-font-size-body); color: var(--w42-text-secondary); }
-       .by { margin-top: var(--w42-space-2); display: flex; gap: var(--w42-space-2); align-items: center; }
-       .actions { display: flex; gap: var(--w42-space-2); align-items: center; }`,
+       header { display: grid; grid-template-columns: auto 1fr auto; gap: var(--w42-space-6); align-items: center; padding: var(--w42-space-6) 0 var(--w42-space-8); }
+       header .tile { --_size: 112px; border-radius: 26px; box-shadow: var(--w42-hero-tile-shadow); }
+       .body { min-width: 0; }
+       h1 { margin: 0; font-weight: var(--w42-weight-display); font-size: var(--w42-hero-title-size); line-height: 1.15; letter-spacing: -0.03em; color: var(--w42-text-primary); }
+       .tag { margin-top: var(--w42-space-1); font-size: 17px; line-height: 1.5; color: var(--w42-text-secondary); }
+       .by { margin-top: var(--w42-space-2); display: flex; flex-wrap: wrap; gap: var(--w42-space-2); align-items: center; font-size: var(--w42-font-size-body); color: var(--w42-text-secondary); }
+       .by a { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; color: var(--w42-text-secondary); }
+       .by a:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
+       .actions { display: flex; gap: var(--w42-space-3); align-items: center; --w42-pill-height: 44px; --w42-pill-pad-x: 28px; --w42-font-size-body: 15px; }
+       @media (max-width: 1000px) { header .tile { --_size: 96px; } }
+       @media (max-width: 760px) { header { gap: var(--w42-space-4); } header .tile { --_size: 80px; border-radius: 20px; } h1 { font-size: 32px; } .tag { font-size: 14px; } .actions { grid-column: 1 / -1; } }
+       @media (max-width: 480px) { header { grid-template-columns: 64px minmax(0, 1fr); } header .tile { --_size: 64px; border-radius: 16px; } h1 { font-size: 29px; letter-spacing: -0.02em; } }`,
       `<header>${tile(p)}
-         <div class="body"><h1>${esc(p.name)}</h1><p class="tag">${esc(p.tagline)}</p>
-           <p class="by meta">${d.publisher ? `<span>${esc(d.publisher.displayName)}</span><span>·</span>` : ""}<span>v${esc(p.version)}</span></p></div>
+         <div class="body"><h1>${esc(p.name)}</h1><p class="tag">${esc(p.tagline || p.description)}</p>
+           <p class="by">${d.publisher ? `<a role="link" tabindex="0" data-publisher>${esc(d.publisher.displayName)}</a><span aria-hidden="true">·</span>` : ""}<span>Version ${esc(p.version)}</span></p></div>
          <div class="actions"><slot name="actions"></slot></div></header>`,
     );
+    root.querySelector("[data-publisher]")?.addEventListener("click", () => this.emit("w42-jump", { target: "publisher" }));
+    root.querySelector("[data-publisher]")?.addEventListener("keydown", (e) => {
+      if ((e as KeyboardEvent).key === "Enter") this.emit("w42-jump", { target: "publisher" });
+    });
   }
 }
 
@@ -50,51 +60,98 @@ export class W42FactsStrip extends DataElement<PluginPageData> {
   protected paint(): void {
     const d = this.data;
     if (!d) return;
-    const facts: [string, string][] = [
-      [String(d.sessions.length), d.sessions.length === 1 ? "session type" : "session types"],
-      [String(d.widgets.length), d.widgets.length === 1 ? "widget" : "widgets"],
-      [String(d.skills.length), d.skills.length === 1 ? "skill" : "skills"],
-      [String(d.mcps.length), d.mcps.length === 1 ? "MCP server" : "MCP servers"],
+    // Sessions, Widgets, Skills and Permissions are counts that scroll to their sections; Publisher and Size appear only when known.
+    const facts: { label: string; value: string; target?: string; words?: boolean }[] = [
+      { label: "Sessions", value: String(d.sessions.length), target: "sessions" },
+      { label: "Widgets", value: String(d.widgets.length), target: "widgets" },
+      { label: "Skills", value: String(d.skills.length), target: "skills" },
+      { label: "Permissions", value: String(d.permissions.length), target: "permissions" },
     ];
-    if (d.plugin.size) facts.push([d.plugin.size, "download"]);
-    render(
+    if (d.publisher) facts.push({ label: "Publisher", value: d.publisher.displayName, target: "publisher", words: true });
+    if (d.plugin.size) facts.push({ label: "Size", value: d.plugin.size, words: true });
+    const root = render(
       this,
       `:host { display: block; }
-       ${headingCss}
-       .strip { display: flex; flex-wrap: wrap; border: 1px solid var(--w42-card-border); border-radius: var(--w42-card-radius);
-                background: var(--w42-card-bg); }
-       .fact { flex: 1 1 110px; padding: var(--w42-card-pad-y) var(--w42-card-pad-x); }
+       .strip { display: flex; overflow: auto; border-top: 1px solid var(--w42-separator); border-bottom: 1px solid var(--w42-separator);
+                padding: var(--w42-space-6) 0; margin-bottom: var(--w42-space-8); }
+       .fact { flex: 1; min-width: 0; text-align: center; padding: 0 var(--w42-space-3); }
        .fact + .fact { border-left: 1px solid var(--w42-separator); }
-       .v { font-size: var(--w42-font-size-heading); font-weight: var(--w42-weight-heading); color: var(--w42-text-primary); }`,
-      `<div class="strip">${facts.map(([v, l]) => `<div class="fact"><div class="v">${esc(v)}</div><div class="meta">${esc(l)}</div></div>`).join("")}</div>`,
+       .l { display: block; margin-bottom: 6px; font-family: var(--w42-font-mono); font-size: var(--w42-listing-meta-size); line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; color: var(--w42-text-secondary); }
+       .v { display: block; font-size: 24px; font-weight: 500; color: var(--w42-text-primary); }
+       .v.words { font-size: 15px; padding-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+       a { all: unset; cursor: pointer; }
+       a:hover { color: var(--w42-accent-fg); }
+       a:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 3px; }
+       @media (max-width: 760px) { .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--w42-space-6) 0; }
+         .fact { padding: 0 var(--w42-space-2); } .fact:nth-child(4) { border-left: 0; } .v { font-size: 22px; } }`,
+      `<div class="strip" role="list" aria-label="Plugin facts">${facts
+        .map((f) => {
+          const inner = f.target ? `<a role="link" tabindex="0" data-target="${esc(f.target)}">${esc(f.value)}</a>` : esc(f.value);
+          return `<div class="fact" role="listitem"><span class="l">${esc(f.label)}</span><strong class="v${f.words ? " words" : ""}">${inner}</strong></div>`;
+        })
+        .join("")}</div>`,
     );
+    root.querySelectorAll<HTMLElement>("[data-target]").forEach((a) => {
+      const go = () => this.emit("w42-jump", { target: a.dataset.target });
+      a.addEventListener("click", go);
+      a.addEventListener("keydown", (e) => {
+        if ((e as KeyboardEvent).key === "Enter") go();
+      });
+    });
   }
 }
 
 /** `<w42-media-rail>`: screenshots and videos in a horizontal scroller. */
 export class W42MediaRail extends DataElement<MediaItem[]> {
+  static observedAttributes = ["name"];
+
+  attributeChangedCallback(): void {
+    if (this.isConnected && this.data) this.paint();
+  }
+
   protected paint(): void {
     const items = this.data ?? [];
-    render(
+    const name = this.getAttribute("name") ?? "";
+    const root = render(
       this,
-      `:host { display: block; }
+      `:host { display: block; margin-bottom: var(--w42-space-6); }
        ${headingCss}
-       .rail { display: flex; gap: var(--w42-space-3); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: var(--w42-space-2); }
-       figure { margin: 0; flex: none; scroll-snap-align: start; }
-       img, video { display: block; height: 220px; max-width: 80vw; border-radius: var(--w42-card-radius); background: var(--w42-elevated);
-                    border: 1px solid var(--w42-card-border); object-fit: cover; }
-       figcaption { margin-top: var(--w42-space-1); }`,
+       .rail { display: flex; gap: var(--w42-space-6); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+       .rail:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 4px; }
+       figure { margin: 0; box-sizing: border-box; flex: 0 0 48%; max-width: 48%; height: 360px; padding: var(--w42-space-6) var(--w42-space-6) 0; overflow: hidden;
+                scroll-snap-align: start; background: var(--w42-elevated); border-radius: var(--w42-radius-panel); display: flex; flex-direction: column; }
+       figcaption { min-height: 40px; margin-bottom: var(--w42-space-4); font-size: 24px; letter-spacing: -0.025em; font-weight: var(--w42-weight-title); color: var(--w42-text-primary); }
+       img, video { display: block; width: 100%; flex: 1; min-height: 0; object-fit: cover; object-position: top; border-radius: var(--w42-radius-window) var(--w42-radius-window) 0 0;
+                    background: var(--w42-surface); box-shadow: var(--w42-hero-tile-shadow); }
+       .foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--w42-space-4); }
+       .foot small { font-family: var(--w42-font-mono); font-size: var(--w42-font-size-meta); color: var(--w42-text-secondary); }
+       .arrows { display: flex; gap: var(--w42-space-2); }
+       button { all: unset; cursor: pointer; padding: 6px 13px; border-radius: var(--w42-pill-radius); border: 1px solid var(--w42-separator); color: var(--w42-text-primary); }
+       button:hover { background: var(--w42-chip-fill); }
+       button:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
+       @media (max-width: 760px) { figure { flex-basis: 90%; max-width: 90%; } }
+       @media (max-width: 480px) { figure { height: 340px; padding: var(--w42-space-5) var(--w42-space-4) 0; } figcaption { font-size: 22px; } }`,
       items.length
-        ? `<div class="rail">${items
+        ? `<div class="rail" tabindex="0" role="region" aria-label="Plugin screenshots; scroll horizontally">${items
             .map((m) => {
               const media =
                 m.type === "video"
                   ? `<video src="${esc(m.url)}" controls preload="metadata" aria-label="${esc(m.alt ?? "")}"></video>`
                   : `<img src="${esc(m.url)}" alt="${esc(m.alt ?? "")}" loading="lazy">`;
-              return `<figure>${media}${m.caption ? `<figcaption class="meta">${esc(m.caption)}</figcaption>` : ""}</figure>`;
+              return `<figure>${m.caption ? `<figcaption>${esc(m.caption)}</figcaption>` : ""}${media}</figure>`;
             })
-            .join("")}</div>`
+            .join("")}</div>
+          <div class="foot"><small>${esc(name ? `Inside ${name} · ` : "")}${esc(count(items.length, "screenshot"))}</small>
+            <div class="arrows"><button type="button" data-dir="-1" aria-label="Previous preview">←</button><button type="button" data-dir="1" aria-label="Next preview">→</button></div></div>`
         : "",
+    );
+    const rail = root.querySelector<HTMLElement>(".rail");
+    root.querySelectorAll<HTMLElement>("button[data-dir]").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (!rail) return;
+        const step = (rail.querySelector("figure")?.getBoundingClientRect().width ?? rail.clientWidth) + 24;
+        rail.scrollBy?.({ left: step * Number(b.dataset.dir), behavior: "smooth" });
+      }),
     );
   }
 }

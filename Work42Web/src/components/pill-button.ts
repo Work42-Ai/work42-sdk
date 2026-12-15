@@ -26,7 +26,7 @@ export class W42PillButton extends HTMLElement {
       this,
       `:host { display: inline-flex; }
        .c { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--w42-space-2);
-            height: var(--w42-pill-height); padding: 0 var(--w42-space-4); border-radius: var(--w42-pill-radius);
+            height: var(--w42-pill-height); padding: 0 var(--w42-pill-pad-x); border-radius: var(--w42-pill-radius);
             font: inherit; font-size: var(--w42-font-size-body); font-weight: 600; white-space: nowrap; cursor: pointer;
             transition: filter var(--w42-motion-fast); }
        .c:hover { filter: brightness(0.97); }
@@ -34,6 +34,7 @@ export class W42PillButton extends HTMLElement {
        .c[disabled] { opacity: 0.45; cursor: default; }
        .primary { background: var(--w42-accent); color: var(--w42-on-accent); }
        .secondary { background: var(--w42-chip-fill); color: var(--w42-accent-fg); }
+       .neutral { background: color-mix(in srgb, var(--w42-text-primary) 8%, var(--w42-elevated)); color: var(--w42-text-primary); font-weight: 500; }
        .glass { ${glassCss} color: var(--w42-text-primary); font-weight: 500; }
        ${glassFallbackCss}`,
       `<${tag} class="c ${variant} ${variant === "glass" ? "glass" : ""}" part="control" ${attrs}><slot></slot></${tag}>`,

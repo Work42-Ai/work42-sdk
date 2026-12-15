@@ -38,6 +38,12 @@ export class W42PluginPage extends DataElement<PluginPageData> {
       (v === "sessions" && (view === "workflow" || view === "layout")) ||
       (v === "mcps" && view === "skills") ||
       (v === "about" && view === "permissions");
+    const sessions = [...d.sessions].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const partLabels: [string, string][] = [
+      ["workflow", "Workflow"],
+      ["layout", "Layout &amp; widgets"],
+      ["capabilities", "Skills &amp; MCPs"],
+    ];
     const status = this.getAttribute("status");
     const label = this.getAttribute("install-label") ?? (status === "installed" ? "Installed" : status === "update" ? "Update" : "Get");
     const root = render(
@@ -48,14 +54,36 @@ export class W42PluginPage extends DataElement<PluginPageData> {
        .stack > * + * { margin-top: var(--w42-space-6); }
        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--w42-space-3); }
        .sessions > * + * { margin-top: var(--w42-space-8); padding-top: var(--w42-space-6); border-top: 1px solid var(--w42-separator); }
-       p.lead { font-size: var(--w42-font-size-title); color: var(--w42-text-secondary); max-width: 62ch; }`,
+       p.lead { font-size: var(--w42-font-size-title); color: var(--w42-text-secondary); max-width: 62ch; }
+       .desc p { font-size: var(--w42-font-size-body); line-height: 1.8; color: var(--w42-text-secondary); max-width: 866px; }
+       section > h2 { font-size: var(--w42-font-size-heading); }
+       w42-session-section { scroll-margin-top: 96px; }
+       .sentinel { height: 1px; margin-top: 0; }
+       .bar { position: sticky; top: 0; z-index: 105; display: flex; align-items: center; justify-content: space-between; gap: var(--w42-space-4);
+              padding: var(--w42-space-4) 0; background: var(--w42-backdrop); isolation: isolate; margin-top: var(--w42-space-4); }
+       .bar::before { content: ""; position: absolute; inset: 0; left: 50%; width: 100vw; transform: translateX(-50%); background: var(--w42-backdrop); z-index: -1; }
+       .bar.pinned::before { border-bottom: 1px solid var(--w42-separator); }
+       .seg { display: flex; gap: 4px; padding: 4px; border-radius: var(--w42-radius-panel); background: var(--w42-elevated); min-width: 0; }
+       .seg button { all: unset; cursor: pointer; box-sizing: border-box; padding: 10px 16px; border-radius: 9px; font-size: 13px; font-weight: 600; line-height: 20px;
+                     white-space: nowrap; color: var(--w42-text-secondary); transition: color var(--w42-motion-fast), background var(--w42-motion-fast); }
+       .seg button:hover { color: var(--w42-text-primary); }
+       .seg button[aria-current="location"] { background: var(--w42-surface); color: var(--w42-text-primary); box-shadow: 0 1px 4px var(--w42-separator); }
+       .seg button:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
+       @media (max-width: 760px) { .bar { flex-direction: column; align-items: stretch; gap: var(--w42-space-2); padding: var(--w42-space-3) 0; }
+         .seg { width: 100%; } .seg button { flex: 1; padding: 8px 6px; font-size: 12px; } }
+       @media (prefers-reduced-motion: reduce) { .seg button { transition: none; } }`,
       `<div class="stack">
          ${view === null || view === "overview" ? `<w42-plugin-header></w42-plugin-header>` : ""}
          ${show("overview") ? `<w42-facts-strip></w42-facts-strip>` : ""}
-         ${show("overview") && d.plugin.media.length ? `<w42-media-rail></w42-media-rail>` : ""}
-         ${show("overview") && d.plugin.description ? `<section><h2>About</h2><p class="lead">${esc(d.plugin.description)}</p></section>` : ""}
-         ${show("sessions") && d.sessions.length ? `<section id="sessions"><h2>Session types</h2><w42-session-nav></w42-session-nav>
-             <div class="sessions">${d.sessions.map((s) => `<w42-session-section id="session-${esc(s.id)}" data-id="${esc(s.id)}"></w42-session-section>`).join("")}</div></section>` : ""}
+         ${show("overview") && d.plugin.media.length ? `<w42-media-rail name="${esc(d.plugin.name)}"></w42-media-rail>` : ""}
+         ${show("overview") && d.plugin.description ? `<section id="overview" class="desc"><h2>Description</h2><p>${esc(d.plugin.description)}</p></section>` : ""}
+         ${show("sessions") && d.sessions.length ? `<section id="sessions"><h2>Sessions</h2>
+             ${view === null ? `<div class="sentinel" aria-hidden="true"></div><div class="bar"><nav class="seg" data-pick aria-label="Session types">${sessions
+               .map((s) => `<button type="button" data-session="${esc(s.id)}">${esc(s.name)}</button>`)
+               .join("")}</nav><nav class="seg" data-parts aria-label="Session sections">${partLabels
+               .map(([key, text]) => `<button type="button" data-part="${key}">${text}</button>`)
+               .join("")}</nav></div>` : ""}
+             <div class="sessions">${sessions.map((s) => `<w42-session-section id="session-${esc(s.id)}" data-id="${esc(s.id)}"></w42-session-section>`).join("")}</div></section>` : ""}
          ${show("widgets") && d.widgets.length ? `<section id="widgets"><h2>Widgets</h2><div class="grid">${d.widgets
              .map((w) => `<w42-card><div style="display:flex;gap:var(--w42-space-2);align-items:center">${symbol(w.icon ?? "rectangle.on.rectangle")}<h3>${esc(w.title)}</h3></div><p class="muted">${esc(w.description ?? "")}</p>
                  ${w.actions.length ? `<p class="meta">${esc(w.actions.map((a) => a.title).join(" · "))}</p>` : ""}</w42-card>`)
@@ -84,7 +112,7 @@ export class W42PluginPage extends DataElement<PluginPageData> {
       if (this.hasAttribute("remix")) {
         const remix = document.createElement("w42-pill-button");
         remix.setAttribute("slot", "actions");
-        remix.setAttribute("variant", "glass");
+        remix.setAttribute("variant", "neutral");
         remix.textContent = "Remix";
         remix.title = "Start a session that builds on this plugin";
         remix.addEventListener("click", () => this.emit("w42-remix", { id: d.plugin.id }));
@@ -104,7 +132,7 @@ export class W42PluginPage extends DataElement<PluginPageData> {
     bind("w42-facts-strip", d);
     bind("w42-media-rail", d.plugin.media);
     bind("w42-info-grid", d);
-    bind("w42-session-nav", d.sessions);
+    root.querySelector("w42-media-rail")?.setAttribute("name", d.plugin.name);
     root.querySelectorAll<Bindable>("w42-session-section").forEach((el) => {
       const session = d.sessions.find((s) => s.id === el.dataset.id);
       if (session) {
@@ -124,9 +152,82 @@ export class W42PluginPage extends DataElement<PluginPageData> {
       el.data = m;
       mcps?.append(el);
     });
-    root.querySelector("w42-session-nav")?.addEventListener("w42-jump", (e) => {
-      const id = (e as CustomEvent<{ id: string }>).detail.id;
-      root.getElementById(`session-${id}`)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    this.wireNavigation(root, sessions.map((s) => s.id));
+  }
+
+  /** The Sessions bar (pinned while the sessions scroll by) and the links in the hero and the facts strip that jump to sections. */
+  private wireNavigation(root: ShadowRoot, ids: string[]): void {
+    type Section = HTMLElement & { partElement?: (part: string | null) => HTMLElement };
+    const sections = ids.map((id) => root.getElementById(`session-${id}`) as Section | null);
+    let current = 0;
+    let part: string | null = null;
+    const bar = root.querySelector<HTMLElement>(".bar");
+    const mark = () => {
+      root.querySelectorAll<HTMLElement>("[data-pick] button").forEach((b, i) => {
+        if (i === current) b.setAttribute("aria-current", "location");
+        else b.removeAttribute("aria-current");
+      });
+      root.querySelectorAll<HTMLElement>("[data-parts] button").forEach((b) => {
+        if (b.dataset.part === part) b.setAttribute("aria-current", "location");
+        else b.removeAttribute("aria-current");
+      });
+    };
+    const reveal = (el: Element | null | undefined) => el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    const toSession = (i: number, p: string | null) => {
+      current = i;
+      part = p;
+      mark();
+      reveal(sections[i]?.partElement?.(p) ?? sections[i]);
+    };
+    root.querySelectorAll<HTMLElement>("[data-pick] button").forEach((b, i) => b.addEventListener("click", () => toSession(i, null)));
+    root.querySelectorAll<HTMLElement>("[data-parts] button").forEach((b) => b.addEventListener("click", () => toSession(current, b.dataset.part ?? null)));
+    mark();
+
+    const jump = (target: string) => {
+      if (target === "sessions") return reveal(root.getElementById("sessions"));
+      if (target === "widgets") return toSession(0, "layout");
+      if (target === "skills") return toSession(0, "capabilities");
+      reveal(root.getElementById("about"));
+    };
+    root.addEventListener("w42-jump", (e) => {
+      const target = (e as CustomEvent<{ target?: string }>).detail?.target;
+      if (target) jump(target);
+    });
+
+    // While the bar is stuck to the top the host (the site) can hide its own header: `w42-pinned` carries the state. The highlight
+    // follows the part that is crossing the top third of the screen.
+    if (typeof IntersectionObserver === "undefined" || !bar) return;
+    const sentinel = root.querySelector(".sentinel");
+    if (sentinel)
+      new IntersectionObserver(([entry]) => {
+        const pinned = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        bar.classList.toggle("pinned", pinned);
+        this.emit("w42-pinned", { pinned });
+      }).observe(sentinel);
+    const seen = new Map<Element, [number, string | null]>();
+    const follow = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const info = seen.get(entry.target);
+          if (!info) continue;
+          if (entry.isIntersecting) {
+            current = info[0];
+            part = info[1];
+            mark();
+          }
+        }
+      },
+      { rootMargin: "-160px 0px -60% 0px" },
+    );
+    sections.forEach((s, i) => {
+      if (!s) return;
+      for (const p of (s as unknown as { parts?: () => string[] }).parts?.() ?? []) {
+        const el = s.partElement?.(p);
+        if (el) {
+          seen.set(el, [i, p]);
+          follow.observe(el);
+        }
+      }
     });
   }
 }

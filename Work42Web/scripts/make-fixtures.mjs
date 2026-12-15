@@ -88,7 +88,8 @@ function convert(raw, extra) {
       id: s.id,
       name: s.name,
       icon: s.icon,
-      description: s.description,
+      description: s.description ?? workflows.get(s.workflow)?.description,
+      sortOrder: s.sort_order,
       args: (s.args ?? []).map((a) => ({
         key: a.key,
         label: a.label,

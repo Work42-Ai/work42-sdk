@@ -25,6 +25,8 @@
       "id": "linear-product",
       "name": "Product Shape",
       "icon": "square.on.square.dashed",
+      "description": "Debate the Linear item and iterate on product UI artifacts in Chat. Move the approved direction into Figma, validate behavior and edge cases, then hand off an agreed product shape. Product only.",
+      "sortOrder": 1,
       "args": [
         {
           "key": "issue",
@@ -2408,6 +2410,8 @@
       "id": "linear-task",
       "name": "Linear Task",
       "icon": "checklist",
+      "description": "The Linear-native task lifecycle: Planning, In-Progress, Testing, Human Review, Done. Same gates as task42; the plan lives in Linear (spec and testing-plan documents, sub-issues) and is mirrored into session storage for the gates.",
+      "sortOrder": 0,
       "args": [
         {
           "key": "issue",

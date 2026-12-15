@@ -96,16 +96,32 @@ export class W42SessionSection extends DataElement<SessionView> {
     // `only="workflow"` or `only="layout"`: the widget's tabs show one part of the session type.
     const only = this.getAttribute("only");
     const widgets = s.widgets.map((id) => v.data.widgets.find((w) => w.id === id)?.title ?? id);
+    // On the web page each part has a heading and a sentence on what it is; the widget's tabs show the part bare.
+    const web = only === null;
+    const part = (id: string, title: string, blurb: string, doc: string, docLabel: string) =>
+      web
+        ? `<div class="part-head" data-for="${id}"><h3>${title}</h3><p class="part-sub">${blurb} <a href="${doc}" target="_blank" rel="noopener">${docLabel} ↗</a></p></div>`
+        : "";
     const root = render(
       this,
       `:host { display: block; }
        ${headingCss}
-       .head { display: flex; align-items: center; gap: var(--w42-space-3); }
-       .head w42-symbol { color: var(--w42-accent-fg); font-size: 1.4em; }
+       .head { display: flex; align-items: flex-start; gap: var(--w42-space-4); }
+       .head .sym { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--w42-radius-panel);
+                    background: var(--w42-elevated); color: var(--w42-accent-fg); font-size: 22px; }
+       .head h2 { margin: 0; font-size: 24px; letter-spacing: -0.025em; font-weight: var(--w42-weight-heading); }
+       .head p { margin-top: var(--w42-space-1); font-size: var(--w42-font-size-body); color: var(--w42-text-secondary); }
        section { margin-top: var(--w42-space-5); }
+       .part { margin-top: var(--w42-space-10); scroll-margin-top: 160px; }
+       .part + .part { border-top: 1px solid var(--w42-separator); padding-top: var(--w42-space-10); }
+       .part-head { margin-bottom: var(--w42-space-5); }
+       .part-head h3 { font-size: var(--w42-font-size-title); }
+       .part-sub { margin-top: var(--w42-space-2); max-width: 72ch; color: var(--w42-text-secondary); font-size: var(--w42-font-size-body); line-height: 1.6; }
+       .part-sub a { color: var(--w42-accent-fg); text-decoration: none; white-space: nowrap; }
+       .part-sub a:hover { text-decoration: underline; }
        .args { display: flex; flex-wrap: wrap; gap: var(--w42-space-2); margin-top: var(--w42-space-2); }
        ul { margin: var(--w42-space-1) 0 0; padding-left: var(--w42-space-5); }`,
-      `<div class="head">${symbol(s.icon ?? "rectangle.stack")}<div><h2 style="margin:0">${esc(s.name)}</h2>${s.description ? `<p class="muted">${esc(s.description)}</p>` : ""}</div></div>
+      `<div class="head"><span class="sym" aria-hidden="true">${symbol(s.icon ?? "rectangle.stack") || esc(s.name.trim().charAt(0).toUpperCase())}</span><div><h2>${esc(s.name)}</h2>${s.description ? `<p>${esc(s.description)}</p>` : ""}</div></div>
        ${
          s.args.length
            ? `<section><div class="label">You provide</div><div class="args">${s.args
@@ -114,11 +130,11 @@ export class W42SessionSection extends DataElement<SessionView> {
            : ""
        }
        ${s.intent ? `<section><div class="label">Start it from anywhere</div><p>${esc(s.intent.title)} <span class="meta mono">${esc(s.intent.id)}</span></p></section>` : ""}
-       ${s.workflow && only !== "layout" ? `<section><div class="label">How it works: ${esc(count(s.workflow.stages.length, "step"))}</div><w42-workflow-graph></w42-workflow-graph></section>` : ""}
-       ${s.layout.length && only !== "workflow" ? `<section><div class="label">What you see</div><w42-session-layout></w42-session-layout></section>` : ""}
+       ${s.workflow && only !== "layout" ? `<section class="part" data-part="workflow">${part("workflow", "Workflow", "The steps this session moves through, from start to finish. Each step sets what the agent is told, which model runs it and which tools it may use. A session moves to the next step on its own once that step's conditions are met.", "/docs/sdk/workflows/", "How workflows work")}${web ? "" : `<div class="label">How it works: ${esc(count(s.workflow.stages.length, "step"))}</div>`}<w42-workflow-graph></w42-workflow-graph></section>` : ""}
+       ${s.layout.length && only !== "workflow" ? `<section class="part" data-part="layout">${part("layout", "Layout &amp; widgets", "The tabs a new session opens with and the widgets inside each one. Widgets are panels that sit next to your agent, and each widget can bring its own skills and tools, which the agent only gets while that widget is in the session.", "/docs/sdk/widgets/", "About widgets")}${web ? "" : `<div class="label">What you see</div>`}<w42-session-layout></w42-session-layout></section>` : ""}
        ${
          s.sessionSkills.length || s.sessionMcps.length || widgets.length
-           ? `<section><div class="label">Brings along</div><ul>
+           ? `<section class="part" data-part="capabilities">${part("capabilities", "Session skills &amp; MCPs", "Loaded for the whole session, whichever widgets are open. Skills are instructions the agent reads; MCPs give it tools it can call. Widget-specific skills and MCPs are listed on each widget above.", "/docs/sdk/plugins/", "About skills and MCPs")}${web ? "" : `<div class="label">Brings along</div>`}<ul>
                ${widgets.length ? `<li>Widgets: ${esc(sentenceList(widgets))}</li>` : ""}
                ${s.sessionSkills.length ? `<li>Skills: ${esc(sentenceList(s.sessionSkills))}</li>` : ""}
                ${s.sessionMcps.length ? `<li>MCP servers: ${esc(sentenceList(s.sessionMcps))}</li>` : ""}</ul></section>`
@@ -129,6 +145,16 @@ export class W42SessionSection extends DataElement<SessionView> {
     if (graph && s.workflow) graph.data = s.workflow;
     const layout = root.querySelector("w42-session-layout") as (HTMLElement & { data?: unknown }) | null;
     if (layout) layout.data = v;
+  }
+
+  /** The part sections that exist, in page order. */
+  parts(): string[] {
+    return Array.from(this.shadowRoot?.querySelectorAll<HTMLElement>("[data-part]") ?? []).map((p) => p.dataset.part!);
+  }
+
+  /** The element of one part (`workflow`, `layout` or `capabilities`), or the whole section when there is no such part. */
+  partElement(part: string | null): HTMLElement {
+    return (part && this.shadowRoot?.querySelector<HTMLElement>(`[data-part="${part}"]`)) || this;
   }
 }
 

@@ -22,6 +22,8 @@ function page(data: PluginPageData, attrs = ""): W42PluginPage {
 }
 
 const text = (el: Element): string => el.shadowRoot?.textContent ?? "";
+/** The page lists session types by their `sortOrder`. */
+const byOrder = <T extends { sortOrder?: number }>(sessions: T[]): T[] => [...sessions].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
 describe.each(fixtures)("plugin page for %s", (_name, data) => {
   it("renders the header with the name, tagline and an install button", () => {
@@ -38,7 +40,7 @@ describe.each(fixtures)("plugin page for %s", (_name, data) => {
     const el = page(data);
     const sections = el.shadowRoot!.querySelectorAll("w42-session-section");
     expect(sections.length).toBe(data.sessions.length);
-    data.sessions.forEach((s, i) => {
+    byOrder(data.sessions).forEach((s, i) => {
       expect(text(sections[i])).toContain(s.name);
       if (s.workflow) {
         const graph = sections[i].shadowRoot!.querySelector("w42-workflow-graph")!;
@@ -139,6 +141,81 @@ describe("hosts without SF Symbols", () => {
     } finally {
       W42Symbol.enabled = true;
     }
+  });
+});
+
+describe("plugin page top (WOR-1117)", () => {
+  const rc = fixtures[0][1];
+
+  it("draws the hero with a linked publisher, the version and Get/Remix", () => {
+    const el = page(rc, 'remix=""');
+    const header = el.shadowRoot!.querySelector("w42-plugin-header")!;
+    expect(header.shadowRoot!.querySelector(".by")!.textContent).toContain(`Version ${rc.plugin.version}`);
+    expect(header.shadowRoot!.querySelector("[data-publisher]")!.textContent).toBe(rc.publisher!.displayName);
+    expect(Array.from(header.querySelectorAll("w42-pill-button")).map((b) => b.textContent)).toEqual(["Get", "Remix"]);
+    expect(header.querySelectorAll("w42-pill-button")[1].getAttribute("variant")).toBe("neutral");
+  });
+
+  it("shows six facts and each count jumps to its section", () => {
+    const el = page(rc);
+    const strip = el.shadowRoot!.querySelector("w42-facts-strip")!;
+    const labels = Array.from(strip.shadowRoot!.querySelectorAll(".l")).map((l) => l.textContent);
+    expect(labels).toEqual(["Sessions", "Widgets", "Skills", "Permissions", ...(rc.publisher ? ["Publisher"] : []), ...(rc.plugin.size ? ["Size"] : [])]);
+    const seen: string[] = [];
+    el.shadowRoot!.addEventListener("w42-jump", (e) => seen.push((e as CustomEvent<{ target: string }>).detail.target));
+    strip.shadowRoot!.querySelector<HTMLElement>('[data-target="skills"]')!.click();
+    expect(seen).toContain("skills");
+  });
+
+  it("hides Publisher and Size when the plugin has neither", () => {
+    const bare = structuredClone(rc);
+    bare.publisher = null;
+    delete bare.plugin.size;
+    const strip = page(bare).shadowRoot!.querySelector("w42-facts-strip")!;
+    expect(Array.from(strip.shadowRoot!.querySelectorAll(".l")).map((l) => l.textContent)).toEqual(["Sessions", "Widgets", "Skills", "Permissions"]);
+  });
+
+  it("titles the description and gives every session a heading with its parts", () => {
+    const el = page(rc);
+    expect(el.shadowRoot!.querySelector("#overview h2")!.textContent).toBe("Description");
+    expect(el.shadowRoot!.querySelector("#sessions h2")!.textContent).toBe("Sessions");
+    const first = el.shadowRoot!.querySelector("w42-session-section")!;
+    expect(first.shadowRoot!.querySelector(".head h2")!.textContent).toBe(byOrder(rc.sessions)[0].name);
+    const headings = Array.from(first.shadowRoot!.querySelectorAll(".part-head h3")).map((h) => h.textContent);
+    expect(headings[0]).toBe("Workflow");
+    expect(first.shadowRoot!.querySelector(".part-sub a")!.getAttribute("href")).toBe("/docs/sdk/workflows/");
+  });
+
+  it("has a Sessions bar with the session picker and the part switcher, and marks what it scrolled to", () => {
+    const el = page(rc);
+    const root = el.shadowRoot!;
+    const picks = Array.from(root.querySelectorAll<HTMLElement>("[data-pick] button"));
+    expect(picks.map((b) => b.textContent)).toEqual(byOrder(rc.sessions).map((s) => s.name));
+    expect(Array.from(root.querySelectorAll("[data-parts] button")).map((b) => b.textContent)).toEqual(["Workflow", "Layout & widgets", "Skills & MCPs"]);
+    root.querySelector<HTMLElement>('[data-parts] button[data-part="layout"]')!.click();
+    expect(root.querySelector('[data-parts] button[data-part="layout"]')!.getAttribute("aria-current")).toBe("location");
+    if (picks.length > 1) {
+      picks[1].click();
+      expect(picks[1].getAttribute("aria-current")).toBe("location");
+      expect(picks[0].getAttribute("aria-current")).toBeNull();
+    }
+  });
+
+  it("leaves the bar out of the widget's tabs", () => {
+    expect(page(rc, 'view="workflow"').shadowRoot!.querySelector(".bar")).toBeNull();
+  });
+
+  it("puts the media in a labelled, focusable rail with its count and arrows", () => {
+    const withMedia = structuredClone(rc);
+    withMedia.plugin.media = [
+      { type: "image", url: "https://example.com/a.png", alt: "A", caption: "One" },
+      { type: "image", url: "https://example.com/b.png", alt: "B", caption: "Two" },
+    ];
+    const rail = page(withMedia).shadowRoot!.querySelector("w42-media-rail")!;
+    expect(rail.shadowRoot!.querySelector(".rail")!.getAttribute("tabindex")).toBe("0");
+    expect(rail.shadowRoot!.querySelector(".foot small")!.textContent).toBe(`Inside ${rc.plugin.name} · 2 screenshots`);
+    expect(rail.shadowRoot!.querySelectorAll("figure").length).toBe(2);
+    expect(rail.shadowRoot!.querySelectorAll("button[data-dir]").length).toBe(2);
   });
 });
 

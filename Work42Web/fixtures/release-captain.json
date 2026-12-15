@@ -31,6 +31,8 @@
       "id": "hotfix-release",
       "name": "Hotfix Release",
       "icon": "bolt.fill",
+      "description": "Triage a patch, verify it and review either full regression evidence or an approved emergency path.",
+      "sortOrder": 1,
       "args": [
         {
           "key": "incident",
@@ -232,6 +234,8 @@
       "id": "app-release",
       "name": "App Release",
       "icon": "checklist",
+      "description": "Prepare, build, verify, approve and ship a version, with explicit paths back for failed checks.",
+      "sortOrder": 0,
       "args": [
         {
           "key": "version",

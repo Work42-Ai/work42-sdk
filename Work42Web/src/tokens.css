@@ -102,12 +102,16 @@
   --w42-listing-hover-border: color-mix(in srgb, var(--w42-accent) 45%, var(--w42-separator));
   --w42-listing-hover-shadow: 0 12px 24px #342a2209;
   --w42-listing-meta-size: 10px;
+  /* Plugin page hero */
+  --w42-hero-title-size: 44px;
+  --w42-hero-tile-shadow: 0 14px 34px #285d6647;
   --w42-listing-tile: 56px;
   --w42-listing-tile-shadow: inset 0 1px 1px #ffffff70, 0 4px 8px #0000000a;
 
   /* Controls */
   --w42-pill-height: 32px;
   --w42-pill-radius: var(--w42-radius-pill);
+  --w42-pill-pad-x: var(--w42-space-4);
   --w42-focus-ring: var(--w42-accent);
 
   /* Motion */
