@@ -83,10 +83,18 @@ export class W42SessionLayout extends DataElement<SessionView> {
 
 /** `<w42-session-section>`: everything about one session type. */
 export class W42SessionSection extends DataElement<SessionView> {
+  static observedAttributes = ["only"];
+
+  attributeChangedCallback(): void {
+    if (this.isConnected && this.data) this.paint();
+  }
+
   protected paint(): void {
     const v = this.data;
     if (!v) return;
     const s = v.session;
+    // `only="workflow"` or `only="layout"`: the widget's tabs show one part of the session type.
+    const only = this.getAttribute("only");
     const widgets = s.widgets.map((id) => v.data.widgets.find((w) => w.id === id)?.title ?? id);
     const root = render(
       this,
@@ -106,8 +114,8 @@ export class W42SessionSection extends DataElement<SessionView> {
            : ""
        }
        ${s.intent ? `<section><div class="label">Start it from anywhere</div><p>${esc(s.intent.title)} <span class="meta mono">${esc(s.intent.id)}</span></p></section>` : ""}
-       ${s.workflow ? `<section><div class="label">How it works: ${esc(count(s.workflow.stages.length, "step"))}</div><w42-workflow-graph></w42-workflow-graph></section>` : ""}
-       ${s.layout.length ? `<section><div class="label">What you see</div><w42-session-layout></w42-session-layout></section>` : ""}
+       ${s.workflow && only !== "layout" ? `<section><div class="label">How it works: ${esc(count(s.workflow.stages.length, "step"))}</div><w42-workflow-graph></w42-workflow-graph></section>` : ""}
+       ${s.layout.length && only !== "workflow" ? `<section><div class="label">What you see</div><w42-session-layout></w42-session-layout></section>` : ""}
        ${
          s.sessionSkills.length || s.sessionMcps.length || widgets.length
            ? `<section><div class="label">Brings along</div><ul>

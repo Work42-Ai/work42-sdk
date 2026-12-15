@@ -55,6 +55,27 @@ describe.each(fixtures)("plugin page for %s", (_name, data) => {
     expect(root.querySelectorAll("w42-skill-card").length).toBe(data.skills.length);
   });
 
+  it("serves the Plugin widget's four tabs", () => {
+    const section = (el: W42PluginPage) => el.shadowRoot!.querySelector("w42-session-section")!;
+    const workflow = page(data, 'view="workflow"');
+    expect(section(workflow).getAttribute("only")).toBe("workflow");
+    expect(section(workflow).shadowRoot!.querySelector("w42-workflow-graph")).not.toBeNull();
+    expect(section(workflow).shadowRoot!.querySelector("w42-session-layout")).toBeNull();
+
+    const layout = page(data, 'view="layout"');
+    expect(section(layout).shadowRoot!.querySelector("w42-workflow-graph")).toBeNull();
+    expect(section(layout).shadowRoot!.querySelector("w42-session-layout")).not.toBeNull();
+
+    const skills = page(data, 'view="skills"');
+    expect(skills.shadowRoot!.querySelector("w42-session-section")).toBeNull();
+    expect(skills.shadowRoot!.querySelector("w42-mcp-card") !== null || data.mcps.length === 0).toBe(true);
+
+    const permissions = page(data, 'view="permissions"');
+    const grid = permissions.shadowRoot!.querySelector("w42-info-grid")!;
+    expect(grid.getAttribute("only")).toBe("permissions");
+    expect(grid.shadowRoot!.querySelector("dl")).toBeNull();
+  });
+
   it("shows Installed and disables the button for an installed plugin", () => {
     const el = page(data, 'status="installed"');
     const button = el.shadowRoot!.querySelector("w42-plugin-header w42-pill-button")!;

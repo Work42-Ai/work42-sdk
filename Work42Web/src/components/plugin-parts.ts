@@ -101,6 +101,12 @@ export class W42MediaRail extends DataElement<MediaItem[]> {
 
 /** `<w42-info-grid>`: version, size, runtime and the other facts a user checks before installing. */
 export class W42InfoGrid extends DataElement<PluginPageData> {
+  static observedAttributes = ["only"];
+
+  attributeChangedCallback(): void {
+    if (this.isConnected && this.data) this.paint();
+  }
+
   protected paint(): void {
     const d = this.data;
     if (!d) return;
@@ -126,7 +132,8 @@ export class W42InfoGrid extends DataElement<PluginPageData> {
        dt { color: var(--w42-text-tertiary); } dd { margin: 0; color: var(--w42-text-primary); overflow-wrap: anywhere; }
        ul { margin: var(--w42-space-2) 0 var(--w42-space-4); padding-left: var(--w42-space-5); }
        li { margin-bottom: var(--w42-space-1); }`,
-      `<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${perms}${files}`,
+      // `only="permissions"`: the widget's Permissions tab leaves out the version table.
+      `${this.getAttribute("only") === "permissions" ? "" : `<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`}${perms}${files}`,
     );
   }
 }

@@ -3,7 +3,8 @@ import type { PluginPageData } from "../plugin-page-data";
 import { esc, symbol } from "../util";
 import { DataElement, headingCss } from "./base";
 
-export const pageViews = ["overview", "sessions", "widgets", "skills", "mcps", "about"] as const;
+// The widget's tabs are `workflow`, `layout`, `skills` (skills and MCP servers) and `permissions`; the rest are sections of the web page.
+export const pageViews = ["overview", "sessions", "widgets", "skills", "mcps", "about", "workflow", "layout", "permissions"] as const;
 export type PageView = (typeof pageViews)[number];
 
 type Bindable = HTMLElement & { data?: unknown };
@@ -31,7 +32,12 @@ export class W42PluginPage extends DataElement<PluginPageData> {
     const d = this.data;
     if (!d) return;
     const view = this.view;
-    const show = (v: PageView) => view === null || view === v;
+    const show = (v: PageView) =>
+      view === null ||
+      view === v ||
+      (v === "sessions" && (view === "workflow" || view === "layout")) ||
+      (v === "mcps" && view === "skills") ||
+      (v === "about" && view === "permissions");
     const status = this.getAttribute("status");
     const label = this.getAttribute("install-label") ?? (status === "installed" ? "Installed" : status === "update" ? "Update" : "Get");
     const root = render(
@@ -56,7 +62,7 @@ export class W42PluginPage extends DataElement<PluginPageData> {
              .join("")}</div></section>` : ""}
          ${show("skills") && d.skills.length ? `<section id="skills"><h2>Skills</h2><div class="grid" data-skills></div></section>` : ""}
          ${show("mcps") && d.mcps.length ? `<section id="mcps"><h2>MCP servers</h2><div class="grid" data-mcps></div></section>` : ""}
-         ${show("about") ? `<section id="about"><h2>Details</h2><w42-info-grid></w42-info-grid>
+         ${show("about") ? `<section id="about"><h2>Details</h2><w42-info-grid${view === "permissions" ? ' only="permissions"' : ""}></w42-info-grid>
              ${d.versions.length ? `<h3>Versions</h3>${d.versions.map((v) => `<p><strong>${esc(v.version)}</strong> <span class="meta">${esc([v.date, v.size].filter(Boolean).join(" · "))}</span>${v.notes ? `<br><span class="muted">${esc(v.notes)}</span>` : ""}</p>`).join("")}` : ""}</section>` : ""}
        </div>`,
     );
@@ -101,7 +107,10 @@ export class W42PluginPage extends DataElement<PluginPageData> {
     bind("w42-session-nav", d.sessions);
     root.querySelectorAll<Bindable>("w42-session-section").forEach((el) => {
       const session = d.sessions.find((s) => s.id === el.dataset.id);
-      if (session) el.data = { session, data: d };
+      if (session) {
+        el.data = { session, data: d };
+        if (view === "workflow" || view === "layout") el.setAttribute("only", view);
+      }
     });
     const skills = root.querySelector("[data-skills]");
     d.skills.forEach((s) => {
