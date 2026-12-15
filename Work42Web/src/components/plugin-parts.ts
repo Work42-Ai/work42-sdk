@@ -1,7 +1,7 @@
 import { define, render } from "../define";
 import type { McpPart, MediaItem, PluginPageData, SkillPart } from "../plugin-page-data";
 import { cardSummary } from "../plugin-page-data";
-import { count, esc, scrollBehavior, symbol } from "../util";
+import { count, esc, scrollBehavior, shortTagline, symbol } from "../util";
 import { DataElement, headingCss } from "./base";
 
 const tileCss = `
@@ -44,7 +44,7 @@ export class W42PluginHeader extends DataElement<PluginPageData> {
        @media (max-width: 760px) { header { gap: var(--w42-space-4); } header .tile { --_size: 80px; border-radius: 20px; } h1 { font-size: 32px; } .tag { font-size: 14px; } .actions { grid-column: 1 / -1; } }
        @media (max-width: 480px) { header { grid-template-columns: 64px minmax(0, 1fr); } header .tile { --_size: 64px; border-radius: 16px; } h1 { font-size: 29px; letter-spacing: -0.02em; } }`,
       `<header>${tile(p)}
-         <div class="body"><h1>${esc(p.name)}</h1><p class="tag">${esc(p.tagline || p.description)}</p>
+         <div class="body"><h1>${esc(p.name)}</h1><p class="tag">${esc(shortTagline(p.tagline, p.description))}</p>
            <p class="by">${d.publisher ? `<a role="link" tabindex="0" data-publisher>${esc(d.publisher.displayName)}</a><span aria-hidden="true">·</span>` : ""}<span>Version ${esc(p.version)}</span></p></div>
          <div class="actions"><slot name="actions"></slot></div></header>`,
     );
@@ -266,7 +266,7 @@ export class W42PluginCard extends DataElement<PluginPageData> {
       local: `<w42-chip>Local</w42-chip>`,
       private: `<w42-chip tone="warning">Private</w42-chip>`,
     };
-    const summary = d.plugin.description || d.plugin.tagline;
+    const summary = shortTagline(d.plugin.tagline, d.plugin.description, 160);
     const rows = d.sessions
       .map((s) => {
         const names = (s.workflow?.stages ?? []).slice().sort((a, b) => a.ordinal - b.ordinal).map((st) => st.name);

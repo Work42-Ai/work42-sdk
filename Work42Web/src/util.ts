@@ -73,6 +73,21 @@ function gateNode(g: Gate): string {
   return `${esc(describeLeaf(g))}.`;
 }
 
+/** The longest a tagline may be. */
+export const TAGLINE_MAX = 120;
+
+/**
+ * The one-line tagline of a plugin: its own `tagline` when it has one, else the first sentence of its description; either way cut at
+ * `TAGLINE_MAX` characters on a word boundary, with an ellipsis. The description itself is only ever shown as the description.
+ */
+export function shortTagline(tagline: string | undefined, description: string | undefined, max = TAGLINE_MAX): string {
+  const own = (tagline ?? "").replace(/\s+/g, " ").trim();
+  const text = own || ((description ?? "").replace(/\s+/g, " ").trim().match(/^.*?[.!?](?=\s|$)/)?.[0] ?? (description ?? "").replace(/\s+/g, " ").trim());
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), Math.floor(max / 2))).replace(/[\s,;:.\-–—]+$/, "")}…`;
+}
+
 /** `smooth` unless the person asked for reduced motion. */
 export function scrollBehavior(): ScrollBehavior {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";

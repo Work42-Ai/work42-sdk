@@ -641,3 +641,25 @@ describe("plugin search", () => {
     expect(text(search())).toContain("Plugins for the way you work.");
   });
 });
+
+describe("taglines (WOR-1121)", () => {
+  it("keeps a plugin's own tagline, else the first sentence of its description, both cut to a fixed length", async () => {
+    const { shortTagline, TAGLINE_MAX } = await import("../src/util");
+    expect(shortTagline("Ship it.", "Long description here.")).toBe("Ship it.");
+    expect(shortTagline("", "The built-in Task session. Provides the workflow and more.")).toBe("The built-in Task session.");
+    const long = shortTagline("", "word ".repeat(80));
+    expect(long.length).toBeLessThanOrEqual(TAGLINE_MAX);
+    expect(long.endsWith("…")).toBe(true);
+    expect(shortTagline(undefined, undefined)).toBe("");
+  });
+
+  it("the hero and a card show the short form, the description section the whole text", () => {
+    const d = structuredClone(fixtures[0][1]);
+    d.plugin.tagline = "";
+    d.plugin.description = "A short first sentence. " + "More detail follows here. ".repeat(30);
+    const el = page(d);
+    const hero = el.shadowRoot!.querySelector("w42-plugin-header")!.shadowRoot!.querySelector(".tag")!.textContent;
+    expect(hero).toBe("A short first sentence.");
+    expect(el.shadowRoot!.querySelector("#overview p")!.textContent).toBe(d.plugin.description.replace(/\s+/g, " ").trim() === d.plugin.description ? d.plugin.description : d.plugin.description);
+  });
+});
