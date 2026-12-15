@@ -120,6 +120,8 @@ export interface SessionPart {
   /** Widget ids (into `PluginPageData.widgets`) the session's layouts use. */
   widgets: string[];
   workflow: Workflow | null;
+  /** The session type's position in the plugin (its `sort_order`); sessions are shown in this order. */
+  sortOrder?: number;
 }
 
 export interface WidgetAction {
@@ -142,6 +144,9 @@ export interface SkillPart {
   name: string;
   description: string;
   body: string;
+  /** The file inside the plugin folder, and its text as written (frontmatter included). */
+  path?: string;
+  source?: string;
 }
 
 export interface McpTool {
@@ -177,6 +182,8 @@ export interface VersionRow {
   date?: string;
   size?: string;
   notes?: string;
+  /** `public` or `private`: only versions published to the catalog have one. */
+  visibility?: "public" | "private";
 }
 
 export interface PluginPageData {
