@@ -73,6 +73,47 @@ function gateNode(g: Gate): string {
   return `${esc(describeLeaf(g))}.`;
 }
 
+function inlineMarkdown(text: string): string {
+  return esc(text)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+}
+
+/** The small markdown subset a SKILL.md uses: headings, bullets, fenced code, bold, code and emphasis. Everything is escaped first. */
+export function renderMarkdown(text: string): string {
+  let out = "";
+  let code = false;
+  let buffer: string[] = [];
+  for (const line of text.split("\n")) {
+    if (line.startsWith("```")) {
+      if (code) {
+        out += `<pre>${esc(buffer.join("\n"))}</pre>`;
+        buffer = [];
+      }
+      code = !code;
+      continue;
+    }
+    if (code) {
+      buffer.push(line);
+      continue;
+    }
+    const heading = line.match(/^(#{1,6})\s+(.*)/);
+    if (heading) {
+      const level = Math.min(heading[1].length, 3);
+      out += `<h${level}>${inlineMarkdown(heading[2])}</h${level}>`;
+      continue;
+    }
+    if (/^[-*] /.test(line)) {
+      out += `<div class="li">• ${inlineMarkdown(line.slice(2))}</div>`;
+      continue;
+    }
+    if (line.trim()) out += `<p>${inlineMarkdown(line)}</p>`;
+  }
+  if (buffer.length) out += `<pre>${esc(buffer.join("\n"))}</pre>`;
+  return out;
+}
+
 /** A stage's entry gate as readable HTML: nested "All conditions…" / "Either path…" lists, one condition per line. */
 export function gateHtml(gate: string | undefined): string {
   if (!gate) return "No entry gate is declared. New sessions begin here.";

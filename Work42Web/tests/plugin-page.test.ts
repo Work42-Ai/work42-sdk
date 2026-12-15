@@ -206,6 +206,111 @@ describe("workflow graph card (WOR-1118)", () => {
   });
 });
 
+describe("layout, widgets, skills and MCPs (WOR-1119)", () => {
+  const data = fixtures[0][1];
+  const section = (el: W42PluginPage) => el.shadowRoot!.querySelector("w42-session-section")!;
+  const layout = (el: W42PluginPage) => section(el).shadowRoot!.querySelector("w42-session-layout")!;
+
+  it("draws the layout as a tablist whose tabs control one tabpanel", () => {
+    const root = layout(page(data)).shadowRoot!;
+    const tabs = Array.from(root.querySelectorAll<HTMLElement>('[role="tab"]'));
+    expect(tabs.length).toBe(byOrder(data.sessions)[0].layout.length);
+    const panel = root.querySelector('[role="tabpanel"]')!;
+    expect(tabs[0].getAttribute("aria-controls")).toBe(panel.id);
+    expect(panel.getAttribute("aria-labelledby")).toBe(tabs[0].id);
+    expect(root.querySelector(".scroll")!.getAttribute("tabindex")).toBe("0");
+    if (tabs.length > 1) {
+      tabs[1].click();
+      const next = layout(page(data));
+      expect(next).toBeTruthy();
+    }
+  });
+
+  it("lays widgets out as spec cards with skills and MCP servers", () => {
+    const root = layout(page(data)).shadowRoot!;
+    const tiles = root.querySelectorAll(".tile");
+    expect(tiles.length).toBeGreaterThan(0);
+    expect(root.textContent).toContain("Widget skills");
+    expect(root.textContent).toContain("Built-in widget");
+  });
+
+  it("opens the + Widget popover with every widget of the session, and closes it on Escape", () => {
+    const el = layout(page(data));
+    const root = el.shadowRoot!;
+    const pop = () => root.querySelector<HTMLElement>(".pop")!;
+    expect(pop().hidden).toBe(true);
+    root.querySelector<HTMLElement>(".add")!.click();
+    expect(pop().hidden).toBe(false);
+    expect(root.querySelector(".add")!.getAttribute("aria-expanded")).toBe("true");
+    expect(pop().textContent).toContain("WIDGETS IN THIS SESSION");
+    expect(pop().textContent).toContain("in layout");
+    root.querySelector(".window")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(pop().hidden).toBe(true);
+  });
+
+  it("closes the popover on an outside click", () => {
+    const root = layout(page(data)).shadowRoot!;
+    root.querySelector<HTMLElement>(".add")!.click();
+    document.body.click();
+    expect(root.querySelector<HTMLElement>(".pop")!.hidden).toBe(true);
+  });
+
+  it("drops the plugin-wide Widgets, Skills and MCP grids but keeps them in the widget's tabs", () => {
+    const web = page(data).shadowRoot!;
+    expect(web.querySelector("w42-skill-card")).toBeNull();
+    expect(web.querySelector("w42-mcp-card")).toBeNull();
+    expect(web.querySelector("#skills, #mcps")).toBeNull();
+    expect(page(data, 'view="skills"').shadowRoot!.querySelectorAll("w42-skill-card").length).toBe(data.skills.length);
+  });
+
+  it("lists under Also included only the widgets no layout places", () => {
+    const loose = structuredClone(data);
+    loose.widgets.push({ id: "loose", title: "Loose Widget", description: "Nobody lays me out.", skills: [], mcps: [], media: [], actions: [] });
+    const also = page(loose).shadowRoot!.querySelector("#widgets.also")!;
+    expect(also.querySelector("h2")!.textContent).toBe("Also included");
+    expect(Array.from(also.querySelectorAll("h3")).map((h) => h.textContent)).toEqual(["Loose Widget"]);
+    expect(page(data).shadowRoot!.querySelector("#widgets.also")).toBeNull();
+  });
+
+  it("shows session skills as chips and session MCPs as expandable entries", () => {
+    const s = byOrder(data.sessions)[0];
+    const root = section(page(data)).shadowRoot!;
+    expect(root.querySelectorAll(".chip[data-skill]").length).toBe(s.sessionSkills.length);
+    expect(root.querySelectorAll("details.mcp").length).toBe(s.sessionMcps.length);
+  });
+
+  it("opens the skill sheet from a chip, steps through files, toggles Markdown and lists who loads the skill", () => {
+    const el = page(data);
+    const sheet = el.shadowRoot!.querySelector("w42-skill-sheet") as HTMLElement & { current?: { name: string } };
+    const chip = section(el).shadowRoot!.querySelector<HTMLElement>(".chip[data-skill]")!;
+    chip.click();
+    const root = sheet.shadowRoot!;
+    expect(root.querySelector("dialog")!.hasAttribute("open")).toBe(true);
+    expect(sheet.current!.name).toBe(chip.dataset.skill);
+    expect(root.querySelector(".bar")!.textContent).toContain("SKILL.md");
+    expect(root.querySelector(".foot")!.textContent).toContain("Loaded by");
+    const before = root.querySelector(".bar span")!.textContent;
+    root.querySelector<HTMLElement>("[data-raw]")!.click();
+    expect(sheet.shadowRoot!.querySelector("pre")!.textContent).toContain("name:");
+    const next = sheet.shadowRoot!.querySelector<HTMLButtonElement>('[data-step="1"]')!;
+    if (!next.disabled) {
+      next.click();
+      expect(sheet.shadowRoot!.querySelector(".bar span")!.textContent).not.toBe(before);
+    }
+    sheet.shadowRoot!.querySelector<HTMLElement>("[data-close]")!.click();
+    expect(sheet.shadowRoot!.querySelector("dialog")!.hasAttribute("open")).toBe(false);
+  });
+
+  it("opens the sheet on the first file from 'All N skill files'", () => {
+    const el = page(data);
+    const sheet = el.shadowRoot!.querySelector("w42-skill-sheet") as HTMLElement & { current?: { name: string } };
+    const link = el.shadowRoot!.querySelector<HTMLElement>("[data-all-skills]")!;
+    expect(link.textContent).toBe(`All ${data.skills.length} skill files ↗`);
+    link.click();
+    expect(sheet.current!.name).toBe(data.skills[0].name);
+  });
+});
+
 describe("gateWords", () => {
   it("explains and/or/exists/equals gates", () => {
     expect(gateWords(undefined)).toMatch(/any time/);

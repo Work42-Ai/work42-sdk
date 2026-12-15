@@ -2,6 +2,8 @@ import { define, render } from "../define";
 import type { PluginPageData } from "../plugin-page-data";
 import { esc, symbol } from "../util";
 import { DataElement, headingCss } from "./base";
+import { placedWidgets } from "./layout";
+import "./skill-sheet";
 
 // The widget's tabs are `workflow`, `layout`, `skills` (skills and MCP servers) and `permissions`; the rest are sections of the web page.
 export const pageViews = ["overview", "sessions", "widgets", "skills", "mcps", "about", "workflow", "layout", "permissions"] as const;
@@ -44,6 +46,9 @@ export class W42PluginPage extends DataElement<PluginPageData> {
       ["layout", "Layout &amp; widgets"],
       ["capabilities", "Skills &amp; MCPs"],
     ];
+    // Widgets that no session type's layout places: the page lists them under "Also included".
+    const placed = placedWidgets(sessions);
+    const also = d.widgets.filter((w) => !placed.has(`widget:${w.id}`));
     const status = this.getAttribute("status");
     const label = this.getAttribute("install-label") ?? (status === "installed" ? "Installed" : status === "update" ? "Update" : "Get");
     const root = render(
@@ -58,6 +63,27 @@ export class W42PluginPage extends DataElement<PluginPageData> {
        .desc p { font-size: var(--w42-font-size-body); line-height: 1.8; color: var(--w42-text-secondary); max-width: 866px; }
        section > h2 { font-size: var(--w42-font-size-heading); }
        w42-session-section { scroll-margin-top: 96px; }
+       .allskills { margin-top: var(--w42-space-4); }
+       .allskills button, .wcap .chip { all: unset; cursor: pointer; color: var(--w42-accent-fg); font-size: var(--w42-font-size-body); }
+       .allskills button:hover { text-decoration: underline; }
+       .allskills button:focus-visible, .wcap .chip:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
+       .also { border-top: 1px solid var(--w42-separator); padding-top: var(--w42-space-8); margin-top: var(--w42-space-10); }
+       .also-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--w42-space-6); margin-top: var(--w42-space-6); }
+       .wcard { min-width: 0; overflow: hidden; border: 1px solid var(--w42-separator); border-radius: var(--w42-radius-panel); background: var(--w42-surface); }
+       .wmedia { aspect-ratio: 16 / 9; padding: var(--w42-space-4) var(--w42-space-4) 0; background: var(--w42-elevated); overflow: hidden; }
+       .wmedia img { display: block; width: 100%; border-radius: 6px 6px 0 0; box-shadow: 0 4px 16px var(--w42-separator); }
+       .wbody { padding: var(--w42-space-5); }
+       .whead { display: flex; align-items: center; gap: var(--w42-space-3); }
+       .wicon { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--w42-elevated); border: 1px solid var(--w42-separator); color: var(--w42-accent-fg); }
+       .whead h3 { font-size: 21px; font-weight: 400; letter-spacing: -0.025em; }
+       .wdesc { margin: 16px 0 12px; font-size: 13px; line-height: 1.65; color: var(--w42-text-secondary); }
+       .win { margin: 0 0 20px; font-size: var(--w42-font-size-meta); color: var(--w42-text-tertiary); } .win span { color: var(--w42-text-primary); }
+       .wcap { margin-top: var(--w42-space-4); padding-top: var(--w42-space-4); border-top: 1px solid var(--w42-separator); }
+       .wcap h4 { margin: 0 0 10px; font-size: var(--w42-font-size-meta); font-weight: 500; color: var(--w42-text-tertiary); }
+       .wcap .chip { margin-right: 10px; font-family: var(--w42-font-mono); font-size: var(--w42-listing-meta-size); }
+       .wmcp { margin: 0 0 12px; font-size: var(--w42-font-size-small); line-height: 1.6; color: var(--w42-text-secondary); } .wmcp strong { color: var(--w42-text-primary); font-weight: 500; }
+       .none { font-size: var(--w42-font-size-small); color: var(--w42-text-tertiary); }
+       @media (max-width: 600px) { .also-grid { grid-template-columns: 1fr; } }
        .sentinel { height: 1px; margin-top: 0; }
        .bar { position: sticky; top: 0; z-index: 105; display: flex; align-items: center; justify-content: space-between; gap: var(--w42-space-4);
               padding: var(--w42-space-4) 0; background: var(--w42-backdrop); isolation: isolate; margin-top: var(--w42-space-4); }
@@ -84,16 +110,36 @@ export class W42PluginPage extends DataElement<PluginPageData> {
                .map(([key, text]) => `<button type="button" data-part="${key}">${text}</button>`)
                .join("")}</nav></div>` : ""}
              <div class="sessions">${sessions.map((s) => `<w42-session-section id="session-${esc(s.id)}" data-id="${esc(s.id)}"></w42-session-section>`).join("")}</div></section>` : ""}
-         ${show("widgets") && d.widgets.length ? `<section id="widgets"><h2>Widgets</h2><div class="grid">${d.widgets
+         ${view === null && d.skills.length ? `<p class="allskills"><button type="button" data-all-skills>All ${d.skills.length} skill files ↗</button></p>` : ""}
+         ${view === null && also.length ? `<section id="widgets" class="also"><h2>Also included</h2><div class="also-grid">${also
+             .map((w) => {
+               const media = w.media.find((m) => m.type === "image") ?? w.media[0];
+               const owners = sessions.filter((s) => s.widgets.includes(w.id)).map((s) => s.name);
+               const servers = w.mcps.map((id) => d.mcps.find((m) => m.id === id)).filter((m): m is NonNullable<typeof m> => !!m);
+               return `<article class="wcard">${media?.type === "image" ? `<div class="wmedia"><img src="${esc(media.url)}" alt="${esc(media.alt ?? "")}" loading="lazy"></div>` : ""}
+                 <div class="wbody"><div class="whead"><span class="wicon" aria-hidden="true">${symbol(w.icon ?? "rectangle.on.rectangle") || esc(w.title.trim().charAt(0).toUpperCase())}</span><h3>${esc(w.title)}</h3></div>
+                 ${w.description ? `<p class="wdesc">${esc(w.description)}</p>` : ""}${owners.length ? `<p class="win"><span>In:</span> ${esc(owners.join(" · "))}</p>` : ""}
+                 <div class="wcap"><h4>Widget skills</h4>${w.skills.length ? w.skills.map((n) => `<button type="button" class="chip" data-skill="${esc(n)}">${esc(n)}</button>`).join("") : `<span class="none">None</span>`}</div>
+                 <div class="wcap"><h4>Widget MCPs</h4>${servers.length ? servers.map((m) => `<p class="wmcp"><strong>${esc(m.title)}</strong><br>${esc(m.description)}</p>`).join("") : `<span class="none">None</span>`}</div></div></article>`;
+             })
+             .join("")}</div></section>` : ""}
+         ${view !== null && show("widgets") && d.widgets.length ? `<section id="widgets"><h2>Widgets</h2><div class="grid">${d.widgets
              .map((w) => `<w42-card><div style="display:flex;gap:var(--w42-space-2);align-items:center">${symbol(w.icon ?? "rectangle.on.rectangle")}<h3>${esc(w.title)}</h3></div><p class="muted">${esc(w.description ?? "")}</p>
                  ${w.actions.length ? `<p class="meta">${esc(w.actions.map((a) => a.title).join(" · "))}</p>` : ""}</w42-card>`)
              .join("")}</div></section>` : ""}
-         ${show("skills") && d.skills.length ? `<section id="skills"><h2>Skills</h2><div class="grid" data-skills></div></section>` : ""}
-         ${show("mcps") && d.mcps.length ? `<section id="mcps"><h2>MCP servers</h2><div class="grid" data-mcps></div></section>` : ""}
+         ${view !== null && show("skills") && d.skills.length ? `<section id="skills"><h2>Skills</h2><div class="grid" data-skills></div></section>` : ""}
+         ${view !== null && show("mcps") && d.mcps.length ? `<section id="mcps"><h2>MCP servers</h2><div class="grid" data-mcps></div></section>` : ""}
          ${show("about") ? `<section id="about"><h2>Details</h2><w42-info-grid${view === "permissions" ? ' only="permissions"' : ""}></w42-info-grid>
              ${d.versions.length ? `<h3>Versions</h3>${d.versions.map((v) => `<p><strong>${esc(v.version)}</strong> <span class="meta">${esc([v.date, v.size].filter(Boolean).join(" · "))}</span>${v.notes ? `<br><span class="muted">${esc(v.notes)}</span>` : ""}</p>`).join("")}` : ""}</section>` : ""}
-       </div>`,
+       </div>${view === null && d.skills.length ? `<w42-skill-sheet></w42-skill-sheet>` : ""}`,
     );
+    const sheet = root.querySelector("w42-skill-sheet") as (HTMLElement & { data?: PluginPageData; open(name?: string): void }) | null;
+    if (sheet) {
+      sheet.data = d;
+      root.addEventListener("w42-skill", (e) => sheet.open((e as CustomEvent<{ name: string }>).detail.name));
+      root.querySelector("[data-all-skills]")?.addEventListener("click", () => sheet.open());
+      root.querySelectorAll<HTMLElement>(".wcap [data-skill]").forEach((b) => b.addEventListener("click", () => sheet.open(b.dataset.skill)));
+    }
     const bind = (selector: string, value: unknown) => {
       const el = root.querySelector<Bindable>(selector);
       if (el) el.data = value;
