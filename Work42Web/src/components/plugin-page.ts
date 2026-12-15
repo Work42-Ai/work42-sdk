@@ -12,10 +12,11 @@ type Bindable = HTMLElement & { data?: unknown };
  * `<w42-plugin-page>`: the whole plugin page from one `PluginPageData`.
  *
  * Attributes: `view` (one of `pageViews`; the widget shows one view at a time, the web page shows all of them when it is
- * missing) and `install` (the install command shown in the tooltip). Fires `w42-install` when the install button is used.
+ * missing), `status` (`installed` | `update`), `remix` (adds a Remix button, fires `w42-remix`) and `removable` (adds a small
+ * remove icon whose tooltip is the CLI command, fires `w42-remove`). Fires `w42-install` when the install button is used.
  */
 export class W42PluginPage extends DataElement<PluginPageData> {
-  static observedAttributes = ["view", "install-label", "status"];
+  static observedAttributes = ["view", "install-label", "status", "remix", "removable"];
 
   attributeChangedCallback(): void {
     if (this.isConnected) this.paint();
@@ -74,6 +75,25 @@ export class W42PluginPage extends DataElement<PluginPageData> {
       button.title = `work42 plugin install ${d.plugin.id}`;
       button.addEventListener("click", () => this.emit("w42-install", { id: d.plugin.id }));
       header.append(button);
+      if (this.hasAttribute("remix")) {
+        const remix = document.createElement("w42-pill-button");
+        remix.setAttribute("slot", "actions");
+        remix.setAttribute("variant", "glass");
+        remix.textContent = "Remix";
+        remix.title = "Start a session that builds on this plugin";
+        remix.addEventListener("click", () => this.emit("w42-remix", { id: d.plugin.id }));
+        header.append(remix);
+      }
+      if (this.hasAttribute("removable")) {
+        const remove = document.createElement("w42-pill-button");
+        remove.setAttribute("slot", "actions");
+        remove.setAttribute("variant", "glass");
+        remove.setAttribute("aria-label", `Remove ${d.plugin.name}`);
+        remove.title = `work42 plugin remove ${d.plugin.id}`;
+        remove.innerHTML = symbol("trash") || "Remove";
+        remove.addEventListener("click", () => this.emit("w42-remove", { id: d.plugin.id }));
+        header.append(remove);
+      }
     }
     bind("w42-facts-strip", d);
     bind("w42-media-rail", d.plugin.media);

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { gateWords, W42PluginPage, W42PluginSearch, W42WorkflowGraph } from "../src/index";
+import { gateWords, searchPlugins, W42Symbol, W42PluginPage, W42PluginSearch, W42WorkflowGraph } from "../src/index";
 import type { PluginPageData } from "../src/index";
 
 const load = (name: string): PluginPageData => JSON.parse(readFileSync(`fixtures/${name}.json`, "utf8"));
@@ -62,6 +62,18 @@ describe.each(fixtures)("plugin page for %s", (_name, data) => {
     expect(button.hasAttribute("disabled")).toBe(true);
   });
 
+  it("adds Remix and a remove icon with the CLI tooltip when asked", () => {
+    const el = page(data, 'status="installed" remix="" removable=""');
+    const buttons = Array.from(el.shadowRoot!.querySelectorAll("w42-plugin-header w42-pill-button"));
+    expect(buttons.map((b) => b.textContent?.trim())).toContain("Remix");
+    const remove = buttons.find((b) => b.getAttribute("title")?.startsWith("work42 plugin remove"))!;
+    expect(remove.getAttribute("title")).toBe(`work42 plugin remove ${data.plugin.id}`);
+    let removed = "";
+    el.addEventListener("w42-remove", (e) => (removed = (e as CustomEvent<{ id: string }>).detail.id));
+    (remove as HTMLElement).click();
+    expect(removed).toBe(data.plugin.id);
+  });
+
   it("escapes plugin text", () => {
     const evil = structuredClone(data);
     evil.plugin.name = '<img src=x onerror="boom()">';
@@ -91,6 +103,34 @@ describe("gateWords", () => {
     expect(gateWords(undefined)).toMatch(/any time/);
     const g = JSON.stringify({ and: [{ op: "exists", namespace: "plan", key: "spec" }, { op: "equals", namespace: "qa", key: "verdict", value: "PASS" }] });
     expect(gateWords(g)).toBe('plan/spec is set and qa/verdict equals "PASS"');
+  });
+});
+
+describe("hosts without SF Symbols", () => {
+  it("show the plugin's initial on its tile and text on glyph-only buttons", () => {
+    W42Symbol.enabled = false;
+    try {
+      const el = page(fixtures[0][1], 'status="installed" removable=""');
+      const header = el.shadowRoot!.querySelector("w42-plugin-header")!;
+      expect(header.shadowRoot!.querySelector(".tile .initial")!.textContent).toBe("R");
+      expect(header.shadowRoot!.querySelector("w42-symbol")).toBeNull();
+      expect(header.querySelector('w42-pill-button[title^="work42 plugin remove"]')!.textContent).toBe("Remove");
+    } finally {
+      W42Symbol.enabled = true;
+    }
+  });
+});
+
+describe("searchPlugins", () => {
+  const all = fixtures.map(([, d]) => d);
+  it("matches every word as the start of a term, across names, publishers, sessions and widgets", () => {
+    expect(searchPlugins("", all).length).toBe(2);
+    expect(searchPlugins("rel capt", all).map((p) => p.plugin.id)).toEqual(["release-captain"]);
+    expect(searchPlugins("northstar", all).map((p) => p.plugin.id)).toEqual(["release-captain"]);
+    const sessionName = all[1].sessions[0].name.split(/\s+/)[0].slice(0, 4);
+    expect(searchPlugins(sessionName, all).map((p) => p.plugin.id)).toContain("linear42");
+    // Prefixes only: a word from the middle of a term does not match.
+    expect(searchPlugins("aptain", all)).toEqual([]);
   });
 });
 
@@ -126,6 +166,16 @@ describe("plugin search", () => {
     el.addEventListener("w42-open", (e) => (opened = (e as CustomEvent<{ id: string }>).detail.id));
     card.shadowRoot!.querySelector<HTMLElement>("a")!.click();
     expect(opened).toBe("linear42");
+  });
+
+  it("shows the install-from-Git icon with its CLI tooltip only when given a hint", () => {
+    expect(search().shadowRoot!.querySelector(".corner")).toBeNull();
+    document.body.innerHTML = "";
+    const el = document.createElement("w42-plugin-search") as W42PluginSearch;
+    el.setAttribute("install-hint", "work42 plugin install <git-url or folder>");
+    el.data = fixtures.map(([, d]) => d);
+    document.body.append(el);
+    expect(el.shadowRoot!.querySelector(".corner")!.getAttribute("title")).toBe("work42 plugin install <git-url or folder>");
   });
 
   it("carries the marketplace headline", () => {

@@ -6,15 +6,18 @@ import { DataElement, headingCss } from "./base";
 
 const tileCss = `
   .tile { flex: none; display: grid; place-items: center; width: var(--_size, 72px); height: var(--_size, 72px);
-          border-radius: calc(var(--_size, 72px) * 0.225); background: var(--_c, var(--w42-accent)); color: var(--w42-on-accent);
+          border-radius: calc(var(--_size, 72px) * 0.225); background: var(--_c, var(--w42-accent)); color: white; /* the tile colour is the publisher's, in both themes */
           font-size: calc(var(--_size, 72px) * 0.46); box-shadow: var(--w42-glass-shadow); overflow: hidden; }
   .tile img { width: 100%; height: 100%; object-fit: cover; }
+  .tile .initial { font-weight: 650; line-height: 1; }
   .tile w42-symbol { --w42-symbol-size: 1em; }
 `;
 
 function tile(plugin: { icon?: string; color?: string; iconURL?: string; name: string }, size?: number): string {
   const style = `${plugin.color ? `--_c:${esc(plugin.color)};` : ""}${size ? `--_size:${size}px;` : ""}`;
-  const inner = plugin.iconURL ? `<img src="${esc(plugin.iconURL)}" alt="">` : symbol(plugin.icon ?? "puzzlepiece.extension");
+  const inner = plugin.iconURL
+    ? `<img src="${esc(plugin.iconURL)}" alt="">`
+    : symbol(plugin.icon ?? "puzzlepiece.extension") || `<span class="initial">${esc(plugin.name.trim().charAt(0).toUpperCase())}</span>`;
   return `<div class="tile" style="${style}" part="tile" aria-hidden="true">${inner}</div>`;
 }
 
@@ -176,7 +179,10 @@ export class W42McpCard extends DataElement<McpPart> {
   }
 }
 
-/** `<w42-plugin-card>`: a search result. Fires `w42-open` with `{ id }`; `status` shows Installed / Update. */
+/**
+ * `<w42-plugin-card>`: a search result. Fires `w42-open` with `{ id }`. `status` labels it: `installed`, `update`
+ * (an update is available), `builtin`, `local` (installed from a folder or Git) or `private` (only its publisher sees it).
+ */
 export class W42PluginCard extends DataElement<PluginPageData> {
   static observedAttributes = ["status"];
 
@@ -207,6 +213,9 @@ export class W42PluginCard extends DataElement<PluginPageData> {
            ${c.widgetCount ? `<w42-chip>${esc(count(c.widgetCount, "widget"))}</w42-chip>` : ""}
            ${status === "installed" ? `<w42-chip tone="success">Installed</w42-chip>` : ""}
            ${status === "update" ? `<w42-chip tone="accent">Update available</w42-chip>` : ""}
+           ${status === "builtin" ? `<w42-chip>Built-in</w42-chip>` : ""}
+           ${status === "local" ? `<w42-chip>Local</w42-chip>` : ""}
+           ${status === "private" ? `<w42-chip tone="warning">Private</w42-chip>` : ""}
          </div></w42-card></a>`,
     );
     const open = () => this.emit("w42-open", { id: c.id });

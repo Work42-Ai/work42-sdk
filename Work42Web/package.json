@@ -16,7 +16,7 @@
     "src"
   ],
   "scripts": {
-    "build": "vite build && vite build --config vite.bundle.config.ts && node scripts/copy-tokens.mjs",
+    "build": "vite build && vite build --config vite.bundle.config.ts && tsc -p tsconfig.build.json && node scripts/copy-tokens.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

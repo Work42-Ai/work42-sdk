@@ -8,6 +8,11 @@ import { define, render } from "../define";
  */
 export class W42Symbol extends HTMLElement {
   static base = "/_w42/sf/";
+  /**
+   * Hosts that may not ship SF Symbols (the public website) set this to false: symbols render nothing and the components
+   * that need an icon (the plugin tile) fall back to the plugin's initial.
+   */
+  static enabled = true;
   static observedAttributes = ["name"];
 
   connectedCallback(): void {
@@ -19,6 +24,10 @@ export class W42Symbol extends HTMLElement {
   }
 
   private update(): void {
+    if (!W42Symbol.enabled) {
+      render(this, ":host { display: none; }", "");
+      return;
+    }
     const root = render(
       this,
       `:host { display: inline-block; width: 1em; height: 1em; vertical-align: middle; color: inherit; }
