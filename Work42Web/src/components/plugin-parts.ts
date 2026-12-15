@@ -1,7 +1,7 @@
 import { define, render } from "../define";
 import type { McpPart, MediaItem, PluginPageData, SkillPart } from "../plugin-page-data";
 import { cardSummary } from "../plugin-page-data";
-import { count, esc, symbol } from "../util";
+import { count, esc, scrollBehavior, symbol } from "../util";
 import { DataElement, headingCss } from "./base";
 
 const tileCss = `
@@ -150,7 +150,7 @@ export class W42MediaRail extends DataElement<MediaItem[]> {
       b.addEventListener("click", () => {
         if (!rail) return;
         const step = (rail.querySelector("figure")?.getBoundingClientRect().width ?? rail.clientWidth) + 24;
-        rail.scrollBy?.({ left: step * Number(b.dataset.dir), behavior: "smooth" });
+        rail.scrollBy?.({ left: step * Number(b.dataset.dir), behavior: scrollBehavior() });
       }),
     );
   }

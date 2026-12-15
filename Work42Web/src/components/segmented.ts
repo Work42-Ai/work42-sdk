@@ -17,6 +17,7 @@ export class W42Segmented extends HTMLElement {
              background: var(--w42-surface); box-shadow: var(--w42-glass-shadow);
              width: var(--_w, 0px); transform: translateX(var(--_x, 0px));
              transition: transform var(--w42-motion), width var(--w42-motion); }
+       @media (prefers-reduced-motion: reduce) { .thumb, .pill, .slider { transition: none; } * { transition: none !important; } }
        ::slotted(button) { all: unset; box-sizing: border-box; position: relative; z-index: 1; cursor: pointer;
                            padding: 0 var(--w42-space-3); height: calc(var(--w42-pill-height) - 4px);
                            display: inline-flex; align-items: center; font: inherit; font-size: var(--w42-font-size-small);

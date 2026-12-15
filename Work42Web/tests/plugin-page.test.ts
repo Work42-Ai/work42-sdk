@@ -311,6 +311,123 @@ describe("layout, widgets, skills and MCPs (WOR-1119)", () => {
   });
 });
 
+describe("What's New, Information and accessibility (WOR-1120)", () => {
+  const rc = fixtures[0][1];
+  const withVersions = (): PluginPageData => {
+    const d = structuredClone(rc);
+    d.versions = [
+      { version: d.plugin.version, date: "2026-12-08", size: "14 MB", sdk: "4.0.0", notes: "Added the emergency path.", visibility: "public" },
+      { version: "2.2.0", date: "2026-11-20", size: "13 MB", sdk: "4.0.0", notes: "Added build evidence." },
+    ];
+    return d;
+  };
+  const info = (d: PluginPageData) => page(d).shadowRoot!.querySelector("w42-information")!.shadowRoot!;
+
+  it("shows the current package with its SDK, date, size and notes, and earlier versions in a disclosure", () => {
+    const root = page(withVersions()).shadowRoot!.querySelector("w42-whats-new")!.shadowRoot!;
+    expect(root.querySelector(".cur")!.textContent).toContain("Current package");
+    expect(root.querySelector(".cur")!.textContent).toContain("Built with SDK 4.0.0");
+    expect(root.querySelector(".facts")!.textContent).toContain("Dec 8, 2026");
+    expect(root.querySelector(".notes")!.textContent).toContain("Added the emergency path.");
+    expect(root.querySelector("w42-disclosure")!.textContent).toContain("Previous published versions · 1");
+    expect(root.querySelector(".prev")!.textContent).toContain("2.2.0");
+  });
+
+  it("leaves out What's New rows it has no data for", () => {
+    const bare = withVersions();
+    bare.versions = [{ version: bare.plugin.version }];
+    delete bare.plugin.size;
+    delete bare.plugin.sdkVersion;
+    const root = page(bare).shadowRoot!.querySelector("w42-whats-new")!.shadowRoot!;
+    expect(root.querySelector(".facts")).toBeNull();
+    expect(root.querySelector(".notes")).toBeNull();
+    expect(root.querySelector("w42-disclosure")).toBeNull();
+    expect(root.textContent).not.toContain("Built with SDK");
+  });
+
+  it("draws the Information grid: publisher, access, requirements, version, source and tags", () => {
+    const d = withVersions();
+    d.plugin.requires = ["github"];
+    d.plugin.repository = "https://github.com/example/release-captain";
+    d.plugin.keywords = ["release", "ci"];
+    d.permissions = [{ name: "run-commands", reason: "Runs xcodebuild." }, { name: "files-and-folders", reason: "Saves reports.", target: "~/Documents/RC", access: "read-write" }];
+    d.fileAccess = [{ path: "~/.config/rc", mode: "read", reason: "Reads settings." }];
+    d.appGroups = ["TEAM.com.example.rc"];
+    const root = info(d);
+    expect(root.querySelector("#publisher-info")!.textContent).toContain(d.publisher!.displayName);
+    expect(root.querySelector("#privacy")!.textContent).toContain("Run commands");
+    expect(root.querySelector("#files")!.textContent).toContain("Shared app group");
+    expect(root.querySelector("#requirements")!.textContent).toContain(`Work42 SDK ${d.plugin.sdkVersion}+`);
+    expect(root.querySelector("#requirements a")!.getAttribute("href")).toBe("/plugins/github");
+    expect(root.querySelector("dl")!.textContent).toContain("Released on");
+    expect(root.querySelector("#source a")!.textContent).toContain("example/release-captain");
+    expect(root.querySelectorAll("#tags .chip").length).toBe(2);
+    expect(root.querySelector("#privacy")!.textContent).toContain("Runs xcodebuild.");
+    expect(root.querySelector("#files")!.textContent).toContain("Saves reports. ~/Documents/RC");
+  });
+
+  it("a tag runs a marketplace search", () => {
+    const d = withVersions();
+    d.plugin.keywords = ["release"];
+    const el = page(d).shadowRoot!.querySelector("w42-information") as HTMLElement;
+    let query = "";
+    el.addEventListener("w42-search", (e) => (query = (e as CustomEvent<{ query: string }>).detail.query));
+    el.shadowRoot!.querySelector<HTMLElement>("[data-tag]")!.click();
+    expect(query).toBe("release");
+  });
+
+  it("hides what the page has no data for: publisher, profile, commit, repository, requirements, access", () => {
+    const d = withVersions();
+    d.publisher = null;
+    delete d.plugin.repository;
+    delete d.plugin.sdkVersion;
+    d.plugin.requires = [];
+    d.plugin.keywords = [];
+    d.permissions = [];
+    d.fileAccess = [];
+    d.appGroups = [];
+    const root = info(d);
+    for (const id of ["#publisher-info", "#privacy", "#requirements", "#source", "#tags"]) expect(root.querySelector(id), id).toBeNull();
+    expect(root.querySelector("#files")).toBeNull();
+    expect(root.textContent).not.toContain("View publisher profile");
+    expect(root.textContent).not.toContain("Last commit");
+    expect(root.querySelector("dl")!.textContent).toContain("Unique Identifier");
+  });
+
+  it("keeps access rows that have no reason and shows the target alone", () => {
+    const d = withVersions();
+    d.permissions = [{ name: "notifications", reason: "" }, { name: "automation", reason: "", target: "com.apple.mail" }];
+    d.fileAccess = [];
+    d.appGroups = [];
+    const root = info(d);
+    expect(root.querySelector("#privacy")!.textContent).toContain("Notifications");
+    expect(root.querySelector("#privacy")!.textContent).toContain("com.apple.mail");
+  });
+
+  it("a disclosure names its body, hides it from the tab order while closed and honours reduced motion", () => {
+    const el = document.createElement("w42-disclosure");
+    el.innerHTML = '<span slot="summary">More</span><p>Body</p>';
+    document.body.append(el);
+    const root = el.shadowRoot!;
+    const head = root.querySelector(".head")!;
+    expect(head.getAttribute("aria-controls")).toBe("body");
+    expect(root.querySelector("#body")!.hasAttribute("inert")).toBe(true);
+    head.dispatchEvent(new Event("click"));
+    expect(root.querySelector("#body")!.hasAttribute("inert")).toBe(false);
+    expect(head.getAttribute("aria-expanded")).toBe("true");
+    expect(root.querySelector("style")!.textContent).toContain("prefers-reduced-motion");
+  });
+
+  it("every component that animates carries its own reduced-motion rule", () => {
+    for (const tag of ["w42-card", "w42-pill-button", "w42-segmented", "w42-plugin-card", "w42-workflow-graph", "w42-plugin-page"]) {
+      const el = document.createElement(tag);
+      if (tag === "w42-plugin-card" || tag === "w42-workflow-graph" || tag === "w42-plugin-page") (el as HTMLElement & { data?: unknown }).data = tag === "w42-workflow-graph" ? rc.sessions.find((s) => s.workflow)!.workflow : rc;
+      document.body.append(el);
+      expect(el.shadowRoot!.querySelector("style")!.textContent, tag).toContain("prefers-reduced-motion");
+    }
+  });
+});
+
 describe("gateWords", () => {
   it("explains and/or/exists/equals gates", () => {
     expect(gateWords(undefined)).toMatch(/any time/);

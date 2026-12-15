@@ -73,6 +73,11 @@ function gateNode(g: Gate): string {
   return `${esc(describeLeaf(g))}.`;
 }
 
+/** `smooth` unless the person asked for reduced motion. */
+export function scrollBehavior(): ScrollBehavior {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
 function inlineMarkdown(text: string): string {
   return esc(text)
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")

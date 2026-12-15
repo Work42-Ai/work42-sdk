@@ -21,12 +21,14 @@ export class W42Disclosure extends HTMLElement {
        :host([open]) .chev { transform: rotate(90deg); }
        .body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--w42-motion); }
        :host([open]) .body { grid-template-rows: 1fr; }
-       .inner { overflow: hidden; min-height: 0; }`,
-      `<button class="head" part="head" type="button" aria-expanded="false">
+       .inner { overflow: hidden; min-height: 0; }
+       :host(:not([open])) .inner { visibility: hidden; }
+       @media (prefers-reduced-motion: reduce) { .chev, .body { transition: none; } }`,
+      `<button class="head" part="head" type="button" aria-expanded="false" aria-controls="body">
          <slot name="summary"></slot>
          <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
        </button>
-       <div class="body" part="body"><div class="inner"><slot></slot></div></div>`,
+       <div class="body" id="body" part="body" role="region"><div class="inner"><slot></slot></div></div>`,
     );
     root.querySelector(".head")?.addEventListener("click", () => this.toggle());
     this.sync();
@@ -51,6 +53,8 @@ export class W42Disclosure extends HTMLElement {
 
   private sync(): void {
     this.shadowRoot?.querySelector(".head")?.setAttribute("aria-expanded", String(this.open));
+    // Closed content is out of the tab order and the accessibility tree.
+    this.shadowRoot?.querySelector(".body")?.toggleAttribute("inert", !this.open);
   }
 }
 

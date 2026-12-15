@@ -10,7 +10,8 @@ export class W42Card extends HTMLElement {
                border-radius: var(--w42-card-radius); padding: var(--w42-card-pad-y) var(--w42-card-pad-x);
                color: var(--w42-text-primary); transition: transform var(--w42-motion), box-shadow var(--w42-motion); }
        :host([interactive]) .card { cursor: pointer; }
-       :host([interactive]) .card:hover { transform: translateY(-2px); box-shadow: var(--w42-glass-shadow); }`,
+       :host([interactive]) .card:hover { transform: translateY(-2px); box-shadow: var(--w42-glass-shadow); }
+       @media (prefers-reduced-motion: reduce) { .card { transition: none; } :host([interactive]) .card:hover { transform: none; } }`,
       `<div class="card" part="card"><slot></slot></div>`,
     );
   }

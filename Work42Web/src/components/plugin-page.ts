@@ -1,8 +1,9 @@
 import { define, render } from "../define";
 import type { PluginPageData } from "../plugin-page-data";
-import { esc, symbol } from "../util";
+import { esc, scrollBehavior, symbol } from "../util";
 import { DataElement, headingCss } from "./base";
 import { placedWidgets } from "./layout";
+import "./information";
 import "./skill-sheet";
 
 // The widget's tabs are `workflow`, `layout`, `skills` (skills and MCP servers) and `permissions`; the rest are sections of the web page.
@@ -61,8 +62,12 @@ export class W42PluginPage extends DataElement<PluginPageData> {
        .sessions > * + * { margin-top: var(--w42-space-8); padding-top: var(--w42-space-6); border-top: 1px solid var(--w42-separator); }
        p.lead { font-size: var(--w42-font-size-title); color: var(--w42-text-secondary); max-width: 62ch; }
        .desc p { font-size: var(--w42-font-size-body); line-height: 1.8; color: var(--w42-text-secondary); max-width: 866px; }
-       section > h2 { font-size: var(--w42-font-size-heading); }
+       section > h2 { font-size: var(--w42-font-size-heading); font-weight: var(--w42-weight-section); letter-spacing: -0.03em; }
        w42-session-section { scroll-margin-top: 96px; }
+       .band { margin-top: var(--w42-space-10); }
+       .band.info { border-top: 1px solid var(--w42-separator); padding-top: var(--w42-space-8); margin-top: var(--w42-space-10); }
+       .fulldesc { max-width: 850px; margin: var(--w42-space-3) 0 var(--w42-space-4); font-size: 14px; line-height: 1.8; color: var(--w42-text-secondary); }
+       #about w42-disclosure { border-bottom: 1px solid var(--w42-separator); }
        .allskills { margin-top: var(--w42-space-4); }
        .allskills button, .wcap .chip { all: unset; cursor: pointer; color: var(--w42-accent-fg); font-size: var(--w42-font-size-body); }
        .allskills button:hover { text-decoration: underline; }
@@ -129,7 +134,10 @@ export class W42PluginPage extends DataElement<PluginPageData> {
              .join("")}</div></section>` : ""}
          ${view !== null && show("skills") && d.skills.length ? `<section id="skills"><h2>Skills</h2><div class="grid" data-skills></div></section>` : ""}
          ${view !== null && show("mcps") && d.mcps.length ? `<section id="mcps"><h2>MCP servers</h2><div class="grid" data-mcps></div></section>` : ""}
-         ${show("about") ? `<section id="about"><h2>Details</h2><w42-info-grid${view === "permissions" ? ' only="permissions"' : ""}></w42-info-grid>
+         ${view === null ? `<section id="versions" class="band"><h2>What’s New</h2><w42-whats-new></w42-whats-new></section>
+           ${d.plugin.readme || d.plugin.description ? `<section id="about"><w42-disclosure><span slot="summary">Full package description</span><p class="fulldesc">${esc(d.plugin.readme || d.plugin.description)}</p></w42-disclosure></section>` : ""}
+           <section id="information" class="band info"><h2>Information</h2><w42-information></w42-information></section>` : ""}
+         ${view !== null && show("about") ? `<section id="about"><h2>Details</h2><w42-info-grid${view === "permissions" ? ' only="permissions"' : ""}></w42-info-grid>
              ${d.versions.length ? `<h3>Versions</h3>${d.versions.map((v) => `<p><strong>${esc(v.version)}</strong> <span class="meta">${esc([v.date, v.size].filter(Boolean).join(" · "))}</span>${v.notes ? `<br><span class="muted">${esc(v.notes)}</span>` : ""}</p>`).join("")}` : ""}</section>` : ""}
        </div>${view === null && d.skills.length ? `<w42-skill-sheet></w42-skill-sheet>` : ""}`,
     );
@@ -178,6 +186,8 @@ export class W42PluginPage extends DataElement<PluginPageData> {
     bind("w42-facts-strip", d);
     bind("w42-media-rail", d.plugin.media);
     bind("w42-info-grid", d);
+    bind("w42-whats-new", d);
+    bind("w42-information", d);
     root.querySelector("w42-media-rail")?.setAttribute("name", d.plugin.name);
     root.querySelectorAll<Bindable>("w42-session-section").forEach((el) => {
       const session = d.sessions.find((s) => s.id === el.dataset.id);
@@ -218,7 +228,7 @@ export class W42PluginPage extends DataElement<PluginPageData> {
         else b.removeAttribute("aria-current");
       });
     };
-    const reveal = (el: Element | null | undefined) => el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    const reveal = (el: Element | null | undefined) => el?.scrollIntoView?.({ behavior: scrollBehavior(), block: "start" });
     const toSession = (i: number, p: string | null) => {
       current = i;
       part = p;
@@ -233,7 +243,7 @@ export class W42PluginPage extends DataElement<PluginPageData> {
       if (target === "sessions") return reveal(root.getElementById("sessions"));
       if (target === "widgets") return toSession(0, "layout");
       if (target === "skills") return toSession(0, "capabilities");
-      reveal(root.getElementById("about"));
+      reveal(root.getElementById("information") ?? root.getElementById("about"));
     };
     root.addEventListener("w42-jump", (e) => {
       const target = (e as CustomEvent<{ target?: string }>).detail?.target;

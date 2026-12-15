@@ -30,6 +30,7 @@ export class W42PillButton extends HTMLElement {
             font: inherit; font-size: var(--w42-font-size-body); font-weight: 600; white-space: nowrap; cursor: pointer;
             transition: filter var(--w42-motion-fast); }
        .c:hover { filter: brightness(0.97); }
+       @media (prefers-reduced-motion: reduce) { .c { transition: none; } }
        .c:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
        .c[disabled] { opacity: 0.45; cursor: default; }
        .primary { background: var(--w42-accent); color: var(--w42-on-accent); }
