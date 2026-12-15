@@ -58,7 +58,8 @@ export class W42StageInspector extends DataElement<StageView> {
        .out:hover strong { color: var(--w42-accent-fg); }
        .out:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
        .bottom { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--w42-separator); }
-       .tools { padding: 24px 32px; background: var(--w42-backdrop); }
+       .tools { padding: 8px 32px; background: var(--w42-backdrop); }
+       .toolbox .label { margin: 0; }
        .setup-slot { padding: 0 32px; display: block; min-width: 0; }
        .setup-slot ::slotted(*) { display: block; }
        .row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--w42-space-4); padding: 9px 0; border-bottom: 1px solid var(--w42-separator); font-size: 13.5px; align-items: start; }
@@ -96,7 +97,7 @@ export class W42StageInspector extends DataElement<StageView> {
              }
            </div>
          </div>
-         <div class="bottom"><div class="tools"><div class="label" style="margin-top:0">Tools in this stage</div>${ruleRows
+         <div class="bottom"><div class="tools"><w42-disclosure class="toolbox"><span slot="summary" class="label">Tools in this stage · ${rules.length ? `${rules.length} ${rules.length === 1 ? "rule" : "rules"}` : "no stage-specific rules"}</span>${ruleRows
            .map(([kind, label]) => {
              const rows = rules.filter((r) => r.kind === kind);
              return `<div class="row"><span class="name">${label}</span><div class="pills">${
@@ -105,7 +106,7 @@ export class W42StageInspector extends DataElement<StageView> {
                  : `<span class="none">No stage-specific rules</span>`
              }</div></div>`;
            })
-           .join("")}</div><div class="setup-slot"><slot name="setup"></slot></div></div>
+           .join("")}</w42-disclosure></div><div class="setup-slot"><slot name="setup"></slot></div></div>
        </div>`,
     );
     root.querySelectorAll<HTMLElement>("button.out").forEach((b) => b.addEventListener("click", () => this.emit("w42-select", { name: b.dataset.to })));

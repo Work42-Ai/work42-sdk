@@ -189,6 +189,9 @@ describe("workflow graph card (WOR-1118)", () => {
     const el = document.createElement("w42-stage-inspector") as HTMLElement & { data?: unknown };
     el.data = { stage: sorted[0], workflow: { ...wf, stageRules: [{ stage: sorted[0].name, kind: "edit", pattern: "**", action: "block" }] } };
     document.body.append(el);
+    const box = el.shadowRoot!.querySelector("w42-disclosure.toolbox")!;
+    expect(box.hasAttribute("open")).toBe(false);
+    expect(box.querySelector("[slot=summary]")!.textContent).toContain("1 rule");
     const rows = Array.from(el.shadowRoot!.querySelectorAll(".tools .row .name")).map((n) => n.textContent);
     expect(rows).toEqual(["Edit files", "Commands", "MCP tools"]);
     expect(el.shadowRoot!.querySelector(".tp.block")!.textContent).toBe("Block: **");
