@@ -1,0 +1,33 @@
+<!doctype html>
+<!--
+  The plugin page as the Plugin widget (and the app's Plugins page) shows it.
+  `?widget=1&view=sessions` renders one view with no chrome; without `view` it is the full page.
+  Data comes from `window.work42PluginData` (the app injects it) or `?fixture=release-captain` for development:
+  `npm run dev`, then open /plugin-widget.html?fixture=linear42&widget=1&view=skills
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plugin</title>
+    <link rel="stylesheet" href="/src/tokens.css" />
+    <style>
+      body { margin: 0; background: var(--w42-backdrop); }
+      main { max-width: 960px; margin: 0 auto; padding: var(--w42-space-6); }
+      body.widget main { max-width: none; padding: var(--w42-space-4); }
+    </style>
+  </head>
+  <body>
+    <main><w42-plugin-page id="page"></w42-plugin-page></main>
+    <script type="module">
+      import "/src/index.ts";
+      const params = new URLSearchParams(location.search);
+      const page = document.getElementById("page");
+      if (params.get("widget") === "1") document.body.classList.add("widget");
+      if (params.get("view")) page.setAttribute("view", params.get("view"));
+      if (params.get("status")) page.setAttribute("status", params.get("status"));
+      const data = window.work42PluginData ?? (await (await fetch(`/fixtures/${params.get("fixture") ?? "release-captain"}.json`)).json());
+      page.data = data;
+    </script>
+  </body>
+</html>

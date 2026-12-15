@@ -1,0 +1,217 @@
+// PluginPageData: the one JSON shape every plugin page renders.
+//
+// It is produced in two places with the same extractor (PluginPageExtractor in Work42Core):
+//   - at publish time, written into `plugins/{id}/versions/{v}.page` in the catalog;
+//   - in the app, for an installed copy, handed to the page through `window.work42PluginData`.
+// The components never compute layout from a manifest; they only render this.
+
+export interface MediaItem {
+  type: "image" | "video";
+  url: string;
+  alt?: string;
+  caption?: string;
+}
+
+export interface PluginInfo {
+  id: string;
+  name: string;
+  version: string;
+  tagline: string;
+  description: string;
+  readme?: string;
+  /** SF Symbol name for the icon tile when there is no icon image. */
+  icon?: string;
+  /** Tile colour for the icon (any CSS colour string; the publisher chose it, so it is data, not a token). */
+  color?: string;
+  iconURL?: string;
+  media: MediaItem[];
+  repository?: string;
+  keywords: string[];
+  requires: string[];
+  sdkVersion?: string;
+  runtime?: string;
+  /** Human-readable package size, e.g. "14 MB". */
+  size?: string;
+}
+
+export interface Publisher {
+  displayName: string;
+  avatarURL?: string;
+  teamId?: string;
+}
+
+export interface ArgDecl {
+  key: string;
+  label: string;
+  type: string;
+  required: boolean;
+  placeholder?: string;
+  options?: string[];
+}
+
+export interface IntentDecl {
+  id: string;
+  title: string;
+  params: string[];
+}
+
+export interface Stage {
+  name: string;
+  ordinal: number;
+  isInitial: boolean;
+  isTerminal: boolean;
+  entryPrompt: string;
+  /** The entry gate as the JSON string the workflow engine stores. */
+  entryGate?: string;
+  icon?: string;
+  colorLight?: string;
+  colorDark?: string;
+  model?: string;
+  provider?: string;
+}
+
+export interface Transition {
+  from: string;
+  to: string;
+  description: string;
+}
+
+export interface StageRule {
+  stage: string;
+  kind: "execute" | "edit" | "mcp" | string;
+  pattern: string;
+  action: "allow" | "block" | string;
+}
+
+export interface Workflow {
+  slug: string;
+  name: string;
+  description?: string;
+  stages: Stage[];
+  transitions: Transition[];
+  stageRules: StageRule[];
+}
+
+/** A layout split tree: leaves name an item (`chat`, `widget:<id>`, `files`, `terminal`, …). */
+export type LayoutNode =
+  | { leaf: string }
+  | { split: { direction: "horizontal" | "vertical"; fractions: number[]; children: LayoutNode[] } };
+
+export interface LayoutTab {
+  id: string;
+  name: string;
+  openItems: string[];
+  tree: LayoutNode | null;
+}
+
+export interface SessionPart {
+  id: string;
+  name: string;
+  icon?: string;
+  description?: string;
+  args: ArgDecl[];
+  intent?: IntentDecl;
+  layout: LayoutTab[];
+  /** Skill names loaded for the whole session. */
+  sessionSkills: string[];
+  /** MCP ids (into `PluginPageData.mcps`) available to the whole session. */
+  sessionMcps: string[];
+  /** Widget ids (into `PluginPageData.widgets`) the session's layouts use. */
+  widgets: string[];
+  workflow: Workflow | null;
+}
+
+export interface WidgetAction {
+  title: string;
+  style?: string;
+}
+
+export interface WidgetPart {
+  id: string;
+  title: string;
+  description?: string;
+  icon?: string;
+  skills: string[];
+  mcps: string[];
+  media: MediaItem[];
+  actions: WidgetAction[];
+}
+
+export interface SkillPart {
+  name: string;
+  description: string;
+  body: string;
+}
+
+export interface McpTool {
+  name: string;
+  description?: string;
+}
+
+export interface McpPart {
+  id: string;
+  title: string;
+  description: string;
+  kind: "extension" | "url";
+  url?: string;
+  tools: McpTool[];
+}
+
+export interface PermissionDecl {
+  name: string;
+  reason: string;
+  target?: string;
+  access?: string;
+}
+
+export interface FileAccess {
+  path: string;
+  mode: string;
+  reason?: string;
+}
+
+export interface VersionRow {
+  version: string;
+  sdk?: string;
+  date?: string;
+  size?: string;
+  notes?: string;
+}
+
+export interface PluginPageData {
+  plugin: PluginInfo;
+  publisher: Publisher | null;
+  sessions: SessionPart[];
+  widgets: WidgetPart[];
+  skills: SkillPart[];
+  mcps: McpPart[];
+  permissions: PermissionDecl[];
+  fileAccess: FileAccess[];
+  appGroups: string[];
+  versions: VersionRow[];
+}
+
+/** A card on the search home: the part of the page data a plugin card needs. */
+export function cardSummary(data: PluginPageData): {
+  id: string;
+  name: string;
+  publisher: string;
+  tagline: string;
+  icon?: string;
+  color?: string;
+  sessions: { name: string; stages: number }[];
+  sessionCount: number;
+  widgetCount: number;
+} {
+  return {
+    id: data.plugin.id,
+    name: data.plugin.name,
+    publisher: data.publisher?.displayName ?? "",
+    tagline: data.plugin.tagline,
+    icon: data.plugin.icon,
+    color: data.plugin.color,
+    sessions: data.sessions.map((s) => ({ name: s.name, stages: s.workflow?.stages.length ?? 0 })),
+    sessionCount: data.sessions.length,
+    widgetCount: data.widgets.length,
+  };
+}

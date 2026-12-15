@@ -1,0 +1,102 @@
+// Small helpers shared by the plugin page components.
+
+const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
+/** Escapes text for HTML. Every value that comes from plugin data goes through this. */
+export function esc(value: unknown): string {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => entities[c]);
+}
+
+/** `release-captain` -> `Release Captain`. */
+export function titleCase(id: string): string {
+  return id
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+/** An inline symbol; the host serves the glyph PNGs (see W42Symbol.base). */
+export function symbol(name: string | undefined, extra = ""): string {
+  return name ? `<w42-symbol name="${esc(name)}" ${extra}></w42-symbol>` : "";
+}
+
+type Gate = {
+  op?: string;
+  namespace?: string;
+  key?: string;
+  value?: unknown;
+  and?: Gate[];
+  or?: Gate[];
+};
+
+/**
+ * A stage's entry gate in plain words. The workflow engine stores gates as JSON over the session's storage;
+ * the page shows what it means ("Needs release/version") and keeps the raw JSON a click away.
+ */
+export function gateWords(gate: string | undefined): string {
+  if (!gate) return "No conditions: the session can enter this step any time.";
+  let parsed: Gate;
+  try {
+    parsed = JSON.parse(gate) as Gate;
+  } catch {
+    return gate;
+  }
+  return describeGate(parsed);
+}
+
+function describeGate(g: Gate): string {
+  if (g.and) return g.and.map(describeGate).join(" and ");
+  if (g.or) return g.or.map((x) => (x.and ? `(${describeGate(x)})` : describeGate(x))).join(" or ");
+  const where = g.namespace && g.key ? `${g.namespace}/${g.key}` : (g.key ?? "a value");
+  switch (g.op) {
+    case "exists":
+      return `${where} is set`;
+    case "equals":
+      return `${where} equals ${JSON.stringify(g.value)}`;
+    case "notEquals":
+      return `${where} is not ${JSON.stringify(g.value)}`;
+    default:
+      return `${where} ${g.op ?? "matches"}${g.value !== undefined ? " " + JSON.stringify(g.value) : ""}`;
+  }
+}
+
+/** Pretty-prints a stored gate for the "raw" disclosure; falls back to the text itself. */
+export function prettyGate(gate: string | undefined): string {
+  if (!gate) return "";
+  try {
+    return JSON.stringify(JSON.parse(gate), null, 2);
+  } catch {
+    return gate;
+  }
+}
+
+/** Joins a list for a sentence: "a", "a and b", "a, b and c". */
+export function sentenceList(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/** `{ n: 1, one: "session", many: "sessions" }` -> "1 session". */
+export function count(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** The stage colour for the current theme (the publisher chose it, so it is data, not a token). */
+export function stageColor(stage: { colorLight?: string; colorDark?: string }): string | undefined {
+  const root = document.documentElement;
+  const dark = root.classList.contains("dark") || root.getAttribute("data-theme") === "dark";
+  return (dark ? stage.colorDark : stage.colorLight) ?? stage.colorLight ?? stage.colorDark;
+}
+
+/** Parses an element's `data` property from either an object or a JSON string attribute. */
+export function readData<T>(host: HTMLElement, value: T | undefined): T | undefined {
+  if (value) return value;
+  const attr = host.getAttribute("data");
+  if (!attr) return undefined;
+  try {
+    return JSON.parse(attr) as T;
+  } catch {
+    return undefined;
+  }
+}

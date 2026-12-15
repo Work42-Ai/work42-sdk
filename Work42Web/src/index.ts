@@ -8,8 +8,44 @@ import { W42PillButton } from "./components/pill-button";
 import { W42Segmented } from "./components/segmented";
 import { W42Symbol } from "./components/symbol";
 
+import {
+  W42FactsStrip,
+  W42InfoGrid,
+  W42McpCard,
+  W42MediaRail,
+  W42PluginCard,
+  W42PluginHeader,
+  W42Search,
+  W42SkillCard,
+} from "./components/plugin-parts";
+import { W42StageInspector, W42WorkflowGraph } from "./components/workflow";
+import { W42SessionLayout, W42SessionNav, W42SessionSection } from "./components/session";
+import { W42PluginPage, pageViews } from "./components/plugin-page";
+import { W42PluginSearch } from "./components/plugin-search";
+
 export { W42Card, W42Chip, W42Disclosure, W42PillButton, W42Segmented, W42Symbol };
+export {
+  W42FactsStrip,
+  W42InfoGrid,
+  W42McpCard,
+  W42MediaRail,
+  W42PluginCard,
+  W42PluginHeader,
+  W42Search,
+  W42SkillCard,
+  W42StageInspector,
+  W42WorkflowGraph,
+  W42SessionLayout,
+  W42SessionNav,
+  W42SessionSection,
+  W42PluginPage,
+  W42PluginSearch,
+  pageViews,
+};
 export { define, glassCss } from "./define";
+export type * from "./plugin-page-data";
+export { cardSummary } from "./plugin-page-data";
+export { gateWords } from "./util";
 
 /** Every tag this package defines, for hosts and tests that need the list. */
 export const tags = [
@@ -19,6 +55,21 @@ export const tags = [
   "w42-chip",
   "w42-pill-button",
   "w42-card",
+  "w42-plugin-header",
+  "w42-facts-strip",
+  "w42-media-rail",
+  "w42-info-grid",
+  "w42-skill-card",
+  "w42-mcp-card",
+  "w42-plugin-card",
+  "w42-search",
+  "w42-stage-inspector",
+  "w42-workflow-graph",
+  "w42-session-layout",
+  "w42-session-section",
+  "w42-session-nav",
+  "w42-plugin-page",
+  "w42-plugin-search",
 ] as const;
 
 declare global {

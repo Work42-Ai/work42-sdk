@@ -1,0 +1,608 @@
+{
+ "manifest": {
+  "manifest_version": 2,
+  "name": "release-captain",
+  "version": "2.3.0",
+  "description": "Plan, verify and ship app releases with a shared release checklist, build evidence and rollout signals. App Release carries a version through preparation, build, verification, approval and shipment. Hotfix Release checks a focused fix against either a full regression verdict or an approved emergency path. Runs in its own extension process and keeps release artifacts in your chosen folders.",
+  "author": "Northstar Tools Engineering",
+  "sdk_version": "4.0.0",
+  "global_skills": [
+   "release-context"
+  ],
+  "requires": [
+   "github"
+  ],
+  "runtime": "extension",
+  "extension_bundle_id": "com.example.northstar.release-captain.extension",
+  "keywords": [
+   "release",
+   "deployment",
+   "hotfix",
+   "ci",
+   "changelog"
+  ],
+  "file_access": [
+   {
+    "path": "~/.config/release-captain",
+    "mode": "read"
+   },
+   {
+    "path": "~/Library/Application Support/ReleaseCaptain",
+    "mode": "read-write"
+   }
+  ],
+  "app_groups": [
+   "EXAMPLE123.com.example.northstar.release"
+  ],
+  "permissions": [
+   {
+    "name": "run-commands",
+    "reason": "Runs xcodebuild and gh to build the selected app and inspect release checks."
+   },
+   {
+    "name": "screen-recording",
+    "reason": "Captures the release candidate\u2019s smoke-test walkthrough for the release evidence."
+   },
+   {
+    "name": "notifications",
+    "reason": "Notifies you when a build completes or the release is waiting for approval."
+   },
+   {
+    "name": "automation",
+    "target": "com.apple.mail",
+    "reason": "Prepares a release announcement draft in Mail for you to review."
+   },
+   {
+    "name": "files-and-folders",
+    "target": "~/Documents/ReleaseCaptain",
+    "access": "read-write",
+    "reason": "Reads release checklists and saves release notes and verification reports in this folder."
+   }
+  ]
+ },
+ "sessions": [
+  {
+   "icon": "bolt.fill",
+   "accent_hex": "#B45309",
+   "fresh_per_session": true,
+   "shows_in_new_session_menu": true,
+   "enforce_capability_gate": true,
+   "self_archives": false,
+   "list_shape": "task",
+   "archive_source": "release-captain",
+   "shows_in_session_list": true,
+   "start_hook": "git status --short",
+   "folder_source": "worktree",
+   "agent_start": "open",
+   "background": false,
+   "id": "hotfix-release",
+   "name": "Hotfix Release",
+   "workflow": "hotfix-release",
+   "sort_order": 1,
+   "session_skills": [
+    "release-context",
+    "hotfix-triage",
+    "release-verify"
+   ],
+   "session_mcps": [
+    {
+     "id": "hotfix-control",
+     "title": "Hotfix Control",
+     "description": "Read incident context and record hotfix readiness.",
+     "source": "extension"
+    },
+    {
+     "id": "release-health",
+     "title": "Release Health",
+     "description": "Read channel health and crash-free session trends.",
+     "url": "https://release.example.com/mcp/release-health"
+    }
+   ],
+   "widgets": [
+    "chat",
+    "widget:release-board",
+    "widget:build-evidence",
+    "widget:rollout-watch",
+    "widget:github"
+   ],
+   "create_intent": "new-hotfix-release",
+   "args": [
+    {
+     "key": "incident",
+     "label": "Incident reference",
+     "type": "string",
+     "required": true,
+     "storage": "release/incident",
+     "placeholder": "INC-204"
+    },
+    {
+     "key": "version",
+     "label": "Patch version",
+     "type": "string",
+     "required": true,
+     "storage": "release/version",
+     "placeholder": "3.8.1"
+    },
+    {
+     "key": "emergency",
+     "label": "Emergency path requested",
+     "type": "boolean",
+     "required": false,
+     "storage": "release/emergency",
+     "placeholder": "false"
+    }
+   ],
+   "frequency": {
+    "every": "1h",
+    "days": "weekdays",
+    "between": "09:00-17:00",
+    "tz": "America/New_York"
+   },
+   "layout_json": "[{\"id\":\"BC934DF1-11DA-43CB-BC98-2F1596FE8A01\",\"templateId\":\"chat\",\"displayName\":\"Chat\",\"openItems\":[\"chat\",\"widget:release-board\"],\"pinnedItems\":[],\"isPlanView\":false,\"layoutTree\":{\"version\":1,\"root\":{\"split\":{\"direction\":\"horizontal\",\"fractions\":[0.4,0.6],\"children\":[{\"leaf\":{\"_0\":\"chat\"}},{\"leaf\":{\"_0\":\"widget:release-board\"}}]}}}},{\"id\":\"BC934DF1-11DA-43CB-BC98-2F1596FE8A02\",\"templateId\":\"health\",\"displayName\":\"Health\",\"openItems\":[\"widget:rollout-watch\"],\"pinnedItems\":[],\"isPlanView\":false,\"layoutTree\":{\"version\":1,\"root\":{\"leaf\":{\"_0\":\"widget:rollout-watch\"}}}}]"
+  },
+  {
+   "icon": "checklist",
+   "accent_hex": "#B45309",
+   "fresh_per_session": true,
+   "shows_in_new_session_menu": true,
+   "enforce_capability_gate": true,
+   "self_archives": false,
+   "list_shape": "task",
+   "archive_source": "release-captain",
+   "shows_in_session_list": true,
+   "start_hook": "git status --short",
+   "folder_source": "worktree",
+   "agent_start": "open",
+   "background": false,
+   "id": "app-release",
+   "name": "App Release",
+   "workflow": "app-release",
+   "sort_order": 0,
+   "session_skills": [
+    "release-context",
+    "release-plan",
+    "release-verify"
+   ],
+   "session_mcps": [
+    {
+     "id": "release-control",
+     "title": "Release Control",
+     "description": "Read release metadata and manage candidate readiness.",
+     "source": "extension"
+    },
+    {
+     "id": "release-ci",
+     "title": "Release CI",
+     "description": "Read remote builds and their test artifacts.",
+     "url": "https://release.example.com/mcp/release-ci"
+    }
+   ],
+   "widgets": [
+    "chat",
+    "widget:release-board",
+    "widget:build-evidence",
+    "widget:rollout-watch",
+    "widget:release-notes",
+    "widget:github",
+    "files",
+    "terminal"
+   ],
+   "create_intent": "new-app-release",
+   "args": [
+    {
+     "key": "version",
+     "label": "Release version",
+     "type": "string",
+     "required": true,
+     "storage": "release/version",
+     "placeholder": "3.8.0"
+    },
+    {
+     "key": "channel",
+     "label": "Release channel",
+     "type": "enum",
+     "required": true,
+     "storage": "release/channel",
+     "placeholder": "beta",
+     "options": [
+      "beta",
+      "stable"
+     ]
+    },
+    {
+     "key": "announce",
+     "label": "Prepare announcement",
+     "type": "boolean",
+     "required": false,
+     "storage": "release/announce",
+     "placeholder": "true"
+    }
+   ],
+   "frequency": {
+    "daily": "09:00",
+    "days": [
+     "fri"
+    ],
+    "tz": "America/New_York"
+   },
+   "layout_json": "[{\"id\":\"BC934DF1-11DA-43CB-BC98-2F1596FE8B01\",\"templateId\":\"chat\",\"displayName\":\"Chat\",\"openItems\":[\"chat\",\"widget:release-board\"],\"pinnedItems\":[],\"isPlanView\":false,\"layoutTree\":{\"version\":1,\"root\":{\"split\":{\"direction\":\"horizontal\",\"fractions\":[0.33,0.67],\"children\":[{\"leaf\":{\"_0\":\"chat\"}},{\"leaf\":{\"_0\":\"widget:release-board\"}}]}}}},{\"id\":\"BC934DF1-11DA-43CB-BC98-2F1596FE8B02\",\"templateId\":\"plan\",\"displayName\":\"Plan\",\"openItems\":[\"widget:release-notes\",\"widget:release-board\"],\"pinnedItems\":[],\"isPlanView\":true,\"layoutTree\":{\"version\":1,\"root\":{\"split\":{\"direction\":\"horizontal\",\"fractions\":[0.67,0.33],\"children\":[{\"leaf\":{\"_0\":\"widget:release-notes\"}},{\"leaf\":{\"_0\":\"widget:release-board\"}}]}}}},{\"id\":\"BC934DF1-11DA-43CB-BC98-2F1596FE8B03\",\"templateId\":\"review\",\"displayName\":\"Review\",\"openItems\":[\"widget:github\",\"widget:build-evidence\"],\"pinnedItems\":[],\"isPlanView\":false,\"layoutTree\":{\"version\":1,\"root\":{\"split\":{\"direction\":\"horizontal\",\"fractions\":[0.67,0.33],\"children\":[{\"leaf\":{\"_0\":\"widget:github\"}},{\"leaf\":{\"_0\":\"widget:build-evidence\"}}]}}}}]"
+  }
+ ],
+ "workflows": [
+  {
+   "slug": "hotfix-release",
+   "name": "Hotfix release lifecycle",
+   "description": "Triage a patch, verify it and review either full regression evidence or an approved emergency path.",
+   "stages": [
+    {
+     "name": "Triage",
+     "ordinal": 1,
+     "is_initial": true,
+     "is_terminal": false,
+     "entry_prompt": "Load hotfix-triage. Bound the incident, affected version and rollback path. Record the incident reference and owner before starting a patch.",
+     "entry_gate": "{\"namespace\":\"release\",\"key\":\"incident\",\"op\":\"exists\"}",
+     "icon": "circle",
+     "color_light": "#0284C7",
+     "color_dark": "#66C8FF",
+     "model": "opus[1m]",
+     "provider": "claude"
+    },
+    {
+     "name": "Patch",
+     "ordinal": 2,
+     "is_initial": false,
+     "is_terminal": false,
+     "entry_prompt": "Load release-verify. Build the smallest approved fix and record its exact commit. Run smoke checks and the available regression suite.",
+     "entry_gate": "{\"namespace\":\"release\",\"key\":\"scope_approved_at\",\"op\":\"exists\"}",
+     "icon": "play.circle.fill",
+     "color_light": "#6D28D9",
+     "color_dark": "#9D6BFF",
+     "model": "sonnet",
+     "provider": "claude"
+    },
+    {
+     "name": "Review",
+     "ordinal": 3,
+     "is_initial": false,
+     "is_terminal": false,
+     "entry_prompt": "Review the evidence. Either a full regression pass or a smoke pass plus explicit emergency approval is required. Present the candidate to the release owner; never infer final approval.",
+     "entry_gate": "{\"or\":[{\"namespace\":\"release\",\"key\":\"regression\",\"op\":\"equals\",\"value\":\"PASS\"},{\"and\":[{\"namespace\":\"release\",\"key\":\"smoke\",\"op\":\"equals\",\"value\":\"PASS\"},{\"namespace\":\"release\",\"key\":\"emergency_approved_at\",\"op\":\"exists\"}]}]}",
+     "icon": "testtube.2",
+     "color_light": "#B45309",
+     "color_dark": "#FFC766",
+     "model": "sonnet",
+     "provider": "claude"
+    },
+    {
+     "name": "Resolved",
+     "ordinal": 4,
+     "is_initial": false,
+     "is_terminal": true,
+     "entry_prompt": "Confirm the patched version is published and the incident is resolved. Save the rollout evidence and final release notes.",
+     "entry_gate": "{\"and\":[{\"namespace\":\"release\",\"key\":\"owner_approved_at\",\"op\":\"exists\"},{\"namespace\":\"release\",\"key\":\"published_at\",\"op\":\"exists\"}]}",
+     "icon": "checkmark.circle.fill",
+     "color_light": "#C2410C",
+     "color_dark": "#FFA060",
+     "model": "opus[1m]",
+     "provider": "claude"
+    }
+   ],
+   "transitions": [
+    {
+     "from": "Triage",
+     "to": "Patch",
+     "description": "The impact and patch scope have been approved."
+    },
+    {
+     "from": "Patch",
+     "to": "Review",
+     "description": "A full regression pass or the approved emergency verification path is ready."
+    },
+    {
+     "from": "Review",
+     "to": "Resolved",
+     "description": "The release owner approved the candidate and the patch is published."
+    },
+    {
+     "from": "Review",
+     "to": "Patch",
+     "description": "The candidate needs a fix or additional verification."
+    },
+    {
+     "from": "Patch",
+     "to": "Triage",
+     "description": "The incident is broader than the approved scope."
+    }
+   ],
+   "stage_rules": [
+    {
+     "stage": "Triage",
+     "kind": "execute",
+     "pattern": "git status",
+     "action": "allow"
+    },
+    {
+     "stage": "Triage",
+     "kind": "edit",
+     "pattern": "**",
+     "action": "block"
+    },
+    {
+     "stage": "Patch",
+     "kind": "execute",
+     "pattern": "xcodebuild",
+     "action": "allow"
+    },
+    {
+     "stage": "Resolved",
+     "kind": "mcp",
+     "pattern": "mcp__release-control__publish",
+     "action": "block"
+    }
+   ]
+  },
+  {
+   "slug": "app-release",
+   "name": "App release lifecycle",
+   "description": "Prepare, build, verify, approve and ship a version, with explicit paths back for failed checks.",
+   "stages": [
+    {
+     "name": "Prepare",
+     "ordinal": 1,
+     "is_initial": true,
+     "is_terminal": false,
+     "entry_prompt": "Load release-plan. Review version and channel, compare changes since the previous tag, and write the release checklist and rollback plan.",
+     "entry_gate": "{\"namespace\":\"release\",\"key\":\"version\",\"op\":\"exists\"}",
+     "icon": "circle",
+     "color_light": "#0284C7",
+     "color_dark": "#66C8FF",
+     "model": "opus[1m]",
+     "provider": "claude"
+    },
+    {
+     "name": "Build",
+     "ordinal": 2,
+     "is_initial": false,
+     "is_terminal": false,
+     "entry_prompt": "Build the approved release scope. Record the exact commit, build identifier and signing result. Return to Prepare if the scope changes.",
+     "entry_gate": "{\"namespace\":\"release\",\"key\":\"approved_at\",\"op\":\"exists\"}",
+     "icon": "play.circle.fill",
+     "color_light": "#6D28D9",
+     "color_dark": "#9D6BFF",
+     "model": "sonnet",
+     "provider": "claude"
+    },
+    {
+     "name": "Verify",
+     "ordinal": 3,
+     "is_initial": false,
+     "is_terminal": false,
+     "entry_prompt": "Load release-verify. Run the acceptance and smoke checks on the candidate. Capture evidence and record a PASS or FAIL verdict.",
+     "entry_gate": "{\"namespace\":\"release\",\"key\":\"build_id\",\"op\":\"exists\"}",
+     "icon": "testtube.2",
+     "color_light": "#B45309",
+     "color_dark": "#FFC766",
+     "model": "sonnet",
+     "provider": "claude"
+    },
+    {
+     "name": "Approve",
+     "ordinal": 4,
+     "is_initial": false,
+     "is_terminal": false,
+     "entry_prompt": "Present release notes, test evidence and rollback instructions to the release owner. Wait for explicit approval of this exact candidate.",
+     "entry_gate": "{\"namespace\":\"release\",\"key\":\"verdict\",\"op\":\"equals\",\"value\":\"PASS\"}",
+     "icon": "eye",
+     "color_light": "#C2410C",
+     "color_dark": "#FFA060",
+     "model": "opus[1m]",
+     "provider": "claude"
+    },
+    {
+     "name": "Shipped",
+     "ordinal": 5,
+     "is_initial": false,
+     "is_terminal": true,
+     "entry_prompt": "Confirm publication, save the release receipt and link the rollout dashboard. Summarize the delivered version and remaining monitoring work.",
+     "entry_gate": "{\"and\":[{\"namespace\":\"release\",\"key\":\"owner_approved_at\",\"op\":\"exists\"},{\"namespace\":\"release\",\"key\":\"published_at\",\"op\":\"exists\"}]}",
+     "icon": "checkmark.circle.fill",
+     "color_light": "#15803D",
+     "color_dark": "#4CDB73",
+     "model": "opus[1m]",
+     "provider": "claude"
+    }
+   ],
+   "transitions": [
+    {
+     "from": "Prepare",
+     "to": "Build",
+     "description": "The release owner approved the scope and rollback plan."
+    },
+    {
+     "from": "Build",
+     "to": "Verify",
+     "description": "The signed candidate is built and its build ID is recorded."
+    },
+    {
+     "from": "Verify",
+     "to": "Approve",
+     "description": "All required checks passed for this candidate."
+    },
+    {
+     "from": "Approve",
+     "to": "Shipped",
+     "description": "The owner approved the candidate and publication is confirmed."
+    },
+    {
+     "from": "Build",
+     "to": "Prepare",
+     "description": "The candidate needs a scope change."
+    },
+    {
+     "from": "Verify",
+     "to": "Build",
+     "description": "A check failed; rebuild the corrected candidate."
+    },
+    {
+     "from": "Approve",
+     "to": "Prepare",
+     "description": "The release owner requested a change to scope or notes."
+    }
+   ],
+   "stage_rules": [
+    {
+     "stage": "Prepare",
+     "kind": "execute",
+     "pattern": "git status",
+     "action": "allow"
+    },
+    {
+     "stage": "Prepare",
+     "kind": "edit",
+     "pattern": "**",
+     "action": "block"
+    },
+    {
+     "stage": "Build",
+     "kind": "execute",
+     "pattern": "xcodebuild",
+     "action": "allow"
+    },
+    {
+     "stage": "Shipped",
+     "kind": "mcp",
+     "pattern": "mcp__release-control__publish",
+     "action": "block"
+    }
+   ]
+  }
+ ],
+ "widgets": [
+  {
+   "id": "release-board",
+   "title": "Release Board",
+   "description": "Scope, owners and approval evidence for the current release candidate.",
+   "skills": [
+    "release-board"
+   ],
+   "mcps": [
+    {
+     "id": "release-board-api",
+     "title": "Release Board",
+     "description": "Read and update checklist items and approval evidence.",
+     "source": "extension"
+    }
+   ],
+   "media": [
+    {
+     "type": "image",
+     "url": "assets/release-board-preview.png",
+     "alt": "Release Board in a release workspace",
+     "caption": "Every owner. Every approval. One checklist."
+    }
+   ],
+   "icon": "checklist"
+  },
+  {
+   "id": "build-evidence",
+   "title": "Build Evidence",
+   "description": "Build logs, test verdicts and recordings tied to the selected commit.",
+   "skills": [
+    "build-evidence"
+   ],
+   "mcps": [
+    {
+     "id": "build-evidence-api",
+     "title": "Build Evidence",
+     "description": "Read build status and attach verification artifacts.",
+     "source": "extension"
+    }
+   ],
+   "media": [
+    {
+     "type": "image",
+     "url": "assets/build-evidence-preview.png",
+     "alt": "Build Evidence in a release workspace",
+     "caption": "The evidence behind a confident release."
+    }
+   ],
+   "icon": "hammer"
+  },
+  {
+   "id": "rollout-watch",
+   "title": "Rollout Watch",
+   "description": "Compare the rollout with its baseline before expanding the release.",
+   "skills": [
+    "rollout-watch"
+   ],
+   "mcps": [
+    {
+     "id": "release-health",
+     "title": "Release Health",
+     "description": "Read channel health and crash-free session trends.",
+     "url": "https://release.example.com/mcp/release-health"
+    }
+   ],
+   "media": [
+    {
+     "type": "video",
+     "url": "assets/rollout-watch-preview.mp4",
+     "alt": "Rollout Watch in a release workspace",
+     "caption": "Watch the rollout, as it happens."
+    }
+   ],
+   "icon": "chart.line.uptrend.xyaxis"
+  },
+  {
+   "id": "release-notes",
+   "title": "Release Notes",
+   "description": "A readable release announcement beside the conversation. This viewer adds no agent capabilities.",
+   "skills": [],
+   "mcps": [],
+   "media": [
+    {
+     "type": "image",
+     "url": "assets/release-notes-preview.png",
+     "alt": "Release Notes in a release workspace",
+     "caption": "A release worth reading about."
+    }
+   ],
+   "icon": "doc.text"
+  }
+ ],
+ "skills": {
+  "skills/release-context/SKILL.md": "---\nname: release-context\ndescription: Read the release context and identify the version, repository and rollout owner.\n---\n\n# Release context\nRead the session\u2019s release arguments and current stage. Confirm the repository, version and release owner. Keep build evidence tied to a commit SHA.\n\n## Working agreement\n- Distinguish observed results from planned checks.\n- Never treat an unset approval signal as approval.\n- Record release artifacts in the selected release folder.\n",
+  "skills/release-plan/SKILL.md": "---\nname: release-plan\ndescription: Prepare scope, acceptance checks and a rollback plan.\n---\n\n# Plan the release\nCompare the candidate against the previous tag. Write the user-visible changes and the rollback command. Ask the release owner to confirm scope.\n\n## Output\nSave the checklist in the Release Board. Record `release/approved_at` only after explicit approval. Any scope change invalidates that approval.\n",
+  "skills/release-verify/SKILL.md": "---\nname: release-verify\ndescription: Build the candidate and capture test evidence.\n---\n\n# Verify a candidate\nUse the exact candidate commit. Run the project\u2019s build and smoke checks. Record the build identifier, test verdict and evidence links.\n\n## Failure\nReturn to Build when a check fails. Keep the failing evidence. Never replace a failed verdict with an assumed pass.\n",
+  "skills/hotfix-triage/SKILL.md": "---\nname: hotfix-triage\ndescription: Bound an incident and choose a safe verification path.\n---\n\n# Triage a hotfix\nIdentify the affected version and the smallest corrective change. Document rollback and customer impact.\n\n## Emergency path\nA smoke-test pass and an explicit emergency approval can satisfy the alternate review gate. They do not waive the release owner\u2019s final approval.\n",
+  "skills/release-board/SKILL.md": "---\nname: release-board\ndescription: Maintain release checklist and owner approval signals.\n---\n\n# Release Board\nRead the candidate and checklist before updating any item. Link each completed item to evidence. Show the release owner the current revision before requesting approval.\n",
+  "skills/build-evidence/SKILL.md": "---\nname: build-evidence\ndescription: Inspect build logs and attach smoke-test evidence.\n---\n\n# Build Evidence\nLoad the build for the selected commit. Present failures first, then successful checks. Attach a recording only when capture was requested. Keep build identifiers with every verdict.\n",
+  "skills/rollout-watch/SKILL.md": "---\nname: rollout-watch\ndescription: Inspect rollout health and compare it with the baseline.\n---\n\n# Rollout Watch\nRead the release channel and baseline. Compare crash-free sessions and error rates. If the agreed threshold is exceeded, recommend pausing the rollout and link the evidence. Do not infer approval to roll back.\n"
+ },
+ "intents": [
+  {
+   "id": "new-hotfix-release",
+   "title": "New Hotfix Release",
+   "type_id": "hotfix-release",
+   "params": [
+    "incident",
+    "version",
+    "emergency"
+   ],
+   "button": true
+  },
+  {
+   "id": "new-app-release",
+   "title": "New App Release",
+   "type_id": "app-release",
+   "params": [
+    "version",
+    "channel",
+    "announce"
+   ],
+   "button": true
+  }
+ ],
+ "description": "Plan, verify and ship app releases with a shared release checklist, build evidence and rollout signals. App Release carries a version through preparation, build, verification, approval and shipment. Hotfix Release checks a focused fix against either a full regression verdict or an approved emergency path. Runs in its own extension process and keeps release artifacts in your chosen folders.",
+ "permission": "Runs xcodebuild and gh to build the selected app and inspect release checks."
+}
