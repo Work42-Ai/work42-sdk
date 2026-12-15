@@ -33,7 +33,7 @@ export class W42PluginHeader extends DataElement<PluginPageData> {
        ${headingCss} ${tileCss}
        header { display: flex; gap: var(--w42-space-5); align-items: center; }
        .body { flex: 1; min-width: 0; }
-       h1 { margin: 0; font-size: var(--w42-font-size-display); letter-spacing: var(--w42-letter-spacing-display); color: var(--w42-text-primary); }
+       h1 { margin: 0; font-weight: var(--w42-weight-display); font-size: var(--w42-font-size-display); letter-spacing: var(--w42-letter-spacing-display); color: var(--w42-text-primary); }
        .tag { margin-top: var(--w42-space-1); font-size: var(--w42-font-size-body); color: var(--w42-text-secondary); }
        .by { margin-top: var(--w42-space-2); display: flex; gap: var(--w42-space-2); align-items: center; }
        .actions { display: flex; gap: var(--w42-space-2); align-items: center; }`,
@@ -65,7 +65,7 @@ export class W42FactsStrip extends DataElement<PluginPageData> {
                 background: var(--w42-card-bg); }
        .fact { flex: 1 1 110px; padding: var(--w42-card-pad-y) var(--w42-card-pad-x); }
        .fact + .fact { border-left: 1px solid var(--w42-separator); }
-       .v { font-size: var(--w42-font-size-heading); font-weight: 650; color: var(--w42-text-primary); }`,
+       .v { font-size: var(--w42-font-size-heading); font-weight: var(--w42-weight-heading); color: var(--w42-text-primary); }`,
       `<div class="strip">${facts.map(([v, l]) => `<div class="fact"><div class="v">${esc(v)}</div><div class="meta">${esc(l)}</div></div>`).join("")}</div>`,
     );
   }

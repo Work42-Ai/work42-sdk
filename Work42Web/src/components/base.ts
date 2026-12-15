@@ -38,12 +38,12 @@ export abstract class DataElement<T> extends HTMLElement {
 /** Shared by every card-like panel: the section heading style. */
 export const headingCss = `
   h2 { margin: 0 0 var(--w42-space-3); font-size: var(--w42-font-size-heading); letter-spacing: var(--w42-letter-spacing-display);
-       color: var(--w42-text-primary); font-weight: 650; }
-  h3 { margin: 0; font-size: var(--w42-font-size-title); color: var(--w42-text-primary); font-weight: 600; }
+       color: var(--w42-text-primary); font-weight: var(--w42-weight-heading); }
+  h3 { margin: 0; font-size: var(--w42-font-size-title); color: var(--w42-text-primary); font-weight: var(--w42-weight-title); }
   p { margin: 0; }
   .muted { color: var(--w42-text-secondary); }
   .meta { color: var(--w42-text-tertiary); font-size: var(--w42-font-size-meta); }
-  .label { text-transform: uppercase; letter-spacing: var(--w42-letter-spacing-label); font-size: var(--w42-font-size-label);
-           color: var(--w42-text-tertiary); font-weight: 600; }
+  .label { font-family: var(--w42-label-font); text-transform: var(--w42-label-transform); letter-spacing: var(--w42-letter-spacing-label); font-size: var(--w42-font-size-label);
+           color: var(--w42-text-tertiary); font-weight: var(--w42-label-weight); }
   .mono { font-family: var(--w42-font-mono); }
 `;

@@ -38,15 +38,15 @@ export class W42PluginSearch extends DataElement<PluginPageData[]> {
       `:host { display: block; color: var(--w42-text-primary); font-family: var(--w42-font-sans); }
        ${headingCss}
        .hero { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--w42-space-4);
-               min-height: 260px; padding: var(--w42-space-8) var(--w42-space-6); border-radius: var(--_hero-radius, var(--w42-radius-window)); overflow: hidden;
+               min-height: var(--_hero-min, 260px); padding: var(--w42-space-8) var(--_hero-inline, var(--w42-space-6)); border-radius: var(--_hero-radius, var(--w42-radius-window)); overflow: hidden;
                background: var(--w42-elevated) ${photo ? `url("${esc(photo)}") center / cover` : ""}; }
        .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-                      background: linear-gradient(to top, color-mix(in srgb, var(--w42-backdrop) 82%, transparent), transparent 85%), var(--w42-glass-tint); }
+                      background: var(--w42-hero-scrim), var(--w42-glass-tint); }
        .hero > * { position: relative; z-index: 1; }
-       h1 { margin: 0; font-size: var(--w42-font-size-display); letter-spacing: var(--w42-letter-spacing-display); color: var(--w42-text-primary); }
+       h1 { margin: 0; font-weight: var(--w42-weight-display); font-size: var(--w42-font-size-display); letter-spacing: var(--w42-letter-spacing-display); color: var(--w42-hero-fg); }
        .search { max-width: 520px; }
        .corner { position: absolute; top: var(--w42-space-4); right: var(--w42-space-4); z-index: 2; }
-       .grid { padding: 0 var(--_pad, 0); margin-top: var(--w42-space-6); display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--w42-space-3); }
+       .grid { padding: 0 var(--_inline, var(--_pad, 0)); margin-top: var(--w42-space-6); display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--w42-space-3); }
        .empty { margin-top: var(--w42-space-6); color: var(--w42-text-secondary); }`,
       `<div class="hero">${hint ? `<w42-pill-button class="corner" variant="glass" title="${esc(hint)}" aria-label="Install from Git or folder">${symbol("square.and.arrow.down") || "Install…"}</w42-pill-button>` : ""}<h1>${esc(headline)}</h1><w42-search class="search"></w42-search></div>
        <div class="grid" role="list"></div><p class="empty" hidden>No plugins match that search.</p>`,

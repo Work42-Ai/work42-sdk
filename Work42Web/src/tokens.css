@@ -54,6 +54,16 @@
   --w42-font-size-small: 12px;
   --w42-font-size-meta: 11px;
   --w42-font-size-label: 10px;
+  /* Weights and the label style are tokens too: the app is semibold with uppercase labels, the website is light with mono labels. */
+  --w42-weight-display: 700;
+  --w42-weight-heading: 650;
+  --w42-weight-title: 600;
+  --w42-label-font: var(--w42-font-sans);
+  --w42-label-transform: uppercase;
+  --w42-label-weight: 600;
+  /* The photo hero: text colour on the photo and the scrim over it. */
+  --w42-hero-fg: var(--w42-text-primary);
+  --w42-hero-scrim: linear-gradient(to top, color-mix(in srgb, var(--w42-backdrop) 82%, transparent), transparent 85%);
   --w42-letter-spacing-display: -0.03em;
   --w42-letter-spacing-label: 0.08em;
   --w42-line-height-body: 1.45;
