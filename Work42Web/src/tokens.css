@@ -92,6 +92,19 @@
   --w42-card-bg: var(--w42-surface);
   --w42-card-border: var(--w42-separator);
 
+  /* Marketplace listing: the plugin cards of the home grid and the empty state */
+  --w42-listing-radius: 16px;
+  --w42-listing-pad: 24px;
+  --w42-listing-gap: 24px;
+  --w42-listing-min-height: 304px;
+  --w42-listing-column: 1120px;
+  --w42-listing-lift: 3px;
+  --w42-listing-hover-border: color-mix(in srgb, var(--w42-accent) 45%, var(--w42-separator));
+  --w42-listing-hover-shadow: 0 12px 24px #342a2209;
+  --w42-listing-meta-size: 10px;
+  --w42-listing-tile: 56px;
+  --w42-listing-tile-shadow: inset 0 1px 1px #ffffff70, 0 4px 8px #0000000a;
+
   /* Controls */
   --w42-pill-height: 32px;
   --w42-pill-radius: var(--w42-radius-pill);

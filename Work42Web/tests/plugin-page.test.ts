@@ -144,14 +144,18 @@ describe("hosts without SF Symbols", () => {
 
 describe("searchPlugins", () => {
   const all = fixtures.map(([, d]) => d);
-  it("matches every word as the start of a term, across names, publishers, sessions and widgets", () => {
+  it("matches every term anywhere in names, publishers, sessions, stages and widgets", () => {
     expect(searchPlugins("", all).length).toBe(2);
     expect(searchPlugins("rel capt", all).map((p) => p.plugin.id)).toEqual(["release-captain"]);
     expect(searchPlugins("northstar", all).map((p) => p.plugin.id)).toEqual(["release-captain"]);
     const sessionName = all[1].sessions[0].name.split(/\s+/)[0].slice(0, 4);
     expect(searchPlugins(sessionName, all).map((p) => p.plugin.id)).toContain("linear42");
-    // Prefixes only: a word from the middle of a term does not match.
-    expect(searchPlugins("aptain", all)).toEqual([]);
+    // Anywhere in the text, not only at the start of a word.
+    expect(searchPlugins("aptain", all).map((p) => p.plugin.id)).toEqual(["release-captain"]);
+    // A stage name finds its plugin, and a term that is nowhere finds nothing.
+    const stage = all[0].sessions.find((s) => s.workflow)!.workflow!.stages[0].name;
+    expect(searchPlugins(stage, all).map((p) => p.plugin.id)).toContain("release-captain");
+    expect(searchPlugins("release zzzz", all)).toEqual([]);
   });
 });
 
@@ -185,8 +189,58 @@ describe("plugin search", () => {
     expect(text(card)).toContain("Installed");
     let opened = "";
     el.addEventListener("w42-open", (e) => (opened = (e as CustomEvent<{ id: string }>).detail.id));
-    card.shadowRoot!.querySelector<HTMLElement>("a")!.click();
+    card.shadowRoot!.querySelector<HTMLElement>(".card")!.click();
     expect(opened).toBe("linear42");
+  });
+
+  it("counts the results, words the empty state with the query and clears the search from it", () => {
+    const el = search();
+    const root = el.shadowRoot!;
+    const input = root.querySelector("w42-search")!.shadowRoot!.querySelector("input")!;
+    expect(root.querySelector(".count")!.textContent).toBe("2 plugins");
+    expect(root.querySelector(".results-heading")!.textContent).toContain("Made for your way of working");
+    input.value = "release";
+    input.dispatchEvent(new Event("input"));
+    expect(root.querySelector(".count")!.textContent).toBe("1 plugin found");
+    input.value = "zzzz";
+    input.dispatchEvent(new Event("input"));
+    expect(root.querySelector(".empty h2")!.textContent).toBe("No plugins match 'zzzz'");
+    root.querySelector<HTMLButtonElement>(".empty button")!.click();
+    expect(input.value).toBe("");
+    expect(root.querySelectorAll("w42-plugin-card").length).toBe(2);
+  });
+
+  it("draws a card as the design does: one stage strip per session, counts, and Get apart from opening", () => {
+    const el = search();
+    const card = el.shadowRoot!.querySelector("w42-plugin-card")!;
+    const root = card.shadowRoot!;
+    const d = fixtures[0][1];
+    expect(root.querySelectorAll(".workflow").length).toBe(d.sessions.length);
+    const withStages = d.sessions.find((s) => s.workflow)!;
+    expect(root.querySelectorAll(".strip")[0].querySelectorAll("i").length).toBe(withStages.workflow!.stages.length);
+    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    expect(root.querySelector(".counts")!.textContent).toBe(`${plural(d.sessions.length, "session")} · ${plural(d.widgets.length, "widget")}`);
+    const seen: string[] = [];
+    el.addEventListener("w42-open", () => seen.push("open"));
+    el.addEventListener("w42-get", (e) => seen.push(`get:${(e as CustomEvent<{ id: string }>).detail.id}`));
+    root.querySelector<HTMLElement>(".get")!.click();
+    expect(seen).toEqual([`get:${d.plugin.id}`]);
+  });
+
+  it("lets the host draw the banner and drive the query (headless)", () => {
+    document.body.innerHTML = "";
+    const el = document.createElement("w42-plugin-search") as W42PluginSearch;
+    el.setAttribute("headless", "");
+    el.setAttribute("query", "release");
+    el.data = fixtures.map(([, d]) => d);
+    document.body.append(el);
+    expect(el.shadowRoot!.querySelector(".hero")).toBeNull();
+    expect(el.shadowRoot!.querySelectorAll("w42-plugin-card").length).toBe(1);
+    let cleared = 0;
+    el.addEventListener("w42-clear", () => cleared++);
+    el.setAttribute("query", "zzzz");
+    el.shadowRoot!.querySelector<HTMLButtonElement>(".empty button")!.click();
+    expect(cleared).toBe(1);
   });
 
   it("shows the install-from-Git icon with its CLI tooltip only when given a hint", () => {

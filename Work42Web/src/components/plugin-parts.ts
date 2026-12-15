@@ -202,33 +202,74 @@ export class W42PluginCard extends DataElement<PluginPageData> {
     if (!d) return;
     const c = cardSummary(d);
     const status = this.getAttribute("status");
+    const statusChip: Record<string, string> = {
+      installed: `<w42-chip tone="success">Installed</w42-chip>`,
+      update: `<w42-chip tone="accent">Update available</w42-chip>`,
+      builtin: `<w42-chip>Built-in</w42-chip>`,
+      local: `<w42-chip>Local</w42-chip>`,
+      private: `<w42-chip tone="warning">Private</w42-chip>`,
+    };
+    const summary = d.plugin.description || d.plugin.tagline;
+    const rows = d.sessions
+      .map((s) => {
+        const names = (s.workflow?.stages ?? []).slice().sort((a, b) => a.ordinal - b.ordinal).map((st) => st.name);
+        const strip = names.length
+          ? `<span class="strip" aria-label="${esc(names.join(" → "))}" title="${esc(names.join(" → "))}">${names.map(() => "<i></i>").join("")}</span>`
+          : "";
+        return `<div class="workflow"><span>${esc(s.name)}</span>${strip}</div>`;
+      })
+      .join("");
     const root = render(
       this,
       `:host { display: block; }
-       ${headingCss} ${tileCss}
-       .row { display: flex; gap: var(--w42-space-3); align-items: flex-start; --_size: 48px; }
-       .body { flex: 1; min-width: 0; }
-       .tag { margin-top: var(--w42-space-1); color: var(--w42-text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-       .foot { margin-top: var(--w42-space-3); display: flex; gap: var(--w42-space-2); align-items: center; flex-wrap: wrap; }
-       a { all: unset; cursor: pointer; display: block; height: 100%; }
-       a:focus-visible { outline: 2px solid var(--w42-focus-ring); border-radius: var(--w42-card-radius); }`,
-      `<a role="link" tabindex="0" aria-label="${esc(c.name)}"><w42-card interactive>
-         <div class="row">${tile(d.plugin, 48)}<div class="body"><h3>${esc(c.name)}</h3><p class="meta">${esc(c.publisher)}</p>
-           <p class="tag">${esc(c.tagline)}</p></div></div>
-         <div class="foot">
-           ${c.sessionCount ? `<w42-chip>${esc(count(c.sessionCount, "session type"))}</w42-chip>` : ""}
-           ${c.widgetCount ? `<w42-chip>${esc(count(c.widgetCount, "widget"))}</w42-chip>` : ""}
-           ${status === "installed" ? `<w42-chip tone="success">Installed</w42-chip>` : ""}
-           ${status === "update" ? `<w42-chip tone="accent">Update available</w42-chip>` : ""}
-           ${status === "builtin" ? `<w42-chip>Built-in</w42-chip>` : ""}
-           ${status === "local" ? `<w42-chip>Local</w42-chip>` : ""}
-           ${status === "private" ? `<w42-chip tone="warning">Private</w42-chip>` : ""}
-         </div></w42-card></a>`,
+       ${tileCss}
+       .card { display: flex; flex-direction: column; box-sizing: border-box; height: 100%; min-width: 0; min-height: var(--w42-listing-min-height); padding: var(--w42-listing-pad);
+               background: var(--w42-card-bg); border: 1px solid var(--w42-separator); border-radius: var(--w42-listing-radius); cursor: pointer; color: var(--w42-text-primary);
+               font-family: var(--w42-font-sans); --_c: ${esc(d.plugin.color ?? "var(--w42-accent)")};
+               transition: transform 180ms, box-shadow 180ms, border-color 180ms; }
+       .card:hover { border-color: var(--w42-listing-hover-border); transform: translateY(calc(var(--w42-listing-lift) * -1)); box-shadow: var(--w42-listing-hover-shadow); }
+       .card:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
+       .heading { display: flex; align-items: center; gap: var(--w42-space-4); }
+       .heading .tile { --_size: var(--w42-listing-tile); border-radius: calc(var(--w42-listing-tile) / 4); box-shadow: var(--w42-listing-tile-shadow);
+                        font-family: var(--w42-font-mono); font-size: calc(var(--w42-listing-tile) / 2); }
+       h3 { margin: 0; font-size: var(--w42-font-size-title); line-height: 1.25; letter-spacing: -0.025em; font-weight: var(--w42-weight-title); color: var(--w42-text-primary); }
+       .publisher { margin: var(--w42-space-1) 0 0; font-size: var(--w42-font-size-small); color: var(--w42-text-secondary); }
+       .summary { margin: var(--w42-space-6) 0; min-height: 42px; font-size: 13px; line-height: 1.6; color: var(--w42-text-secondary); }
+       .workflows { margin-top: auto; display: flex; flex-direction: column; gap: var(--w42-space-3); }
+       .workflow { display: flex; align-items: center; justify-content: space-between; gap: var(--w42-space-2); font-size: var(--w42-font-size-small); }
+       .strip { display: flex; flex: none; gap: 3px; }
+       .strip i { display: block; width: 15px; height: 5px; border-radius: 3px; background: var(--_c); opacity: 0.55; }
+       .strip i:last-child { opacity: 1; }
+       .bottom { display: flex; align-items: center; justify-content: space-between; gap: var(--w42-space-2); margin-top: var(--w42-space-6); padding-top: var(--w42-space-4); border-top: 1px solid var(--w42-separator); }
+       .counts { font-family: var(--w42-font-mono); font-size: var(--w42-listing-meta-size); color: var(--w42-text-tertiary); }
+       .heading .tile .initial { font-weight: 400; }
+       .end { display: flex; align-items: center; gap: var(--w42-space-2); }
+       .get { border: 0; border-radius: var(--w42-pill-radius); padding: 6px 22px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+              background: color-mix(in srgb, var(--w42-accent) 13%, transparent); color: var(--w42-accent-fg); }
+       .get:hover { background: color-mix(in srgb, var(--w42-accent) 24%, transparent); }
+       .get:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
+       @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
+       @media (max-width: 480px) { .card { min-height: 288px; } }`,
+      `<article class="card" role="link" tabindex="0" aria-label="View ${esc(c.name)}">
+         <div class="heading">${tile(d.plugin, 56)}<div><h3>${esc(c.name)}</h3><p class="publisher">${esc(c.publisher)}</p></div></div>
+         <p class="summary">${esc(summary)}</p>
+         <div class="workflows">${rows}</div>
+         <div class="bottom"><span class="counts">${esc(count(c.sessionCount, "session"))} · ${esc(count(c.widgetCount, "widget"))}</span>
+           <span class="end">${status ? (statusChip[status] ?? "") : ""}<button class="get" type="button" aria-label="Get ${esc(c.name)}">Get</button></span></div>
+       </article>`,
     );
     const open = () => this.emit("w42-open", { id: c.id });
-    const a = root.querySelector("a")!;
-    a.addEventListener("click", open);
-    a.addEventListener("keydown", (e) => {
+    const card = root.querySelector<HTMLElement>(".card")!;
+    card.addEventListener("click", (e) => {
+      // Get is its own action; the rest of the card opens the plugin.
+      if ((e.target as HTMLElement).closest(".get")) {
+        this.emit("w42-get", { id: c.id });
+        return;
+      }
+      open();
+    });
+    card.addEventListener("keydown", (e) => {
+      if (e.target !== card) return;
       if ((e as KeyboardEvent).key === "Enter" || (e as KeyboardEvent).key === " ") {
         e.preventDefault();
         open();
@@ -239,6 +280,19 @@ export class W42PluginCard extends DataElement<PluginPageData> {
 
 /** `<w42-search placeholder="…">`: the search field. Fires `w42-search` with `{ query }` as you type. */
 export class W42Search extends HTMLElement {
+  /** Empties the field and tells the host, as if the person had cleared it. */
+  clear(): void {
+    const input = this.shadowRoot?.querySelector("input");
+    if (!input) return;
+    input.value = "";
+    input.dispatchEvent(new Event("input"));
+  }
+
+  /** Puts the cursor in the field. */
+  focus(): void {
+    this.shadowRoot?.querySelector("input")?.focus();
+  }
+
   connectedCallback(): void {
     const root = render(
       this,
