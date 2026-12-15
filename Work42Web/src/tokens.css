@@ -1,0 +1,141 @@
+/*
+ * Work42 design tokens (`--w42-*`).
+ *
+ * The names match the ones the Work42 app resolves from its theme (DT.* in Work42UI) and the ones every
+ * artifact page receives, so a host can hand its current theme to these components by setting the same
+ * custom properties on :root. The values below are the website's own default theme (paper and copper);
+ * the Work42 app overrides them on load and whenever its theme changes.
+ *
+ * Components never use a literal colour, size or radius, and never carry a per-site fallback: everything
+ * comes from this file or from the host.
+ */
+
+:root {
+  /* Surfaces */
+  --w42-backdrop: #faf9f6;
+  --w42-surface: #ffffff;
+  --w42-elevated: #f0ede8;
+
+  /* Text */
+  --w42-text-primary: #242424;
+  --w42-text-secondary: #767370;
+  --w42-text-tertiary: #929292;
+
+  /* Accent */
+  --w42-accent: #bd7641;
+  --w42-accent-fg: #9b5e30;
+  --w42-on-accent: #ffffff;
+
+  /* Lines and fills */
+  --w42-separator: #24242420;
+  --w42-chip-fill: #0000000d;
+  --w42-chip-stroke: #00000011;
+
+  /* Status */
+  --w42-success: #1a9038;
+  --w42-warning: #9e4d17;
+  --w42-danger: #9e2d2d;
+
+  /* Liquid Glass (capsule buttons, status chips, the hero search bar, tooltips, menus, alerts) */
+  --w42-glass-fill: #ffffffb3;
+  --w42-glass-tint: #bfbfbf1a;
+  --w42-glass-stroke: #ffffffb3;
+  --w42-glass-shadow: 0 8px 30px #00000026, 0 0 0 0.5px #00000014;
+  --w42-capsule-tint: #bd764124;
+  --w42-capsule-fg: #9b5e30;
+
+  /* Type */
+  --w42-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, sans-serif;
+  --w42-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --w42-font-size-display: 64px;
+  --w42-font-size-heading: 28px;
+  --w42-font-size-title: 20px;
+  --w42-font-size-body: 14px;
+  --w42-font-size-small: 12px;
+  --w42-font-size-meta: 11px;
+  --w42-font-size-label: 10px;
+  --w42-letter-spacing-display: -0.03em;
+  --w42-letter-spacing-label: 0.08em;
+  --w42-line-height-body: 1.45;
+
+  /* Spacing (4-pt scale) */
+  --w42-space-1: 4px;
+  --w42-space-2: 8px;
+  --w42-space-3: 12px;
+  --w42-space-4: 16px;
+  --w42-space-5: 20px;
+  --w42-space-6: 24px;
+  --w42-space-8: 32px;
+  --w42-space-10: 40px;
+
+  /* Radii */
+  --w42-radius-window: 10px;
+  --w42-radius-panel: 12px;
+  --w42-radius-button: 6px;
+  --w42-radius-input: 4px;
+  --w42-radius-pill: 999px;
+
+  /* Card */
+  --w42-card-radius: 10px;
+  --w42-card-pad-y: 14px;
+  --w42-card-pad-x: 16px;
+  --w42-card-bg: var(--w42-surface);
+  --w42-card-border: var(--w42-separator);
+
+  /* Controls */
+  --w42-pill-height: 32px;
+  --w42-pill-radius: var(--w42-radius-pill);
+  --w42-focus-ring: var(--w42-accent);
+
+  /* Motion */
+  --w42-motion: 200ms ease;
+  --w42-motion-fast: 150ms ease;
+}
+
+:root.dark,
+[data-theme="dark"] {
+  --w42-backdrop: #09090b;
+  --w42-surface: #1a1a1d;
+  --w42-elevated: #222226;
+
+  --w42-text-primary: #f2f2f5;
+  --w42-text-secondary: #c8c8d0;
+  --w42-text-tertiary: #9696a0;
+
+  --w42-accent: #d98d57;
+  --w42-accent-fg: #e8a878;
+  --w42-on-accent: #1a1208;
+
+  --w42-separator: #ffffff1f;
+  --w42-chip-fill: #ffffff14;
+  --w42-chip-stroke: #ffffff1f;
+
+  --w42-success: #4cdb73;
+  --w42-warning: #ffc766;
+  --w42-danger: #ff7a7a;
+
+  --w42-glass-fill: #1a1a1db3;
+  --w42-glass-tint: #ffffff0d;
+  --w42-glass-stroke: #ffffff26;
+  --w42-glass-shadow: 0 8px 30px #00000080, 0 0 0 0.5px #ffffff1a;
+  --w42-capsule-tint: #d98d5733;
+  --w42-capsule-fg: #e8a878;
+}
+
+/*
+ * The Liquid Glass treatment: translucent fill, backdrop blur, hairline, shadow.
+ * Where the host cannot blur, it falls back to the solid surface token.
+ */
+.w42-glass {
+  background: var(--w42-glass-fill);
+  -webkit-backdrop-filter: saturate(1.6) blur(20px);
+  backdrop-filter: saturate(1.6) blur(20px);
+  box-shadow: var(--w42-glass-shadow);
+  border: 0.5px solid var(--w42-glass-stroke);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .w42-glass {
+    background: var(--w42-surface);
+  }
+}
