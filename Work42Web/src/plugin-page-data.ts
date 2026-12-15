@@ -101,7 +101,8 @@ export interface LayoutTab {
   id: string;
   name: string;
   openItems: string[];
-  tree: LayoutNode | null;
+  /** Absent (or null) for a tab with no split tree. */
+  tree?: LayoutNode | null;
 }
 
 export interface SessionPart {

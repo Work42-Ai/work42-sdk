@@ -35,7 +35,7 @@ export class W42SessionLayout extends DataElement<SessionView> {
     return `<div class="leaf">${symbol(icon)}<span>${esc(label)}</span></div>`;
   }
 
-  private node(n: LayoutNode | null, data: PluginPageData): string {
+  private node(n: LayoutNode | null | undefined, data: PluginPageData): string {
     if (!n) return "";
     if ("leaf" in n) return this.leaf(n.leaf, data);
     const { direction, fractions, children } = n.split;
