@@ -12,7 +12,7 @@ import { DataElement, headingCss } from "./base";
  * Fires `w42-open` with `{ id }` when a card is chosen.
  */
 export class W42PluginSearch extends DataElement<PluginPageData[]> {
-  static observedAttributes = ["photo", "headline", "statuses", "install-hint"];
+  static observedAttributes = ["photo", "headline", "statuses", "install-hint", "headless", "query"];
   private query = "";
 
   attributeChangedCallback(): void {
@@ -33,12 +33,15 @@ export class W42PluginSearch extends DataElement<PluginPageData[]> {
     const photo = this.getAttribute("photo");
     const headline = this.getAttribute("headline") ?? "Plugins for the way you work.";
     const hint = this.getAttribute("install-hint");
+    // `headless`: the host draws its own banner (the website does, like its other pages) and drives the search with `query`.
+    const headless = this.hasAttribute("headless");
+    if (headless) this.query = this.getAttribute("query") ?? "";
     const root = render(
       this,
       `:host { display: block; color: var(--w42-text-primary); font-family: var(--w42-font-sans); }
        ${headingCss}
        .hero { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--w42-space-4);
-               min-height: var(--_hero-min, 260px); padding: var(--w42-space-8) var(--_hero-inline, var(--w42-space-6)); border-radius: var(--_hero-radius, var(--w42-radius-window)); overflow: hidden;
+               min-height: 260px; padding: var(--w42-space-8) var(--w42-space-6); border-radius: var(--_hero-radius, var(--w42-radius-window)); overflow: hidden;
                background: var(--w42-elevated) ${photo ? `url("${esc(photo)}") center / cover` : ""}; }
        .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
                       background: var(--w42-hero-scrim), var(--w42-glass-tint); }
@@ -46,9 +49,9 @@ export class W42PluginSearch extends DataElement<PluginPageData[]> {
        h1 { margin: 0; font-weight: var(--w42-weight-display); font-size: var(--w42-font-size-display); letter-spacing: var(--w42-letter-spacing-display); color: var(--w42-hero-fg); }
        .search { max-width: 520px; }
        .corner { position: absolute; top: var(--w42-space-4); right: var(--w42-space-4); z-index: 2; }
-       .grid { padding: 0 var(--_inline, var(--_pad, 0)); margin-top: var(--w42-space-6); display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--w42-space-3); }
+       .grid { padding: 0 var(--_pad, 0); margin-top: var(--w42-space-6); display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--w42-space-3); }
        .empty { margin-top: var(--w42-space-6); color: var(--w42-text-secondary); }`,
-      `<div class="hero">${hint ? `<w42-pill-button class="corner" variant="glass" title="${esc(hint)}" aria-label="Install from Git or folder">${symbol("square.and.arrow.down") || "Install…"}</w42-pill-button>` : ""}<h1>${esc(headline)}</h1><w42-search class="search"></w42-search></div>
+      `${headless ? "" : `<div class="hero">${hint ? `<w42-pill-button class="corner" variant="glass" title="${esc(hint)}" aria-label="Install from Git or folder">${symbol("square.and.arrow.down") || "Install…"}</w42-pill-button>` : ""}<h1>${esc(headline)}</h1><w42-search class="search"></w42-search></div>`}
        <div class="grid" role="list"></div><p class="empty" hidden>No plugins match that search.</p>`,
     );
     const statuses = this.statusMap();
@@ -68,7 +71,7 @@ export class W42PluginSearch extends DataElement<PluginPageData[]> {
       empty.hidden = shown.length > 0;
     };
     fill();
-    root.querySelector("w42-search")!.addEventListener("w42-search", (e) => {
+    root.querySelector("w42-search")?.addEventListener("w42-search", (e) => {
       this.query = (e as CustomEvent<{ query: string }>).detail.query;
       fill();
     });
