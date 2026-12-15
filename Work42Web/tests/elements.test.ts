@@ -27,19 +27,27 @@ describe("registration", () => {
 });
 
 describe("w42-symbol", () => {
-  it("masks the named glyph from the configured base", () => {
-    W42Symbol.base = "/glyphs/";
+  it("draws the open-source icon for a known name, including .fill variants", () => {
     const el = mount(`<w42-symbol name="puzzlepiece.extension"></w42-symbol>`);
+    expect(el.shadowRoot!.querySelector("svg path, svg circle, svg rect, svg line")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".s")).toBeNull();
+    const filled = mount(`<w42-symbol name="lock.fill"></w42-symbol>`);
+    expect(filled.shadowRoot!.querySelector("svg")).not.toBeNull();
+  });
+
+  it("masks an unknown name from the configured base", () => {
+    W42Symbol.base = "/glyphs/";
+    const el = mount(`<w42-symbol name="not.in.the.set"></w42-symbol>`);
     const span = el.shadowRoot!.querySelector<HTMLElement>(".s")!;
-    expect(span.style.getPropertyValue("--_sym")).toBe(`url("/glyphs/puzzlepiece.extension.png")`);
+    expect(span.style.getPropertyValue("--_sym")).toBe(`url("/glyphs/not.in.the.set.png")`);
     W42Symbol.base = "/_w42/sf/";
   });
 
   it("updates when the name changes", () => {
     const el = mount(`<w42-symbol name="lock"></w42-symbol>`);
-    el.setAttribute("name", "globe");
+    el.setAttribute("name", "not.in.the.set");
     const span = el.shadowRoot!.querySelector<HTMLElement>(".s")!;
-    expect(span.style.getPropertyValue("--_sym")).toContain("globe.png");
+    expect(span.style.getPropertyValue("--_sym")).toContain("not.in.the.set.png");
   });
 });
 
