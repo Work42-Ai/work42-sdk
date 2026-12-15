@@ -45,7 +45,7 @@ export {
 export { define, glassCss } from "./define";
 export type * from "./plugin-page-data";
 export { cardSummary } from "./plugin-page-data";
-export { gateWords } from "./util";
+export { gateHtml, gateWords } from "./util";
 export { searchPlugins, searchTerms } from "./search";
 
 /** Every tag this package defines, for hosts and tests that need the list. */

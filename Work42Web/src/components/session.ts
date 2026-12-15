@@ -119,18 +119,24 @@ export class W42SessionSection extends DataElement<SessionView> {
        .part-sub { margin-top: var(--w42-space-2); max-width: 72ch; color: var(--w42-text-secondary); font-size: var(--w42-font-size-body); line-height: 1.6; }
        .part-sub a { color: var(--w42-accent-fg); text-decoration: none; white-space: nowrap; }
        .part-sub a:hover { text-decoration: underline; }
-       .args { display: flex; flex-wrap: wrap; gap: var(--w42-space-2); margin-top: var(--w42-space-2); }
+       .setup { display: block; }
+       .setup dl { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px 20px; align-items: baseline; margin: 0; padding: 4px 0 var(--w42-space-4); font-size: var(--w42-font-size-body); }
+       .setup dt { font-family: var(--w42-font-mono); font-size: var(--w42-font-size-meta); text-transform: uppercase; color: var(--w42-text-tertiary); }
+       .setup dd { margin: 0; }
+       .args { display: flex; flex-wrap: wrap; gap: 6px; }
+       .arg { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 10px; border: 1px solid var(--w42-separator); border-radius: var(--w42-pill-radius); font-size: 13px; }
+       .arg small { font-size: 11.5px; color: var(--w42-text-tertiary); }
+       .arg.req small { color: var(--w42-accent-fg); }
        ul { margin: var(--w42-space-1) 0 0; padding-left: var(--w42-space-5); }`,
       `<div class="head"><span class="sym" aria-hidden="true">${symbol(s.icon ?? "rectangle.stack") || esc(s.name.trim().charAt(0).toUpperCase())}</span><div><h2>${esc(s.name)}</h2>${s.description ? `<p>${esc(s.description)}</p>` : ""}</div></div>
-       ${
-         s.args.length
-           ? `<section><div class="label">You provide</div><div class="args">${s.args
-               .map((a) => `<w42-chip${a.required ? ' tone="accent"' : ""}>${esc(a.label)}${a.required ? " · required" : ""}</w42-chip>`)
-               .join("")}</div></section>`
+       ${s.workflow && only !== "layout" ? `<section class="part" data-part="workflow">${part("workflow", "Workflow", "The steps this session moves through, from start to finish. Each step sets what the agent is told, which model runs it and which tools it may use. A session moves to the next step on its own once that step's conditions are met.", "/docs/sdk/workflows/", "How workflows work")}${web ? "" : `<div class="label">How it works: ${esc(count(s.workflow.stages.length, "step"))}</div>`}<w42-workflow-graph>${
+         s.intent || s.args.length
+           ? `<w42-disclosure class="setup" slot="setup" open><span slot="summary">Session setup</span><dl>
+               ${s.intent ? `<dt>Start action</dt><dd>${esc(s.intent.title)}</dd>` : ""}
+               ${s.args.length ? `<dt>Asks for</dt><dd><div class="args">${s.args.map((a) => `<span class="arg${a.required ? " req" : ""}">${esc(a.label)}<small>${a.required ? "required" : "optional"}</small></span>`).join("")}</div></dd>` : ""}
+             </dl></w42-disclosure>`
            : ""
-       }
-       ${s.intent ? `<section><div class="label">Start it from anywhere</div><p>${esc(s.intent.title)} <span class="meta mono">${esc(s.intent.id)}</span></p></section>` : ""}
-       ${s.workflow && only !== "layout" ? `<section class="part" data-part="workflow">${part("workflow", "Workflow", "The steps this session moves through, from start to finish. Each step sets what the agent is told, which model runs it and which tools it may use. A session moves to the next step on its own once that step's conditions are met.", "/docs/sdk/workflows/", "How workflows work")}${web ? "" : `<div class="label">How it works: ${esc(count(s.workflow.stages.length, "step"))}</div>`}<w42-workflow-graph></w42-workflow-graph></section>` : ""}
+       }</w42-workflow-graph></section>` : ""}
        ${s.layout.length && only !== "workflow" ? `<section class="part" data-part="layout">${part("layout", "Layout &amp; widgets", "The tabs a new session opens with and the widgets inside each one. Widgets are panels that sit next to your agent, and each widget can bring its own skills and tools, which the agent only gets while that widget is in the session.", "/docs/sdk/widgets/", "About widgets")}${web ? "" : `<div class="label">What you see</div>`}<w42-session-layout></w42-session-layout></section>` : ""}
        ${
          s.sessionSkills.length || s.sessionMcps.length || widgets.length

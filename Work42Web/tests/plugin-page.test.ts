@@ -121,6 +121,91 @@ describe("workflow graph", () => {
   });
 });
 
+describe("workflow graph card (WOR-1118)", () => {
+  const wf = fixtures[0][1].sessions.find((s) => s.workflow)!.workflow!;
+  const graph = (w = wf): W42WorkflowGraph => {
+    const el = document.createElement("w42-workflow-graph") as W42WorkflowGraph;
+    el.data = w;
+    document.body.append(el);
+    return el;
+  };
+  const sorted = [...wf.stages].sort((a, b) => a.ordinal - b.ordinal);
+
+  it("draws a card header, a stage card per stage and an edge with a focusable hit target per transition", () => {
+    const root = graph().shadowRoot!;
+    expect(root.querySelector(".toolbar")!.textContent!.replace(/\s+/g, " ")).toContain(`${wf.slug} / WORKFLOW PREVIEW`);
+    expect(root.querySelector(".fit")!.textContent).toBe("Fit / reset view");
+    expect(root.querySelectorAll("button.node").length).toBe(sorted.length);
+    const hits = root.querySelectorAll(".edge-hit");
+    expect(hits.length).toBe(wf.transitions.length);
+    expect(hits[0].getAttribute("tabindex")).toBe("0");
+    expect(hits[0].getAttribute("aria-label")).toContain("→");
+    expect(root.querySelector(".graphlabel")!.textContent).toContain(`${sorted.length} STAGES / ${wf.transitions.length} DIRECTED TRANSITIONS`);
+    expect(root.querySelector(".node small")!.textContent).toMatch(/START · /);
+  });
+
+  it("labels each edge in a tooltip on focus and puts it away on Escape", () => {
+    const root = graph().shadowRoot!;
+    const tip = root.querySelector<HTMLElement>(".tip")!;
+    const hit = root.querySelector<SVGPathElement>(".edge-hit")!;
+    expect(tip.hidden).toBe(true);
+    hit.dispatchEvent(new Event("focus"));
+    expect(tip.hidden).toBe(false);
+    expect(tip.textContent).toContain("→");
+    hit.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(tip.hidden).toBe(true);
+  });
+
+  it("opens a long workflow on its second stage and a short one on its first", () => {
+    const pressed = (el: W42WorkflowGraph) => Array.from(el.shadowRoot!.querySelectorAll("button.node")).findIndex((b) => b.getAttribute("aria-pressed") === "true");
+    expect(pressed(graph())).toBe(sorted.length >= 5 ? 1 : 0);
+    document.body.innerHTML = "";
+    const short = { ...wf, stages: sorted.slice(0, 3), transitions: [] };
+    expect(pressed(graph(short))).toBe(0);
+  });
+
+  it("selects a stage through an outgoing transition button", () => {
+    const el = graph();
+    const inspector = el.shadowRoot!.querySelector("w42-stage-inspector")!;
+    const out = inspector.shadowRoot!.querySelector<HTMLButtonElement>("button.out");
+    if (!out) return;
+    const target = out.dataset.to!;
+    out.click();
+    const next = el.shadowRoot!.querySelector("w42-stage-inspector")!;
+    expect(next.shadowRoot!.querySelector(".title h3")!.textContent).toBe(target);
+  });
+
+  it("reads the entry conditions as nested lists and offers the raw ones", () => {
+    const gated = sorted.find((s) => s.entryGate && s.entryGate.includes('"or"')) ?? sorted.find((s) => s.entryGate)!;
+    const el = document.createElement("w42-stage-inspector") as HTMLElement & { data?: unknown };
+    el.data = { stage: gated, workflow: wf };
+    document.body.append(el);
+    const gate = el.shadowRoot!.querySelector(".gate")!;
+    expect(gate.textContent).toMatch(/set|equals/);
+    expect(el.shadowRoot!.querySelector(".gate-more")!.textContent).toContain("Raw entry conditions");
+  });
+
+  it("always lists the three kinds of tools, with no-rules text and struck-through blocks", () => {
+    const el = document.createElement("w42-stage-inspector") as HTMLElement & { data?: unknown };
+    el.data = { stage: sorted[0], workflow: { ...wf, stageRules: [{ stage: sorted[0].name, kind: "edit", pattern: "**", action: "block" }] } };
+    document.body.append(el);
+    const rows = Array.from(el.shadowRoot!.querySelectorAll(".tools .row .name")).map((n) => n.textContent);
+    expect(rows).toEqual(["Edit files", "Commands", "MCP tools"]);
+    expect(el.shadowRoot!.querySelector(".tp.block")!.textContent).toBe("Block: **");
+    expect(el.shadowRoot!.textContent).toContain("No stage-specific rules");
+  });
+
+  it("moves the session setup under the workflow, open", () => {
+    const el = page(fixtures[0][1]);
+    const section = el.shadowRoot!.querySelector("w42-session-section")!;
+    const setup = section.shadowRoot!.querySelector("w42-workflow-graph > w42-disclosure.setup")!;
+    expect(setup.getAttribute("slot")).toBe("setup");
+    expect(setup.hasAttribute("open")).toBe(true);
+    expect(setup.textContent).toContain("Start action");
+    expect(section.shadowRoot!.textContent).not.toContain("You provide");
+  });
+});
+
 describe("gateWords", () => {
   it("explains and/or/exists/equals gates", () => {
     expect(gateWords(undefined)).toMatch(/any time/);

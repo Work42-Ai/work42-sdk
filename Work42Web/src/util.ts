@@ -50,6 +50,10 @@ export function gateWords(gate: string | undefined): string {
 function describeGate(g: Gate): string {
   if (g.and) return g.and.map(describeGate).join(" and ");
   if (g.or) return g.or.map((x) => (x.and ? `(${describeGate(x)})` : describeGate(x))).join(" or ");
+  return describeLeaf(g);
+}
+
+function describeLeaf(g: Gate): string {
   const where = g.namespace && g.key ? `${g.namespace}/${g.key}` : (g.key ?? "a value");
   switch (g.op) {
     case "exists":
@@ -60,6 +64,22 @@ function describeGate(g: Gate): string {
       return `${where} is not ${JSON.stringify(g.value)}`;
     default:
       return `${where} ${g.op ?? "matches"}${g.value !== undefined ? " " + JSON.stringify(g.value) : ""}`;
+  }
+}
+
+function gateNode(g: Gate): string {
+  if (g.and) return `All conditions must be true:<ul>${g.and.map((x) => `<li>${gateNode(x)}</li>`).join("")}</ul>`;
+  if (g.or) return `Either path can satisfy this gate:<ul>${g.or.map((x) => `<li>${gateNode(x)}</li>`).join("")}</ul>`;
+  return `${esc(describeLeaf(g))}.`;
+}
+
+/** A stage's entry gate as readable HTML: nested "All conditions…" / "Either path…" lists, one condition per line. */
+export function gateHtml(gate: string | undefined): string {
+  if (!gate) return "No entry gate is declared. New sessions begin here.";
+  try {
+    return gateNode(JSON.parse(gate) as Gate);
+  } catch {
+    return esc(gate);
   }
 }
 
