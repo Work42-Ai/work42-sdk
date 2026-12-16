@@ -5,7 +5,7 @@
     "version": "2.3.0",
     "tagline": "Ship app releases with evidence and confidence.",
     "description": "Plan, verify and ship app releases with a shared release checklist, build evidence and rollout signals. App Release carries a version through preparation, build, verification, approval and shipment. Hotfix Release checks a focused fix against either a full regression verdict or an approved emergency path. Runs in its own extension process and keeps release artifacts in your chosen folders.",
-    "icon": "paperplane",
+    "icon": "send",
     "color": "#285d66",
     "media": [],
     "repository": "https://github.com/northstar-tools/release-captain",
@@ -30,7 +30,7 @@
     {
       "id": "hotfix-release",
       "name": "Hotfix Release",
-      "icon": "bolt.fill",
+      "icon": "zap",
       "description": "Triage a patch, verify it and review either full regression evidence or an approved emergency path.",
       "sortOrder": 1,
       "args": [
@@ -142,7 +142,7 @@
             "isTerminal": false,
             "entryPrompt": "Load release-verify. Build the smallest approved fix and record its exact commit. Run smoke checks and the available regression suite.",
             "entryGate": "{\"namespace\":\"release\",\"key\":\"scope_approved_at\",\"op\":\"exists\"}",
-            "icon": "play.circle.fill",
+            "icon": "circle-play",
             "colorLight": "#6D28D9",
             "colorDark": "#9D6BFF",
             "model": "sonnet",
@@ -155,7 +155,7 @@
             "isTerminal": false,
             "entryPrompt": "Review the evidence. Either a full regression pass or a smoke pass plus explicit emergency approval is required. Present the candidate to the release owner; never infer final approval.",
             "entryGate": "{\"or\":[{\"namespace\":\"release\",\"key\":\"regression\",\"op\":\"equals\",\"value\":\"PASS\"},{\"and\":[{\"namespace\":\"release\",\"key\":\"smoke\",\"op\":\"equals\",\"value\":\"PASS\"},{\"namespace\":\"release\",\"key\":\"emergency_approved_at\",\"op\":\"exists\"}]}]}",
-            "icon": "testtube.2",
+            "icon": "test-tubes",
             "colorLight": "#B45309",
             "colorDark": "#FFC766",
             "model": "sonnet",
@@ -168,7 +168,7 @@
             "isTerminal": true,
             "entryPrompt": "Confirm the patched version is published and the incident is resolved. Save the rollout evidence and final release notes.",
             "entryGate": "{\"and\":[{\"namespace\":\"release\",\"key\":\"owner_approved_at\",\"op\":\"exists\"},{\"namespace\":\"release\",\"key\":\"published_at\",\"op\":\"exists\"}]}",
-            "icon": "checkmark.circle.fill",
+            "icon": "circle-check",
             "colorLight": "#C2410C",
             "colorDark": "#FFA060",
             "model": "opus[1m]",
@@ -233,7 +233,7 @@
     {
       "id": "app-release",
       "name": "App Release",
-      "icon": "checklist",
+      "icon": "list-checks",
       "description": "Prepare, build, verify, approve and ship a version, with explicit paths back for failed checks.",
       "sortOrder": 0,
       "args": [
@@ -390,7 +390,7 @@
             "isTerminal": false,
             "entryPrompt": "Build the approved release scope. Record the exact commit, build identifier and signing result. Return to Prepare if the scope changes.",
             "entryGate": "{\"namespace\":\"release\",\"key\":\"approved_at\",\"op\":\"exists\"}",
-            "icon": "play.circle.fill",
+            "icon": "circle-play",
             "colorLight": "#6D28D9",
             "colorDark": "#9D6BFF",
             "model": "sonnet",
@@ -403,7 +403,7 @@
             "isTerminal": false,
             "entryPrompt": "Load release-verify. Run the acceptance and smoke checks on the candidate. Capture evidence and record a PASS or FAIL verdict.",
             "entryGate": "{\"namespace\":\"release\",\"key\":\"build_id\",\"op\":\"exists\"}",
-            "icon": "testtube.2",
+            "icon": "test-tubes",
             "colorLight": "#B45309",
             "colorDark": "#FFC766",
             "model": "sonnet",
@@ -429,7 +429,7 @@
             "isTerminal": true,
             "entryPrompt": "Confirm publication, save the release receipt and link the rollout dashboard. Summarize the delivered version and remaining monitoring work.",
             "entryGate": "{\"and\":[{\"namespace\":\"release\",\"key\":\"owner_approved_at\",\"op\":\"exists\"},{\"namespace\":\"release\",\"key\":\"published_at\",\"op\":\"exists\"}]}",
-            "icon": "checkmark.circle.fill",
+            "icon": "circle-check",
             "colorLight": "#15803D",
             "colorDark": "#4CDB73",
             "model": "opus[1m]",
@@ -507,7 +507,7 @@
       "id": "release-board",
       "title": "Release Board",
       "description": "Scope, owners and approval evidence for the current release candidate.",
-      "icon": "checklist",
+      "icon": "list-checks",
       "skills": [
         "release-board"
       ],
@@ -549,7 +549,7 @@
       "id": "rollout-watch",
       "title": "Rollout Watch",
       "description": "Compare the rollout with its baseline before expanding the release.",
-      "icon": "chart.line.uptrend.xyaxis",
+      "icon": "trending-up",
       "skills": [
         "rollout-watch"
       ],
@@ -570,7 +570,7 @@
       "id": "release-notes",
       "title": "Release Notes",
       "description": "A readable release announcement beside the conversation. This viewer adds no agent capabilities.",
-      "icon": "doc.text",
+      "icon": "file-text",
       "skills": [],
       "mcps": [],
       "media": [

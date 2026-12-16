@@ -35,13 +35,6 @@ describe("w42-symbol", () => {
     W42Symbol.base = "/_w42/lucide/";
   });
 
-  it("maps a legacy SF Symbol name, and its .fill variant, to a Lucide icon", () => {
-    const el = mount(`<w42-symbol name="arrow.triangle.pull"></w42-symbol>`);
-    expect(el.shadowRoot!.querySelector<HTMLElement>(".s")!.style.getPropertyValue("--_sym")).toContain("/git-pull-request.svg");
-    const filled = mount(`<w42-symbol name="doc.text.fill"></w42-symbol>`);
-    expect(filled.shadowRoot!.querySelector<HTMLElement>(".s")!.style.getPropertyValue("--_sym")).toContain("/file-text.svg");
-  });
-
   it("updates when the name changes", () => {
     const el = mount(`<w42-symbol name="lock"></w42-symbol>`);
     el.setAttribute("name", "globe");

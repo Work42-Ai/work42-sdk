@@ -647,11 +647,11 @@ describe("plugin search", () => {
 
 describe("every icon has a match (WOR-1123)", () => {
   it("resolves every icon the components name and every icon the fixture plugins declare", async () => {
-    const { lucideName } = await import("../src/components/symbol");
+    const { isLucide } = await import("../src/components/symbol");
     const { readdirSync } = await import("node:fs");
     const unmatched: string[] = [];
     const check = (where: string, name: string | undefined) => {
-      if (name && !lucideName(name)) unmatched.push(`${where}: ${name}`);
+      if (name && !isLucide(name)) unmatched.push(`${where}: ${name}`);
     };
 
     // Names written in the components: symbol("x"), widgetGlyph(w, "x"), `?? "x"` defaults and the built-in widget table.
@@ -661,6 +661,9 @@ describe("every icon has a match (WOR-1123)", () => {
       const text = readFileSync(join(dir, file), "utf8");
       for (const m of text.matchAll(/(?:symbol\((?:[^)"]*\?\?\s*)?|widgetGlyph\([^)]*?,\s*)"([a-z0-9][a-z0-9.-]*)"/g)) check(file, m[1]);
       for (const m of text.matchAll(/\w+:\s*\["[A-Za-z ]+",\s*"([a-z0-9.-]+)"\]/g)) check(`${file} built-in`, m[1]);
+      if (file === "information.ts") for (const m of text.matchAll(/\?\s*"([a-z0-9.-]+)"\s*:\s*"([a-z0-9.-]+)"\)/g)) (check(file, m[1]), check(file, m[2]));
+      if (file === "information.ts") for (const m of text.matchAll(/^\s+(?:"[a-z-]+"|[a-z]+):\s*"([a-z0-9.-]+)",$/gm)) check(file, m[1]);
+      for (const m of text.matchAll(/item\([^\n]*?"([a-z0-9.-]+)"\)\)/g)) check(file, m[1]);
     }
 
     // Names the real plugins declare, as the fixtures carry them.
@@ -675,10 +678,11 @@ describe("every icon has a match (WOR-1123)", () => {
     expect(unmatched).toEqual([]);
   });
 
-  it("draws nothing for an icon that matches nothing, so the initial shows instead", async () => {
-    const { symbol } = await import("../src/util");
-    expect(symbol("not.a.real.icon")).toBe("");
-    expect(symbol("layers")).toContain("w42-symbol");
+  it("knows Lucide names only: no other icon vocabulary is translated", async () => {
+    const { isLucide } = await import("../src/components/symbol");
+    expect(isLucide("git-pull-request")).toBe(true);
+    expect(isLucide("arrow.triangle.pull")).toBe(false);
+    expect(isLucide("doc.text")).toBe(false);
   });
 });
 

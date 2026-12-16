@@ -17,7 +17,7 @@ function tile(plugin: { icon?: string; color?: string; iconURL?: string; name: s
   const style = `${plugin.color ? `--_c:${esc(plugin.color)};` : ""}${size ? `--_size:${size}px;` : ""}`;
   const inner = plugin.iconURL
     ? `<img src="${esc(plugin.iconURL)}" alt="">`
-    : symbol(plugin.icon ?? "puzzlepiece.extension") || `<span class="initial">${esc(plugin.name.trim().charAt(0).toUpperCase())}</span>`;
+    : symbol(plugin.icon ?? "puzzle") || `<span class="initial">${esc(plugin.name.trim().charAt(0).toUpperCase())}</span>`;
   return `<div class="tile" style="${style}" part="tile" aria-hidden="true">${inner}</div>`;
 }
 
@@ -208,7 +208,7 @@ export class W42SkillCard extends DataElement<SkillPart> {
        w42-symbol { color: var(--w42-accent-fg); }
        pre { margin: var(--w42-space-3) 0 0; white-space: pre-wrap; font-family: var(--w42-font-mono); font-size: var(--w42-font-size-small);
              color: var(--w42-text-secondary); max-height: 320px; overflow: auto; }`,
-      `<w42-card><div class="head">${symbol("book")}<h3>${esc(s.name)}</h3></div>
+      `<w42-card><div class="head">${symbol("book-open")}<h3>${esc(s.name)}</h3></div>
          <p class="muted">${esc(s.description)}</p>
          <w42-disclosure><span slot="summary">Read the skill</span><pre>${esc(s.body)}</pre></w42-disclosure></w42-card>`,
     );
@@ -228,7 +228,7 @@ export class W42McpCard extends DataElement<McpPart> {
        w42-symbol { color: var(--w42-accent-fg); }
        ul { margin: var(--w42-space-2) 0 0; padding: 0; list-style: none; }
        li { padding: var(--w42-space-1) 0; border-top: 1px solid var(--w42-separator); }`,
-      `<w42-card><div class="head">${symbol("server.rack")}<h3>${esc(m.title)}</h3>
+      `<w42-card><div class="head">${symbol("server")}<h3>${esc(m.title)}</h3>
            <w42-chip>${m.kind === "url" ? "Remote" : "Local"}</w42-chip></div>
          <p class="muted">${esc(m.description)}</p>
          ${m.url ? `<p class="meta mono">${esc(m.url)}</p>` : ""}
@@ -362,7 +362,7 @@ export class W42Search extends HTMLElement {
        input { all: unset; flex: 1; font-size: var(--w42-font-size-body); color: var(--w42-text-primary); }
        input::placeholder { color: var(--w42-text-tertiary); }
        .box:focus-within { outline: 2px solid var(--w42-focus-ring); }`,
-      `<label class="box">${symbol("magnifyingglass")}<input type="search" placeholder="${esc(this.getAttribute("placeholder") ?? "Search plugins")}" aria-label="Search plugins"></label>`,
+      `<label class="box">${symbol("search")}<input type="search" placeholder="${esc(this.getAttribute("placeholder") ?? "Search plugins")}" aria-label="Search plugins"></label>`,
     );
     root.querySelector("input")!.addEventListener("input", (e) => {
       this.dispatchEvent(new CustomEvent("w42-search", { detail: { query: (e.target as HTMLInputElement).value }, bubbles: true, composed: true }));

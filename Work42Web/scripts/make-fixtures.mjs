@@ -188,7 +188,7 @@ writeFileSync(
     convert(rc, {
       name: "Release Captain",
       tagline: "Ship app releases with evidence and confidence.",
-      icon: "paperplane",
+      icon: "send",
       color: "#285d66",
       publisher: { displayName: "Northstar Tools" },
       repository: "https://github.com/northstar-tools/release-captain",
@@ -209,7 +209,7 @@ if (existsSync(linearDir)) {
       convert(readPluginFolder(linearDir), {
         name: "linear42",
         tagline: "The Linear-native task lifecycle for Work42.",
-        icon: "checklist",
+        icon: "list-checks",
         color: "#5e5ce6",
         publisher: { displayName: "Work42" },
         repository: "https://github.com/Work42-Ai/work42-plugins",

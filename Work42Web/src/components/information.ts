@@ -11,9 +11,9 @@ function words(name: string): string {
 
 const permissionIcons: Record<string, string> = {
   "run-commands": "terminal",
-  "screen-recording": "record.circle",
+  "screen-recording": "circle-dot",
   notifications: "bell",
-  automation: "gearshape.2",
+  automation: "settings",
   "files-and-folders": "folder",
 };
 
@@ -102,9 +102,9 @@ export class W42Information extends DataElement<PluginPageData> {
     const files = [
       ...d.permissions.filter((x) => x.name === "files-and-folders").map((x) => item("Files & Folders", x.reason, x.target, "folder")),
       ...d.fileAccess.map((f) =>
-        item(f.mode === "read-write" ? "Read & write files" : f.mode.includes("write") ? "Write files" : "Read files", f.reason, f.path, f.mode.includes("write") ? "externaldrive" : "doc.text"),
+        item(f.mode === "read-write" ? "Read & write files" : f.mode.includes("write") ? "Write files" : "Read files", f.reason, f.path, f.mode.includes("write") ? "hard-drive" : "file-text"),
       ),
-      ...d.appGroups.map((g) => item("Shared app group", undefined, g, "person.2")),
+      ...d.appGroups.map((g) => item("Shared app group", undefined, g, "users")),
     ].join("");
     const actionsHtml = actions ? `<section id="privacy" class="c3"><h3>Permission actions</h3><div class="perms">${actions}</div></section>` : "";
     const filesHtml = files ? `<section id="files" class="c3 tall"><h3>Files &amp; data</h3><div class="perms">${files}</div></section>` : "";

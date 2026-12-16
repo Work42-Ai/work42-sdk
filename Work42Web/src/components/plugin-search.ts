@@ -66,7 +66,7 @@ export class W42PluginSearch extends DataElement<PluginPageData[]> {
        @media (max-width: 1000px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
        @media (max-width: 760px) { .grid { gap: var(--w42-space-4); } .results-heading > span:last-child { display: none; } }
        @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }`,
-      `${headless ? "" : `<div class="hero">${hint ? `<w42-pill-button class="corner" variant="glass" title="${esc(hint)}" aria-label="Install from Git or folder">${symbol("square.and.arrow.down") || "Install…"}</w42-pill-button>` : ""}<h1>${esc(headline)}</h1><w42-search class="search"></w42-search></div>`}
+      `${headless ? "" : `<div class="hero">${hint ? `<w42-pill-button class="corner" variant="glass" title="${esc(hint)}" aria-label="Install from Git or folder">${symbol("download") || "Install…"}</w42-pill-button>` : ""}<h1>${esc(headline)}</h1><w42-search class="search"></w42-search></div>`}
        <section class="listing" aria-label="Plugins">
          <div class="results-heading"><span class="count" aria-live="polite"></span><span>Made for your way of working</span></div>
          <div class="grid" role="list"></div>

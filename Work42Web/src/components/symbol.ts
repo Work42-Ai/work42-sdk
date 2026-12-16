@@ -1,15 +1,9 @@
 import { define, render } from "../define";
-import { LEGACY_ICON_NAMES, LUCIDE_NAMES } from "../icons.generated";
+import { LUCIDE_NAMES } from "../icons.generated";
 
-/**
- * The Lucide icon a name stands for: a Lucide name as is, or a legacy SF Symbol name through the compatibility table.
- * Undefined when it matches nothing, so the caller falls back to an initial instead of drawing an empty box.
- */
-export function lucideName(name: string | undefined): string | undefined {
-  if (!name) return undefined;
-  if (LUCIDE_NAMES.has(name)) return name;
-  const mapped = LEGACY_ICON_NAMES[name] ?? LEGACY_ICON_NAMES[name.replace(/\.(fill|circle|square)$/, "")];
-  return mapped && LUCIDE_NAMES.has(mapped) ? mapped : undefined;
+/** Whether the name is a Lucide icon. There is no other icon vocabulary: a plugin that declares anything else cannot be published. */
+export function isLucide(name: string | undefined): name is string {
+  return !!name && LUCIDE_NAMES.has(name);
 }
 
 /**
@@ -17,12 +11,11 @@ export function lucideName(name: string | undefined): string | undefined {
  *
  * Lucide is the one icon vocabulary of the SDK, shared by the Mac app and the marketplace. The SVG files are served by the host
  * at `W42Symbol.base` + `<name>.svg` (the app and the artifact server serve them from Work42UI's resources, the website from
- * `public/_w42/lucide`). Pages published before plugins declared Lucide names still carry SF Symbol names; those go through
- * `LEGACY_ICON_NAMES`. Set `W42Symbol.base` once if the files live elsewhere.
+ * `public/_w42/lucide`). Set `W42Symbol.base` once if the files live elsewhere.
  */
 export class W42Symbol extends HTMLElement {
   static base = "/_w42/lucide/";
-  /** Hosts that serve no icon files set this to false: symbols render nothing and the plugin tile falls back to the plugin's initial. */
+  /** Hosts that serve no icon files set this to false: symbols render nothing and the plugin tile shows the plugin's initial. */
   static enabled = true;
   static observedAttributes = ["name"];
 
@@ -46,7 +39,7 @@ export class W42Symbol extends HTMLElement {
             -webkit-mask: var(--_sym) center / contain no-repeat; mask: var(--_sym) center / contain no-repeat; }`,
       `<span class="s" part="symbol" aria-hidden="true"></span>`,
     );
-    const name = lucideName(this.getAttribute("name") ?? "");
+    const name = this.getAttribute("name") ?? "";
     const span = root.querySelector<HTMLElement>(".s");
     if (span && name) span.style.setProperty("--_sym", `url("${W42Symbol.base}${encodeURIComponent(name)}.svg")`);
   }

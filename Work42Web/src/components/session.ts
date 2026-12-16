@@ -72,7 +72,7 @@ export class W42SessionSection extends DataElement<SessionView> {
        .mcp code, .mcp li code { font-family: var(--w42-font-mono); font-size: var(--w42-font-size-meta); margin: 0 8px; overflow-wrap: anywhere; }
        .mcp ul { margin: 6px 8px 12px; }
        @media (max-width: 760px) { .caps { grid-template-columns: 1fr; padding: 20px; } }`,
-      `<div class="head"><span class="sym" aria-hidden="true">${symbol(s.icon ?? "rectangle.stack") || esc(s.name.trim().charAt(0).toUpperCase())}</span><div><h2>${esc(s.name)}</h2>${s.description ? `<p>${esc(s.description)}</p>` : ""}</div></div>
+      `<div class="head"><span class="sym" aria-hidden="true">${symbol(s.icon ?? "layers") || esc(s.name.trim().charAt(0).toUpperCase())}</span><div><h2>${esc(s.name)}</h2>${s.description ? `<p>${esc(s.description)}</p>` : ""}</div></div>
        ${s.workflow && only !== "layout" ? `<section class="part" data-part="workflow">${part("workflow", "Workflow", "The steps this session moves through, from start to finish. Each step sets what the agent is told, which model runs it and which tools it may use. A session moves to the next step on its own once that step's conditions are met.", "/docs/sdk/workflows/", "How workflows work")}${web ? "" : `<div class="label">How it works: ${esc(count(s.workflow.stages.length, "step"))}</div>`}<w42-workflow-graph>${
          s.intent || s.args.length
            ? `<w42-disclosure class="setup" slot="setup" open><span slot="summary">Session setup</span><dl>

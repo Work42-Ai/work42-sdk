@@ -1,6 +1,6 @@
 // Small helpers shared by the plugin page components.
 
-import { W42Symbol, lucideName } from "./components/symbol";
+import { W42Symbol } from "./components/symbol";
 
 const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -20,7 +20,7 @@ export function titleCase(id: string): string {
 
 /** An inline symbol; the host serves the glyph PNGs (see W42Symbol.base). */
 export function symbol(name: string | undefined, extra = ""): string {
-  return name && W42Symbol.enabled && lucideName(name) ? `<w42-symbol name="${esc(name)}" ${extra}></w42-symbol>` : "";
+  return name && W42Symbol.enabled ?`<w42-symbol name="${esc(name)}" ${extra}></w42-symbol>` : "";
 }
 
 /**

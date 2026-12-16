@@ -62,7 +62,7 @@
  },
  "sessions": [
   {
-   "icon": "bolt.fill",
+   "icon": "zap",
    "accent_hex": "#B45309",
    "fresh_per_session": true,
    "shows_in_new_session_menu": true,
@@ -141,7 +141,7 @@
    "layout_json": "[{\"id\":\"BC934DF1-11DA-43CB-BC98-2F1596FE8A01\",\"templateId\":\"chat\",\"displayName\":\"Chat\",\"openItems\":[\"chat\",\"widget:release-board\"],\"pinnedItems\":[],\"isPlanView\":false,\"layoutTree\":{\"version\":1,\"root\":{\"split\":{\"direction\":\"horizontal\",\"fractions\":[0.4,0.6],\"children\":[{\"leaf\":{\"_0\":\"chat\"}},{\"leaf\":{\"_0\":\"widget:release-board\"}}]}}}},{\"id\":\"BC934DF1-11DA-43CB-BC98-2F1596FE8A02\",\"templateId\":\"health\",\"displayName\":\"Health\",\"openItems\":[\"widget:rollout-watch\"],\"pinnedItems\":[],\"isPlanView\":false,\"layoutTree\":{\"version\":1,\"root\":{\"leaf\":{\"_0\":\"widget:rollout-watch\"}}}}]"
   },
   {
-   "icon": "checklist",
+   "icon": "list-checks",
    "accent_hex": "#B45309",
    "fresh_per_session": true,
    "shows_in_new_session_menu": true,
@@ -254,7 +254,7 @@
      "is_terminal": false,
      "entry_prompt": "Load release-verify. Build the smallest approved fix and record its exact commit. Run smoke checks and the available regression suite.",
      "entry_gate": "{\"namespace\":\"release\",\"key\":\"scope_approved_at\",\"op\":\"exists\"}",
-     "icon": "play.circle.fill",
+     "icon": "circle-play",
      "color_light": "#6D28D9",
      "color_dark": "#9D6BFF",
      "model": "sonnet",
@@ -267,7 +267,7 @@
      "is_terminal": false,
      "entry_prompt": "Review the evidence. Either a full regression pass or a smoke pass plus explicit emergency approval is required. Present the candidate to the release owner; never infer final approval.",
      "entry_gate": "{\"or\":[{\"namespace\":\"release\",\"key\":\"regression\",\"op\":\"equals\",\"value\":\"PASS\"},{\"and\":[{\"namespace\":\"release\",\"key\":\"smoke\",\"op\":\"equals\",\"value\":\"PASS\"},{\"namespace\":\"release\",\"key\":\"emergency_approved_at\",\"op\":\"exists\"}]}]}",
-     "icon": "testtube.2",
+     "icon": "test-tubes",
      "color_light": "#B45309",
      "color_dark": "#FFC766",
      "model": "sonnet",
@@ -280,7 +280,7 @@
      "is_terminal": true,
      "entry_prompt": "Confirm the patched version is published and the incident is resolved. Save the rollout evidence and final release notes.",
      "entry_gate": "{\"and\":[{\"namespace\":\"release\",\"key\":\"owner_approved_at\",\"op\":\"exists\"},{\"namespace\":\"release\",\"key\":\"published_at\",\"op\":\"exists\"}]}",
-     "icon": "checkmark.circle.fill",
+     "icon": "circle-check",
      "color_light": "#C2410C",
      "color_dark": "#FFA060",
      "model": "opus[1m]",
@@ -366,7 +366,7 @@
      "is_terminal": false,
      "entry_prompt": "Build the approved release scope. Record the exact commit, build identifier and signing result. Return to Prepare if the scope changes.",
      "entry_gate": "{\"namespace\":\"release\",\"key\":\"approved_at\",\"op\":\"exists\"}",
-     "icon": "play.circle.fill",
+     "icon": "circle-play",
      "color_light": "#6D28D9",
      "color_dark": "#9D6BFF",
      "model": "sonnet",
@@ -379,7 +379,7 @@
      "is_terminal": false,
      "entry_prompt": "Load release-verify. Run the acceptance and smoke checks on the candidate. Capture evidence and record a PASS or FAIL verdict.",
      "entry_gate": "{\"namespace\":\"release\",\"key\":\"build_id\",\"op\":\"exists\"}",
-     "icon": "testtube.2",
+     "icon": "test-tubes",
      "color_light": "#B45309",
      "color_dark": "#FFC766",
      "model": "sonnet",
@@ -405,7 +405,7 @@
      "is_terminal": true,
      "entry_prompt": "Confirm publication, save the release receipt and link the rollout dashboard. Summarize the delivered version and remaining monitoring work.",
      "entry_gate": "{\"and\":[{\"namespace\":\"release\",\"key\":\"owner_approved_at\",\"op\":\"exists\"},{\"namespace\":\"release\",\"key\":\"published_at\",\"op\":\"exists\"}]}",
-     "icon": "checkmark.circle.fill",
+     "icon": "circle-check",
      "color_light": "#15803D",
      "color_dark": "#4CDB73",
      "model": "opus[1m]",
@@ -501,7 +501,7 @@
      "caption": "Every owner. Every approval. One checklist."
     }
    ],
-   "icon": "checklist"
+   "icon": "list-checks"
   },
   {
    "id": "build-evidence",
@@ -551,7 +551,7 @@
      "caption": "Watch the rollout, as it happens."
     }
    ],
-   "icon": "chart.line.uptrend.xyaxis"
+   "icon": "trending-up"
   },
   {
    "id": "release-notes",
@@ -567,7 +567,7 @@
      "caption": "A release worth reading about."
     }
    ],
-   "icon": "doc.text"
+   "icon": "file-text"
   }
  ],
  "skills": {
