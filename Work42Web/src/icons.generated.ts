@@ -73,6 +73,8 @@ export const LEGACY_ICON_NAMES: Record<string, string> = {
   "shield": "shield",
   "brain": "brain",
   "wand.and.stars": "wand-sparkles",
+  "exclamationmark.bubble": "message-square-warning",
+  "ticket": "ticket",
   "square.and.arrow.down": "download",
   "square.and.arrow.up": "upload",
   "server.rack": "server",
