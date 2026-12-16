@@ -2308,17 +2308,19 @@ public struct CachedWebSectionView: View {
             // gets a window (and a view without a window holds every load back).
             .id(ObjectIdentifier(live))
             .overlay {
-                if case .failed(let description) = live.status {
-                    errorOverlay(description: description)
-                } else if live.isUnresponsive, case .loaded = live.status {
-                    unresponsiveOverlay
-                } else if live.isStalled, case .loading = live.status {
-                    stalledOverlay
-                } else if shouldShowLoadingOverlay {
-                    loadingOverlay
-                } else {
-                    EmptyView()
+                // Each state eases in and out, so the loader lifts onto the page (and a failure appears) instead of cutting.
+                Group {
+                    if case .failed(let description) = live.status {
+                        errorOverlay(description: description).transition(.opacity)
+                    } else if live.isUnresponsive, case .loaded = live.status {
+                        unresponsiveOverlay.transition(.opacity)
+                    } else if live.isStalled, case .loading = live.status {
+                        stalledOverlay.transition(.opacity)
+                    } else if shouldShowLoadingOverlay {
+                        loadingOverlay.transition(.opacity)
+                    }
                 }
+                .animation(.easeInOut(duration: 0.28), value: overlayState)
             }
             // The sign-in import banner: every persistent web view showing a web page, until an import succeeds or
             // the user opts out. Ephemeral views (artifacts, previews) never show it. The state is shared, so hiding
@@ -2330,6 +2332,14 @@ public struct CachedWebSectionView: View {
                 }
             }
             #endif
+    }
+
+    /// Which overlay is up (0 none), so a change of state can animate.
+    private var overlayState: Int {
+        if case .failed = live.status { return 1 }
+        if live.isUnresponsive, case .loaded = live.status { return 2 }
+        if live.isStalled, case .loading = live.status { return 3 }
+        return shouldShowLoadingOverlay ? 4 : 0
     }
 
     #if canImport(AppKit)

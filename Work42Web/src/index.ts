@@ -4,6 +4,7 @@
 import { W42Card } from "./components/card";
 import { W42Chip } from "./components/chip";
 import { W42Disclosure } from "./components/disclosure";
+import { W42Loader } from "./components/loader";
 import { W42PillButton } from "./components/pill-button";
 import { W42Segmented } from "./components/segmented";
 import { W42Symbol } from "./components/symbol";
@@ -23,7 +24,7 @@ import { W42SessionLayout, W42SessionNav, W42SessionSection } from "./components
 import { W42PluginPage, pageViews } from "./components/plugin-page";
 import { W42PluginSearch } from "./components/plugin-search";
 
-export { W42Card, W42Chip, W42Disclosure, W42PillButton, W42Segmented, W42Symbol };
+export { W42Card, W42Chip, W42Disclosure, W42Loader, W42PillButton, W42Segmented, W42Symbol };
 export {
   W42FactsStrip,
   W42InfoGrid,
@@ -51,6 +52,7 @@ export { searchPlugins, searchTerms } from "./search";
 /** Every tag this package defines, for hosts and tests that need the list. */
 export const tags = [
   "w42-symbol",
+  "w42-loader",
   "w42-disclosure",
   "w42-segmented",
   "w42-chip",
