@@ -645,6 +645,43 @@ describe("plugin search", () => {
   });
 });
 
+describe("every icon has a match (WOR-1123)", () => {
+  it("resolves every icon the components name and every icon the fixture plugins declare", async () => {
+    const { lucideName } = await import("../src/components/symbol");
+    const { readdirSync } = await import("node:fs");
+    const unmatched: string[] = [];
+    const check = (where: string, name: string | undefined) => {
+      if (name && !lucideName(name)) unmatched.push(`${where}: ${name}`);
+    };
+
+    // Names written in the components: symbol("x"), widgetGlyph(w, "x"), `?? "x"` defaults and the built-in widget table.
+    const { join } = await import("node:path");
+    const dir = join(process.cwd(), "src", "components");
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".ts"))) {
+      const text = readFileSync(join(dir, file), "utf8");
+      for (const m of text.matchAll(/(?:symbol\((?:[^)"]*\?\?\s*)?|widgetGlyph\([^)]*?,\s*)"([a-z0-9][a-z0-9.-]*)"/g)) check(file, m[1]);
+      for (const m of text.matchAll(/\w+:\s*\["[A-Za-z ]+",\s*"([a-z0-9.-]+)"\]/g)) check(`${file} built-in`, m[1]);
+    }
+
+    // Names the real plugins declare, as the fixtures carry them.
+    for (const [name, data] of fixtures) {
+      check(`${name} plugin`, data.plugin.icon);
+      for (const w of data.widgets) check(`${name} widget ${w.title}`, w.icon);
+      for (const s of data.sessions) {
+        check(`${name} session ${s.name}`, s.icon);
+        for (const st of s.workflow?.stages ?? []) check(`${name} stage ${st.name}`, st.icon);
+      }
+    }
+    expect(unmatched).toEqual([]);
+  });
+
+  it("draws nothing for an icon that matches nothing, so the initial shows instead", async () => {
+    const { symbol } = await import("../src/util");
+    expect(symbol("not.a.real.icon")).toBe("");
+    expect(symbol("layers")).toContain("w42-symbol");
+  });
+});
+
 describe("widget icons (WOR-1123)", () => {
   const png = "data:image/png;base64,iVBORw0KGgo=";
 

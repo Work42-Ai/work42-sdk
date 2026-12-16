@@ -9,12 +9,12 @@ export interface SessionView {
 }
 
 const builtIn: Record<string, [string, string]> = {
-  chat: ["Chat", "bubble.left"],
+  chat: ["Chat", "message-square"],
   files: ["Files", "folder"],
   terminal: ["Terminal", "terminal"],
-  editor: ["Editor", "doc.text"],
+  editor: ["Editor", "file-text"],
   browser: ["Browser", "globe"],
-  artifacts: ["Artifacts", "square.stack.3d.up"],
+  artifacts: ["Artifacts", "layers"],
 };
 
 /** The widget a layout item names (`widget:<id>`), or null for the app's own widgets (chat, files, terminal…). */

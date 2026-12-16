@@ -1,10 +1,15 @@
 import { define, render } from "../define";
-import { LEGACY_ICON_NAMES } from "../icons.generated";
+import { LEGACY_ICON_NAMES, LUCIDE_NAMES } from "../icons.generated";
 
-/** The Lucide icon a name stands for: a Lucide name as is, or a legacy SF Symbol name through the compatibility table. */
+/**
+ * The Lucide icon a name stands for: a Lucide name as is, or a legacy SF Symbol name through the compatibility table.
+ * Undefined when it matches nothing, so the caller falls back to an initial instead of drawing an empty box.
+ */
 export function lucideName(name: string | undefined): string | undefined {
   if (!name) return undefined;
-  return LEGACY_ICON_NAMES[name] ?? LEGACY_ICON_NAMES[name.replace(/\.(fill|circle|square)$/, "")] ?? name;
+  if (LUCIDE_NAMES.has(name)) return name;
+  const mapped = LEGACY_ICON_NAMES[name] ?? LEGACY_ICON_NAMES[name.replace(/\.(fill|circle|square)$/, "")];
+  return mapped && LUCIDE_NAMES.has(mapped) ? mapped : undefined;
 }
 
 /**
