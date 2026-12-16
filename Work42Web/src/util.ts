@@ -23,6 +23,18 @@ export function symbol(name: string | undefined, extra = ""): string {
   return name && W42Symbol.enabled ?`<w42-symbol name="${esc(name)}" ${extra}></w42-symbol>` : "";
 }
 
+/**
+ * A widget's glyph wherever the page refers to it: the widget's own image when it has one (Linear's mark, say), else its
+ * Lucide icon, else nothing (the caller falls back to the title's initial). Only a PNG data URI is accepted as the image.
+ */
+export function widgetGlyph(widget: { icon?: string; iconImage?: string } | undefined, fallbackIcon?: string): string {
+  const image = widget?.iconImage;
+  if (image && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image)) {
+    return `<img src="${esc(image)}" alt="" style="display:block;width:1em;height:1em;object-fit:contain">`;
+  }
+  return symbol(widget?.icon ?? fallbackIcon);
+}
+
 type Gate = {
   op?: string;
   namespace?: string;

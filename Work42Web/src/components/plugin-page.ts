@@ -1,6 +1,6 @@
 import { define, render } from "../define";
 import type { PluginPageData } from "../plugin-page-data";
-import { esc, scrollBehavior, symbol } from "../util";
+import { esc, scrollBehavior, symbol, widgetGlyph } from "../util";
 import { DataElement, headingCss } from "./base";
 import { placedWidgets } from "./layout";
 import "./information";
@@ -122,14 +122,14 @@ export class W42PluginPage extends DataElement<PluginPageData> {
                const owners = sessions.filter((s) => s.widgets.includes(w.id)).map((s) => s.name);
                const servers = w.mcps.map((id) => d.mcps.find((m) => m.id === id)).filter((m): m is NonNullable<typeof m> => !!m);
                return `<article class="wcard">${media?.type === "image" ? `<div class="wmedia"><img src="${esc(media.url)}" alt="${esc(media.alt ?? "")}" loading="lazy"></div>` : ""}
-                 <div class="wbody"><div class="whead"><span class="wicon" aria-hidden="true">${symbol(w.icon ?? "rectangle.on.rectangle") || esc(w.title.trim().charAt(0).toUpperCase())}</span><h3>${esc(w.title)}</h3></div>
+                 <div class="wbody"><div class="whead"><span class="wicon" aria-hidden="true">${widgetGlyph(w, "rectangle.on.rectangle") || esc(w.title.trim().charAt(0).toUpperCase())}</span><h3>${esc(w.title)}</h3></div>
                  ${w.description ? `<p class="wdesc">${esc(w.description)}</p>` : ""}${owners.length ? `<p class="win"><span>In:</span> ${esc(owners.join(" · "))}</p>` : ""}
                  <div class="wcap"><h4>Widget skills</h4>${w.skills.length ? w.skills.map((n) => `<button type="button" class="chip" data-skill="${esc(n)}">${esc(n)}</button>`).join("") : `<span class="none">None</span>`}</div>
                  <div class="wcap"><h4>Widget MCPs</h4>${servers.length ? servers.map((m) => `<p class="wmcp"><strong>${esc(m.title)}</strong><br>${esc(m.description)}</p>`).join("") : `<span class="none">None</span>`}</div></div></article>`;
              })
              .join("")}</div></section>` : ""}
          ${view !== null && show("widgets") && d.widgets.length ? `<section id="widgets"><h2>Widgets</h2><div class="grid">${d.widgets
-             .map((w) => `<w42-card><div style="display:flex;gap:var(--w42-space-2);align-items:center">${symbol(w.icon ?? "rectangle.on.rectangle")}<h3>${esc(w.title)}</h3></div><p class="muted">${esc(w.description ?? "")}</p>
+             .map((w) => `<w42-card><div style="display:flex;gap:var(--w42-space-2);align-items:center">${widgetGlyph(w, "rectangle.on.rectangle")}<h3>${esc(w.title)}</h3></div><p class="muted">${esc(w.description ?? "")}</p>
                  ${w.actions.length ? `<p class="meta">${esc(w.actions.map((a) => a.title).join(" · "))}</p>` : ""}</w42-card>`)
              .join("")}</div></section>` : ""}
          ${view !== null && show("skills") && d.skills.length ? `<section id="skills"><h2>Skills</h2><div class="grid" data-skills></div></section>` : ""}

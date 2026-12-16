@@ -134,6 +134,8 @@ export interface WidgetPart {
   title: string;
   description?: string;
   icon?: string;
+  /** The widget's own image as a `data:image/png;base64,…` URI; wins over `icon` wherever the widget is shown. */
+  iconImage?: string;
   skills: string[];
   mcps: string[];
   media: MediaItem[];

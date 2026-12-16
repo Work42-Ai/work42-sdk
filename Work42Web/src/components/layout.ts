@@ -1,6 +1,6 @@
 import { define, render } from "../define";
 import type { LayoutNode, LayoutTab, PluginPageData, SessionPart, WidgetPart } from "../plugin-page-data";
-import { esc, renderMarkdown, symbol } from "../util";
+import { esc, renderMarkdown, widgetGlyph } from "../util";
 import { DataElement, headingCss } from "./base";
 
 export interface SessionView {
@@ -58,7 +58,7 @@ export class W42SessionLayout extends DataElement<SessionView> {
     const widget = widgetOf(item, data);
     const [builtInTitle, builtInIcon] = builtIn[item] ?? [item.replace(/^widget:/, ""), "square"];
     const title = widget?.title ?? builtInTitle;
-    const icon = widget?.icon ?? builtInIcon;
+    const glyph = widgetGlyph(widget ? { ...widget, icon: widget.icon ?? builtInIcon } : undefined, builtInIcon);
     const media = widget?.media.find((m) => m.type === "image") ?? widget?.media[0];
     // Skills and MCP servers come as small cards: the skill's own text (opening the reader for the whole file), the server's origin and tools.
     const skills = widget?.skills.length
@@ -84,7 +84,7 @@ export class W42SessionLayout extends DataElement<SessionView> {
           .join("")
       : `<span class="none">None</span>`;
     return `<article class="tile">
-      <div class="top"><header><span class="icon" aria-hidden="true">${symbol(icon) || esc(title.trim().charAt(0).toUpperCase())}</span><h4>${esc(title)}</h4></header>
+      <div class="top"><header><span class="icon" aria-hidden="true">${glyph || esc(title.trim().charAt(0).toUpperCase())}</span><h4>${esc(title)}</h4></header>
       ${media && media.type === "image" ? `<div class="thumb"><img src="${esc(media.url)}" alt="${esc(media.alt ?? "")}" loading="lazy"></div>` : ""}</div>
       ${widget?.description ? `<p class="desc">${esc(widget.description)}</p>` : ""}
       ${

@@ -645,6 +645,32 @@ describe("plugin search", () => {
   });
 });
 
+describe("widget icons (WOR-1123)", () => {
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+
+  it("shows a widget's own image wherever the page refers to it, else its Lucide icon", () => {
+    const d = structuredClone(fixtures[0][1]);
+    expect(d.widgets.length).toBeGreaterThan(0);
+    d.widgets[0].iconImage = png;
+    const el = page(d);
+    // Walks every shadow root under the page: the glyph sits in the layout tab or the "Also included" card.
+    const deep = (root: ParentNode, selector: string): Element[] => [
+      ...root.querySelectorAll(selector),
+      ...[...root.querySelectorAll("*")].flatMap((e) => (e.shadowRoot ? deep(e.shadowRoot, selector) : [])),
+    ];
+    expect(deep(el.shadowRoot!, `img[src="${png}"]`).length).toBeGreaterThan(0);
+    // A widget without an image keeps drawing its icon.
+    expect(deep(el.shadowRoot!, "w42-symbol").length).toBeGreaterThan(0);
+  });
+
+  it("refuses anything but a PNG data URI as the image", async () => {
+    const { widgetGlyph } = await import("../src/util");
+    expect(widgetGlyph({ iconImage: "https://evil.example/x.png", icon: "file" })).toContain("w42-symbol");
+    expect(widgetGlyph({ iconImage: 'data:image/png;base64,AA"onerror="x' })).not.toContain("onerror");
+    expect(widgetGlyph({ iconImage: png })).toContain("<img");
+  });
+});
+
 describe("taglines (WOR-1121)", () => {
   it("keeps a plugin's own tagline, else the first sentence of its description, both cut to a fixed length", async () => {
     const { shortTagline, TAGLINE_MAX } = await import("../src/util");
