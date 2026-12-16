@@ -439,22 +439,15 @@ describe("gateWords", () => {
   });
 });
 
-describe("hosts without SF Symbols", () => {
-  it("still draw the open-source icons, and show the plugin's initial when its icon is outside the set", () => {
+describe("hosts that serve no icon files", () => {
+  it("show the plugin's initial on its tile and text on glyph-only buttons", () => {
     W42Symbol.enabled = false;
     try {
-      const known = page(fixtures[0][1], 'status="installed" removable=""');
-      const knownHeader = known.shadowRoot!.querySelector("w42-plugin-header")!;
-      expect(knownHeader.shadowRoot!.querySelector(".tile w42-symbol")).not.toBeNull();
-      expect(knownHeader.shadowRoot!.querySelector(".tile .initial")).toBeNull();
-      expect(knownHeader.querySelector('w42-pill-button[title^="work42 plugin remove"] w42-symbol')).not.toBeNull();
-
-      const custom = structuredClone(fixtures[0][1]);
-      custom.plugin.icon = "not.in.the.set";
-      const el = page(custom, 'status="installed" removable=""');
+      const el = page(fixtures[0][1], 'status="installed" removable=""');
       const header = el.shadowRoot!.querySelector("w42-plugin-header")!;
       expect(header.shadowRoot!.querySelector(".tile .initial")!.textContent).toBe("R");
       expect(header.shadowRoot!.querySelector("w42-symbol")).toBeNull();
+      expect(header.querySelector('w42-pill-button[title^="work42 plugin remove"]')!.textContent).toBe("Remove");
     } finally {
       W42Symbol.enabled = true;
     }

@@ -94,6 +94,9 @@ let package = Package(
                 // provider-logos — the supported agents' marks (`SupportedAgents`, `AgentMarks`), shared by the app, the iPad app and
                 // every plugin that draws an agent.
                 .copy("Resources/provider-logos"),
+                // lucide — the Lucide icon set (ISC licence), one SVG per name: the single icon vocabulary plugins use. The app draws
+                // them natively (`LucideIcon`) and hosts serve them at `_w42/lucide/<name>.svg` to the marketplace components.
+                .copy("Resources/lucide"),
                 // VoiceOrbLens.metal — the voice orb's glass ball (`VoiceOrbView`): a refracting lens and the glass surface, compiled
                 // into this bundle's default.metallib and loaded with `ShaderLibrary.bundle(.module)`.
                 .process("Orb/VoiceOrbLens.metal"),

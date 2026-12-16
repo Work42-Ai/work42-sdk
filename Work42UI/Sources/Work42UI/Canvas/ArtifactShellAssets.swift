@@ -76,6 +76,17 @@ public enum ArtifactShellAssets {
         Bundle.module.url(forResource: "kit", withExtension: nil)
     }
 
+    // MARK: - Icons (Lucide)
+
+    /// URL prefix hosts serve the Lucide icon files from (`_w42/lucide/<name>.svg`); `W42Symbol.base` on the web side.
+    public nonisolated static let lucideAssetPrefix = "_w42/lucide/"
+
+    /// The bundled Lucide directory (`Resources/lucide`, ISC licence): one SVG per icon name. `nil` only if it is missing from the build.
+    @MainActor
+    public static func lucideDirectoryURL() -> URL? {
+        Bundle.module.url(forResource: "lucide", withExtension: nil)
+    }
+
     /// Reads one file from the bundled kit directory by its path relative to
     /// `Resources/kit` (e.g. `"w42-kit-full.css"`, `"preline/preline.js"`).
     /// Returns `nil` for a missing file or any path that would escape the kit

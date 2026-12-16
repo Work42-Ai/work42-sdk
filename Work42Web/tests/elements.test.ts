@@ -27,27 +27,26 @@ describe("registration", () => {
 });
 
 describe("w42-symbol", () => {
-  it("draws the open-source icon for a known name, including .fill variants", () => {
-    const el = mount(`<w42-symbol name="puzzlepiece.extension"></w42-symbol>`);
-    expect(el.shadowRoot!.querySelector("svg path, svg circle, svg rect, svg line")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector(".s")).toBeNull();
-    const filled = mount(`<w42-symbol name="lock.fill"></w42-symbol>`);
-    expect(filled.shadowRoot!.querySelector("svg")).not.toBeNull();
+  it("masks the named Lucide icon from the configured base", () => {
+    W42Symbol.base = "/glyphs/";
+    const el = mount(`<w42-symbol name="git-pull-request"></w42-symbol>`);
+    const span = el.shadowRoot!.querySelector<HTMLElement>(".s")!;
+    expect(span.style.getPropertyValue("--_sym")).toBe(`url("/glyphs/git-pull-request.svg")`);
+    W42Symbol.base = "/_w42/lucide/";
   });
 
-  it("masks an unknown name from the configured base", () => {
-    W42Symbol.base = "/glyphs/";
-    const el = mount(`<w42-symbol name="not.in.the.set"></w42-symbol>`);
-    const span = el.shadowRoot!.querySelector<HTMLElement>(".s")!;
-    expect(span.style.getPropertyValue("--_sym")).toBe(`url("/glyphs/not.in.the.set.png")`);
-    W42Symbol.base = "/_w42/sf/";
+  it("maps a legacy SF Symbol name, and its .fill variant, to a Lucide icon", () => {
+    const el = mount(`<w42-symbol name="arrow.triangle.pull"></w42-symbol>`);
+    expect(el.shadowRoot!.querySelector<HTMLElement>(".s")!.style.getPropertyValue("--_sym")).toContain("/git-pull-request.svg");
+    const filled = mount(`<w42-symbol name="doc.text.fill"></w42-symbol>`);
+    expect(filled.shadowRoot!.querySelector<HTMLElement>(".s")!.style.getPropertyValue("--_sym")).toContain("/file-text.svg");
   });
 
   it("updates when the name changes", () => {
     const el = mount(`<w42-symbol name="lock"></w42-symbol>`);
-    el.setAttribute("name", "not.in.the.set");
+    el.setAttribute("name", "globe");
     const span = el.shadowRoot!.querySelector<HTMLElement>(".s")!;
-    expect(span.style.getPropertyValue("--_sym")).toContain("not.in.the.set.png");
+    expect(span.style.getPropertyValue("--_sym")).toContain("globe.svg");
   });
 });
 
