@@ -33,7 +33,7 @@ public final class DemandRegistry {
     public typealias Sleep = @MainActor () async -> Void
 
     /// How many registered resources are not asleep, by namespace. Safe to read from any thread.
-    public nonisolated let liveCounts = DemandCounts()
+    public nonisolated let liveCounts: DemandCounts
 
     // MARK: Records
 
@@ -70,8 +70,14 @@ public final class DemandRegistry {
     private var timerDeadline: Duration?
     private var wakeObserver: NSObjectProtocol?
 
-    public init(clock: DemandClock = SystemDemandClock(), observesSystemWake: Bool = true) {
+    /// `counts` lets the host hand in an object it can read from any thread before the registry exists.
+    public init(
+        clock: DemandClock = SystemDemandClock(),
+        counts: DemandCounts = DemandCounts(),
+        observesSystemWake: Bool = true
+    ) {
         self.clock = clock
+        self.liveCounts = counts
         #if canImport(AppKit)
         if observesSystemWake {
             wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -349,8 +355,9 @@ public final class DemandRegistry {
 
     // MARK: Deadlines
 
-    /// Ends expired leases and starts sleeping what has been in grace long enough.
-    func sweep() {
+    /// Ends expired leases and starts sleeping what has been in grace long enough. The timer and the Mac's wake call it;
+    /// a host or a test with its own clock may call it after moving that clock.
+    public func sweep() {
         let now = clock.now()
         for record in Array(records.values) {
             let expired = record.holders.filter { $0.value.expiresAt.map { $0 <= now } ?? false }.keys
