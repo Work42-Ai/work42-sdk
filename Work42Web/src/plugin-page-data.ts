@@ -32,6 +32,23 @@ export interface PluginInfo {
   runtime?: string;
   /** Human-readable package size, e.g. "14 MB". */
   size?: string;
+  /** SPDX id of the licence (`MIT`), shown in Information. */
+  license?: string;
+}
+
+/**
+ * A plugin this one copied pieces from (`work42 plugin import`). Credit, not a dependency: the page links to the original
+ * and installs nothing for it.
+ */
+export interface BuiltFrom {
+  /** The source plugin's id. */
+  source: string;
+  /** The version the copy was taken from. */
+  version: string;
+  /** What was copied, e.g. "Session type · pr-review" (the source's own ids). */
+  pieces: string[];
+  /** Whether the author has changed the copies since. */
+  edited: boolean;
 }
 
 export interface Publisher {
@@ -220,6 +237,8 @@ export interface PluginPageData {
   fileAccess: FileAccess[];
   appGroups: string[];
   versions: VersionRow[];
+  /** The plugins this one copied pieces from; absent when it imported nothing. */
+  builtFrom?: BuiltFrom[];
 }
 
 /** A card on the search home: the part of the page data a plugin card needs. */

@@ -121,6 +121,7 @@ export class W42Information extends DataElement<PluginPageData> {
     if (oldest?.date) rows.push(["Released on", esc(dateOf(oldest.date) ?? "")]);
     if (current?.date) rows.push(["Last updated", esc(dateOf(current.date) ?? "")]);
     if (publisher) rows.push(["Publisher", `<a data-jump="publisher">${esc(publisher.displayName)}</a>`]);
+    if (p.license) rows.push(["License", esc(p.license)]);
     rows.push(["Unique Identifier", `<code>${esc(p.id)}</code>`]);
 
     const source = p.repository

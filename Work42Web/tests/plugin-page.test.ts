@@ -729,6 +729,43 @@ describe("needed plugins (WOR-1124)", () => {
   });
 });
 
+describe("built from other plugins (WOR-1129)", () => {
+  it("credits each plugin it copied from with a link to the original, its version, what was copied and whether it was edited", () => {
+    const d = structuredClone(fixtures[0][1]);
+    d.builtFrom = [
+      { source: "github", version: "1.2.6", pieces: ["Session type · pr-review", "Widget · pr-list"], edited: true },
+      { source: "jira", version: "0.4.0", pieces: ["Skill · issue-notes"], edited: false },
+    ];
+    const el = page(d);
+    const section = el.shadowRoot!.querySelector("#built-from")!;
+    expect(section.querySelectorAll(".bitem").length).toBe(2);
+    expect(section.textContent).toContain("Session type · pr-review");
+    expect(section.textContent).toContain("credit only");
+    // Only the edited one carries the mark.
+    expect(section.querySelectorAll(".nstatus").length).toBe(1);
+    expect(section.querySelector(".bitem .nstatus")!.textContent).toBe("Edited");
+    // It is attribution: the link opens the original's page, and nothing here installs.
+    const opened: string[] = [];
+    el.addEventListener("w42-open", (e) => opened.push((e as CustomEvent<{ id: string }>).detail.id));
+    (section.querySelector("[data-source=github]") as HTMLElement).click();
+    expect(opened).toEqual(["github"]);
+    expect(section.textContent).not.toContain("Installs with");
+  });
+
+  it("has no Built from section when nothing was imported", () => {
+    const el = page(structuredClone(fixtures[0][1]));
+    expect(el.shadowRoot!.querySelector("#built-from")).toBeNull();
+  });
+
+  it("shows the licence in Information", () => {
+    const d = structuredClone(fixtures[0][1]);
+    d.plugin.license = "Apache-2.0";
+    const info = page(d).shadowRoot!.querySelector("w42-information")! as HTMLElement;
+    expect(info.shadowRoot!.textContent).toContain("License");
+    expect(info.shadowRoot!.textContent).toContain("Apache-2.0");
+  });
+});
+
 describe("widget icons (WOR-1123)", () => {
   const png = "data:image/png;base64,iVBORw0KGgo=";
 

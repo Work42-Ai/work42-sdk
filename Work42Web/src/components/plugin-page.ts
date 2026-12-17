@@ -90,8 +90,21 @@ export class W42PluginPage extends DataElement<PluginPageData> {
              })
              .join("")}</div></section>`
       : "";
+    // Credit for the plugins this one copied pieces from. A link to each original, never an install.
+    const builtFrom = d.builtFrom ?? [];
+    const builtSection = builtFrom.length
+      ? `<section id="built-from" class="built"><div class="needs-head"><h2>Built from</h2><span class="label">${builtFrom.length} ${builtFrom.length === 1 ? "plugin" : "plugins"} · credit only</span></div>
+           <p class="needs-lead">${esc(d.plugin.name)} started from pieces of ${builtFrom.length === 1 ? "this plugin" : "these plugins"} and ships them as its own. They are part of ${esc(d.plugin.name)}: getting it installs nothing else, and the originals update on their own.</p>
+           <div class="built-list">${builtFrom
+             .map(
+               (b) => `<article class="bitem"><div class="bhead"><button type="button" class="nlink" data-source="${esc(b.source)}">${esc(b.source)} ↗</button><span class="meta">${esc(b.version)}</span>${
+                 b.edited ? `<span class="nstatus adds" title="${esc(d.plugin.name)} changed what it copied">Edited</span>` : ""
+               }</div><div class="nchips">${b.pieces.map((p) => `<span class="nchip">${esc(p)}</span>`).join("")}</div></article>`,
+             )
+             .join("")}</div></section>`
+      : "";
     const status = this.getAttribute("status");
-    const label = this.getAttribute("install-label") ?? (status === "installed" ? "Installed" : status === "update" ? "Update" : "Get");
+    const label =this.getAttribute("install-label") ?? (status === "installed" ? "Installed" : status === "update" ? "Update" : "Get");
     const root = render(
       this,
       `:host { display: block; color: var(--w42-text-primary); font-family: var(--w42-font-sans); font-size: var(--w42-font-size-body);
@@ -150,6 +163,11 @@ export class W42PluginPage extends DataElement<PluginPageData> {
        .nchip { border: 1px solid var(--w42-separator); border-radius: 5px; padding: 5px 8px; font-family: var(--w42-font-mono); font-size: var(--w42-listing-meta-size); color: var(--w42-text-secondary); }
        .nlink { all: unset; cursor: pointer; margin-top: auto; font-size: var(--w42-font-size-body); color: var(--w42-accent-fg); }
        .nlink:hover { text-decoration: underline; } .nlink:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
+       .built { border-top: 1px solid var(--w42-separator); padding-top: var(--w42-space-8); margin-top: var(--w42-space-10); scroll-margin-top: 96px; }
+       .built-list { display: grid; gap: var(--w42-space-4); }
+       .bitem { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border: 1px solid var(--w42-separator); border-radius: var(--w42-radius-panel); background: var(--w42-surface); }
+       .bhead { display: flex; align-items: center; gap: var(--w42-space-3); } .bhead .nlink { margin-top: 0; font-size: 17px; } .bhead .meta { font-family: var(--w42-font-mono); font-size: var(--w42-listing-meta-size); }
+       .bhead .nstatus { margin-left: auto; }
        @media (max-width: 760px) { .needs-grid { grid-template-columns: 1fr; } }
        @media (prefers-reduced-motion: reduce) { .ncard { transition: none; } }
        .sentinel { height: 1px; margin-top: 0; }
@@ -178,7 +196,7 @@ export class W42PluginPage extends DataElement<PluginPageData> {
                .map(([key, text]) => `<button type="button" data-part="${key}">${text}</button>`)
                .join("")}</nav></div>` : ""}
              <div class="sessions">${sessions.map((s) => `<w42-session-section id="session-${esc(s.id)}" data-id="${esc(s.id)}"></w42-session-section>`).join("")}</div></section>` : ""}
-         ${view === null ? needsSection : ""}
+         ${view === null ? needsSection + builtSection : ""}
          ${view === null && d.skills.length ? `<p class="allskills"><button type="button" data-all-skills>All ${d.skills.length} skill files ↗</button></p>` : ""}
          ${view === null && also.length ? `<section id="widgets" class="also"><h2>Also included</h2><div class="also-grid">${also
              .map((w) => {
@@ -249,6 +267,9 @@ export class W42PluginPage extends DataElement<PluginPageData> {
     }
     root.querySelectorAll<HTMLElement>("[data-need]").forEach((b) =>
       b.addEventListener("click", () => this.emit("w42-open", { id: b.dataset.need })),
+    );
+    root.querySelectorAll<HTMLElement>("[data-source]").forEach((b) =>
+      b.addEventListener("click", () => this.emit("w42-open", { id: b.dataset.source })),
     );
     bind("w42-facts-strip", d);
     bind("w42-media-rail", d.plugin.media);
