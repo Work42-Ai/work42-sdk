@@ -241,6 +241,28 @@ export interface PluginPageData {
   builtFrom?: BuiltFrom[];
 }
 
+/** One piece of a plugin another plugin can copy with `work42 plugin import <plugin>/<spec>`. */
+export interface ImportPiece {
+  /** What the command takes after the plugin id: `session-type:<id>`, `widget:<id>`, `skill:<name>`, `workflow:<slug>`, `intent:<id>`. */
+  spec: string;
+  kind: "session-type" | "widget" | "workflow" | "intent" | "skill";
+  /** What the person sees: the session's or widget's title. */
+  label: string;
+}
+
+/**
+ * The pieces of this plugin that can be imported. A session type stands for itself and what it needs (its workflow, button, skills
+ * and widgets come along), so only those are listed with it; widgets and skills are listed when no session type already brings them.
+ */
+export function importablePieces(data: PluginPageData): ImportPiece[] {
+  const pieces: ImportPiece[] = data.sessions.map((s) => ({ spec: `session-type:${s.id}`, kind: "session-type" as const, label: s.name }));
+  const covered = new Set(data.sessions.flatMap((s) => s.widgets));
+  const coveredSkills = new Set(data.sessions.flatMap((s) => s.sessionSkills));
+  for (const w of data.widgets) if (!covered.has(w.id)) pieces.push({ spec: `widget:${w.id}`, kind: "widget", label: w.title });
+  for (const k of data.skills) if (!coveredSkills.has(k.name)) pieces.push({ spec: `skill:${k.name}`, kind: "skill", label: k.name });
+  return pieces;
+}
+
 /** A card on the search home: the part of the page data a plugin card needs. */
 export function cardSummary(data: PluginPageData): {
   id: string;

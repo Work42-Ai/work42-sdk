@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { gateWords, searchPlugins, W42Symbol, W42PluginPage, W42PluginSearch, W42WorkflowGraph } from "../src/index";
+import { gateWords, importablePieces, searchPlugins, W42Symbol, W42PluginPage, W42PluginSearch, W42WorkflowGraph } from "../src/index";
 import type { PluginPageData } from "../src/index";
 
 const load = (name: string): PluginPageData => JSON.parse(readFileSync(`fixtures/${name}.json`, "utf8"));
@@ -763,6 +763,48 @@ describe("built from other plugins (WOR-1129)", () => {
     const info = page(d).shadowRoot!.querySelector("w42-information")! as HTMLElement;
     expect(info.shadowRoot!.textContent).toContain("License");
     expect(info.shadowRoot!.textContent).toContain("Apache-2.0");
+  });
+});
+
+describe("import into your own plugin (WOR-1130)", () => {
+  const pills = (el: HTMLElement) => [...deepAll(el.shadowRoot!, "w42-pill-button")];
+  const deepAll = (root: ParentNode, selector: string): Element[] => [
+    ...root.querySelectorAll(selector),
+    ...[...root.querySelectorAll("*")].flatMap((e) => (e.shadowRoot ? deepAll(e.shadowRoot, selector) : [])),
+  ];
+
+  it("lists what can be imported: session types first, then the widgets and skills no session type already brings", () => {
+    const d = structuredClone(fixtures[0][1]);
+    const pieces = importablePieces(d);
+    expect(pieces.filter((p) => p.kind === "session-type").map((p) => p.spec)).toEqual(d.sessions.map((s) => `session-type:${s.id}`));
+    const inSessions = new Set(d.sessions.flatMap((s) => s.widgets));
+    for (const p of pieces.filter((x) => x.kind === "widget")) expect(inSessions.has(p.spec.slice("widget:".length))).toBe(false);
+    expect(new Set(pieces.map((p) => p.spec)).size).toBe(pieces.length);
+  });
+
+  it("offers Import into… only where the host asks for it, and sends the plugin with its pieces", () => {
+    const d = structuredClone(fixtures[0][1]);
+    const without = page(d);
+    expect(pills(without).some((b) => b.textContent === "Import into…")).toBe(false);
+
+    const el = page(d, 'import-into=""');
+    const button = pills(el).find((b) => b.textContent === "Import into…") as HTMLElement | undefined;
+    expect(button).toBeDefined();
+    const heard: { id: string; pieces: { spec: string }[] }[] = [];
+    el.addEventListener("w42-import", (e) => heard.push((e as CustomEvent).detail));
+    button!.click();
+    expect(heard.length).toBe(1);
+    expect(heard[0].id).toBe(d.plugin.id);
+    expect(heard[0].pieces.map((p) => p.spec)).toEqual(importablePieces(d).map((p) => p.spec));
+  });
+
+  it("offers nothing to import from a plugin with no session types, widgets or skills", () => {
+    const d = structuredClone(fixtures[0][1]);
+    d.sessions = [];
+    d.widgets = [];
+    d.skills = [];
+    const el = page(d, 'import-into=""');
+    expect(pills(el).some((b) => b.textContent === "Import into…")).toBe(false);
   });
 });
 

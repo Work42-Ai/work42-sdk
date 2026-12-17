@@ -1,4 +1,5 @@
 import { define, render } from "../define";
+import { importablePieces } from "../plugin-page-data";
 import type { NeedCard, PluginPageData } from "../plugin-page-data";
 import { esc, scrollBehavior, symbol, widgetGlyph } from "../util";
 import { DataElement, headingCss } from "./base";
@@ -20,7 +21,7 @@ type Bindable = HTMLElement & { data?: unknown };
  * remove icon whose tooltip is the CLI command, fires `w42-remove`). Fires `w42-install` when the install button is used.
  */
 export class W42PluginPage extends DataElement<PluginPageData> {
-  static observedAttributes = ["view", "install-label", "status", "remix", "removable"];
+  static observedAttributes = ["view", "install-label", "status", "remix", "removable", "import-into"];
 
   private needCards: NeedCard[] = [];
 
@@ -253,6 +254,16 @@ export class W42PluginPage extends DataElement<PluginPageData> {
         remix.title = "Start a session that builds on this plugin";
         remix.addEventListener("click", () => this.emit("w42-remix", { id: d.plugin.id }));
         header.append(remix);
+      }
+      // Copy pieces of this plugin into one of your own (`work42 plugin import`); only where the host can start that (the app).
+      if (this.hasAttribute("import-into") && importablePieces(d).length) {
+        const importInto = document.createElement("w42-pill-button");
+        importInto.setAttribute("slot", "actions");
+        importInto.setAttribute("variant", "neutral");
+        importInto.textContent = "Import into…";
+        importInto.title = `Copy pieces of ${d.plugin.name} into one of your plugins`;
+        importInto.addEventListener("click", () => this.emit("w42-import", { id: d.plugin.id, pieces: importablePieces(d) }));
+        header.append(importInto);
       }
       if (this.hasAttribute("removable")) {
         const remove = document.createElement("w42-pill-button");

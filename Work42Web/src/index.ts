@@ -45,7 +45,7 @@ export {
 };
 export { define, glassCss } from "./define";
 export type * from "./plugin-page-data";
-export { cardSummary } from "./plugin-page-data";
+export { cardSummary, importablePieces } from "./plugin-page-data";
 export { gateHtml, gateWords } from "./util";
 export { searchPlugins, searchTerms } from "./search";
 
