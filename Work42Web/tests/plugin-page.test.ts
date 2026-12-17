@@ -470,7 +470,7 @@ describe("plugin page top (WOR-1117)", () => {
     const el = page(rc);
     const strip = el.shadowRoot!.querySelector("w42-facts-strip")!;
     const labels = Array.from(strip.shadowRoot!.querySelectorAll(".l")).map((l) => l.textContent);
-    expect(labels).toEqual(["Sessions", "Widgets", "Skills", "Permissions", ...(rc.publisher ? ["Publisher"] : []), ...(rc.plugin.size ? ["Size"] : [])]);
+    expect(labels).toEqual(["Sessions", "Widgets", "Skills", "Permissions", ...(rc.plugin.requires.length ? ["Needs"] : []), ...(rc.publisher ? ["Publisher"] : []), ...(rc.plugin.size ? ["Size"] : [])]);
     const seen: string[] = [];
     el.shadowRoot!.addEventListener("w42-jump", (e) => seen.push((e as CustomEvent<{ target: string }>).detail.target));
     strip.shadowRoot!.querySelector<HTMLElement>('[data-target="skills"]')!.click();
@@ -481,6 +481,7 @@ describe("plugin page top (WOR-1117)", () => {
     const bare = structuredClone(rc);
     bare.publisher = null;
     delete bare.plugin.size;
+    bare.plugin.requires = [];
     const strip = page(bare).shadowRoot!.querySelector("w42-facts-strip")!;
     expect(Array.from(strip.shadowRoot!.querySelectorAll(".l")).map((l) => l.textContent)).toEqual(["Sessions", "Widgets", "Skills", "Permissions"]);
   });
@@ -683,6 +684,48 @@ describe("every icon has a match (WOR-1123)", () => {
     expect(isLucide("git-pull-request")).toBe(true);
     expect(isLucide("arrow.triangle.pull")).toBe(false);
     expect(isLucide("doc.text")).toBe(false);
+  });
+});
+
+describe("needed plugins (WOR-1124)", () => {
+  const github = { id: "github", name: "GitHub", version: "1.2.6", publisher: "Work42", widgetTitles: ["GitHub PR", "GitHub PRs"], sessionNames: [] };
+  const deep = (root: ParentNode, selector: string): Element[] => [
+    ...root.querySelectorAll(selector),
+    ...[...root.querySelectorAll("*")].flatMap((e) => (e.shadowRoot ? deep(e.shadowRoot, selector) : [])),
+  ];
+
+  it("shows a Needs section with a card per needed plugin, what it adds, and a NEEDS fact", () => {
+    const d = structuredClone(fixtures[0][1]);
+    d.plugin.requires = ["github"];
+    const el = page(d, 'app=""');
+    el.needs = [{ ...github, status: "installed" }, { id: "firebase", name: "Firebase", widgetTitles: ["Firebase Crashlytics"], sessionNames: [] }];
+    const section = el.shadowRoot!.querySelector("#needs")!;
+    expect(section.querySelectorAll(".ncard").length).toBe(2);
+    expect(section.textContent).toContain("Widget · GitHub PR");
+    expect(section.querySelector(".nstatus.have")!.textContent).toBe("Installed");
+    expect(section.textContent).toContain(`Installs with ${d.plugin.name}`);
+    const strip = el.shadowRoot!.querySelector("w42-facts-strip")!;
+    expect(strip.shadowRoot!.textContent).toContain("Needs");
+  });
+
+  it("leaves the status out on the website, marks a plugin the catalog lacks, and opens a needed plugin's page", () => {
+    const d = structuredClone(fixtures[0][1]);
+    const el = page(d);
+    el.needs = [github, { id: "ghost", name: "ghost", widgetTitles: [], sessionNames: [], missing: true }];
+    const section = el.shadowRoot!.querySelector("#needs")!;
+    expect(section.querySelectorAll(".nstatus.have, .nstatus.adds").length).toBe(0);
+    expect(section.textContent).toContain("Not in the catalog");
+    const opened: string[] = [];
+    el.addEventListener("w42-open", (e) => opened.push((e as CustomEvent<{ id: string }>).detail.id));
+    (section.querySelector("[data-need=github]") as HTMLElement).click();
+    expect(opened).toEqual(["github"]);
+    expect(deep(el.shadowRoot!, '[data-need="ghost"]').length).toBe(0);
+  });
+
+  it("has no Needs section when nothing is needed", () => {
+    const el = page(structuredClone(fixtures[0][1]));
+    el.needs = [];
+    expect(el.shadowRoot!.querySelector("#needs")).toBeNull();
   });
 });
 

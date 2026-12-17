@@ -1,5 +1,5 @@
 import { define, render } from "../define";
-import type { PluginPageData } from "../plugin-page-data";
+import type { NeedCard, PluginPageData } from "../plugin-page-data";
 import { esc, scrollBehavior, symbol, widgetGlyph } from "../util";
 import { DataElement, headingCss } from "./base";
 import { placedWidgets } from "./layout";
@@ -21,6 +21,18 @@ type Bindable = HTMLElement & { data?: unknown };
  */
 export class W42PluginPage extends DataElement<PluginPageData> {
   static observedAttributes = ["view", "install-label", "status", "remix", "removable"];
+
+  private needCards: NeedCard[] = [];
+
+  /** The plugins this one needs, resolved by the host (see `NeedCard`). Empty hides the section. */
+  get needs(): NeedCard[] {
+    return this.needCards;
+  }
+
+  set needs(next: NeedCard[]) {
+    this.needCards = next ?? [];
+    if (this.isConnected && this.data) this.paint();
+  }
 
   attributeChangedCallback(): void {
     if (this.isConnected) this.paint();
@@ -50,6 +62,34 @@ export class W42PluginPage extends DataElement<PluginPageData> {
     // Widgets that no session type's layout places: the page lists them under "Also included".
     const placed = placedWidgets(sessions);
     const also = d.widgets.filter((w) => !placed.has(`widget:${w.id}`));
+    const needs = this.needCards;
+    const needTile = (n: NeedCard) => {
+      const inner = n.iconURL
+        ? `<img src="${esc(n.iconURL)}" alt="">`
+        : symbol(n.icon ?? "puzzle") || esc(n.name.trim().charAt(0).toUpperCase());
+      return `<span class="ntile"${n.color ? ` style="--_c:${esc(n.color)}"` : ""} aria-hidden="true">${inner}</span>`;
+    };
+    const needStatus = (n: NeedCard) =>
+      n.missing
+        ? `<span class="nstatus warn">Not in the catalog</span>`
+        : n.status === "installed" || n.status === "builtin"
+          ? `<span class="nstatus have">${n.status === "builtin" ? "Built in" : "Installed"}</span>`
+          : n.status === "update"
+            ? `<span class="nstatus adds">Update available</span>`
+            : this.hasAttribute("app") ? `<span class="nstatus adds">Installs with ${esc(d.plugin.name)}</span>` : "";
+    const needsSection = needs.length
+      ? `<section id="needs" class="needs"><div class="needs-head"><h2>Needs</h2><span class="label">${needs.length} ${needs.length === 1 ? "plugin" : "plugins"} · installed with ${esc(d.plugin.name)}</span></div>
+           <p class="needs-lead">${esc(d.plugin.name)} builds on ${needs.length === 1 ? "this plugin" : "these plugins"}. Getting it installs ${needs.length === 1 ? "it" : "them"} too, and ${needs.length === 1 ? "it stays" : "they stay"} while ${esc(d.plugin.name)} is installed. Each is its own plugin, with its own page, publisher and updates.</p>
+           <div class="needs-grid">${needs
+             .map((n) => {
+               const adds = [...n.widgetTitles.slice(0, 3).map((t) => `Widget · ${t}`), ...(n.widgetTitles.length > 3 ? [`+${n.widgetTitles.length - 3} more`] : []), ...n.sessionNames.slice(0, 2).map((t) => `Session · ${t}`)];
+               return `<article class="ncard"><header>${needTile(n)}<div class="nname"><h3>${esc(n.name)}</h3><span class="meta">${esc([n.publisher, n.version].filter(Boolean).join(" · "))}</span></div>${needStatus(n)}</header>
+                 ${n.tagline ? `<p class="ntag">${esc(n.tagline)}</p>` : ""}
+                 ${adds.length ? `<div class="nadds"><span class="label">What it adds</span><div class="nchips">${adds.map((a) => `<span class="nchip">${esc(a)}</span>`).join("")}</div></div>` : ""}
+                 ${n.missing ? "" : `<button type="button" class="nlink" data-need="${esc(n.id)}">View ${esc(n.name)} ↗</button>`}</article>`;
+             })
+             .join("")}</div></section>`
+      : "";
     const status = this.getAttribute("status");
     const label = this.getAttribute("install-label") ?? (status === "installed" ? "Installed" : status === "update" ? "Update" : "Get");
     const root = render(
@@ -89,6 +129,29 @@ export class W42PluginPage extends DataElement<PluginPageData> {
        .wmcp { margin: 0 0 12px; font-size: var(--w42-font-size-small); line-height: 1.6; color: var(--w42-text-secondary); } .wmcp strong { color: var(--w42-text-primary); font-weight: 500; }
        .none { font-size: var(--w42-font-size-small); color: var(--w42-text-tertiary); }
        @media (max-width: 600px) { .also-grid { grid-template-columns: 1fr; } }
+       .needs { border-top: 1px solid var(--w42-separator); padding-top: var(--w42-space-8); margin-top: var(--w42-space-10); scroll-margin-top: 96px; }
+       .needs-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--w42-space-4); }
+       .needs-lead { max-width: 720px; margin: 0 0 var(--w42-space-6); font-size: var(--w42-font-size-small); line-height: 1.6; color: var(--w42-text-secondary); }
+       .needs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--w42-space-6); }
+       .ncard { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px 22px; border: 1px solid var(--w42-separator); border-radius: var(--w42-radius-panel);
+                background: var(--w42-surface); transition: border-color var(--w42-motion-fast); }
+       .ncard:hover { border-color: var(--w42-listing-hover-border); }
+       .ncard header { display: flex; align-items: center; gap: var(--w42-space-3); }
+       .ntile { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; overflow: hidden; border-radius: 11px; background: var(--_c, var(--w42-accent)); color: var(--w42-on-accent); font-size: 19px; font-weight: 650; }
+       .ntile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+       .nname { min-width: 0; } .nname h3 { font-size: 21px; font-weight: 400; letter-spacing: -0.025em; line-height: 1.2; } .nname .meta { font-family: var(--w42-font-mono); font-size: var(--w42-listing-meta-size); }
+       .nstatus { margin-left: auto; flex: none; border-radius: 5px; padding: 5px 8px; font-family: var(--w42-font-mono); font-size: var(--w42-listing-meta-size); white-space: nowrap; border: 1px solid var(--w42-separator); color: var(--w42-text-secondary); }
+       .nstatus.have { color: var(--w42-success); border-color: color-mix(in srgb, var(--w42-success) 30%, transparent); background: color-mix(in srgb, var(--w42-success) 9%, transparent); }
+       .nstatus.adds { color: var(--w42-accent-fg); border-color: color-mix(in srgb, var(--w42-accent) 30%, transparent); background: color-mix(in srgb, var(--w42-accent) 9%, transparent); }
+       .nstatus.warn { color: var(--w42-danger); border-color: color-mix(in srgb, var(--w42-danger) 30%, transparent); }
+       .ntag { font-size: 13.5px; line-height: 1.6; color: var(--w42-text-secondary); }
+       .nadds { padding-top: 12px; border-top: 1px solid var(--w42-separator); } .nadds .label { display: block; margin-bottom: 8px; }
+       .nchips { display: flex; flex-wrap: wrap; gap: 6px; }
+       .nchip { border: 1px solid var(--w42-separator); border-radius: 5px; padding: 5px 8px; font-family: var(--w42-font-mono); font-size: var(--w42-listing-meta-size); color: var(--w42-text-secondary); }
+       .nlink { all: unset; cursor: pointer; margin-top: auto; font-size: var(--w42-font-size-body); color: var(--w42-accent-fg); }
+       .nlink:hover { text-decoration: underline; } .nlink:focus-visible { outline: 2px solid var(--w42-focus-ring); outline-offset: 2px; }
+       @media (max-width: 760px) { .needs-grid { grid-template-columns: 1fr; } }
+       @media (prefers-reduced-motion: reduce) { .ncard { transition: none; } }
        .sentinel { height: 1px; margin-top: 0; }
        .bar { position: sticky; top: 0; z-index: 105; display: flex; align-items: center; justify-content: space-between; gap: var(--w42-space-4);
               padding: var(--w42-space-4) 0; background: var(--w42-backdrop); isolation: isolate; margin-top: var(--w42-space-4); }
@@ -115,6 +178,7 @@ export class W42PluginPage extends DataElement<PluginPageData> {
                .map(([key, text]) => `<button type="button" data-part="${key}">${text}</button>`)
                .join("")}</nav></div>` : ""}
              <div class="sessions">${sessions.map((s) => `<w42-session-section id="session-${esc(s.id)}" data-id="${esc(s.id)}"></w42-session-section>`).join("")}</div></section>` : ""}
+         ${view === null ? needsSection : ""}
          ${view === null && d.skills.length ? `<p class="allskills"><button type="button" data-all-skills>All ${d.skills.length} skill files ↗</button></p>` : ""}
          ${view === null && also.length ? `<section id="widgets" class="also"><h2>Also included</h2><div class="also-grid">${also
              .map((w) => {
@@ -183,6 +247,9 @@ export class W42PluginPage extends DataElement<PluginPageData> {
         header.append(remove);
       }
     }
+    root.querySelectorAll<HTMLElement>("[data-need]").forEach((b) =>
+      b.addEventListener("click", () => this.emit("w42-open", { id: b.dataset.need })),
+    );
     bind("w42-facts-strip", d);
     bind("w42-media-rail", d.plugin.media);
     bind("w42-info-grid", d);
@@ -241,6 +308,7 @@ export class W42PluginPage extends DataElement<PluginPageData> {
 
     const jump = (target: string) => {
       if (target === "sessions") return reveal(root.getElementById("sessions"));
+      if (target === "needs") return reveal(root.getElementById("needs"));
       if (target === "widgets") return toSession(0, "layout");
       if (target === "skills") return toSession(0, "capabilities");
       reveal(root.getElementById("information") ?? root.getElementById("about"));

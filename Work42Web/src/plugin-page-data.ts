@@ -142,6 +142,27 @@ export interface WidgetPart {
   actions: WidgetAction[];
 }
 
+/**
+ * A plugin another plugin needs (`plugin.requires`), resolved by the host: the page shows one card per needed plugin, so a person
+ * sees what Get brings along. `status` is what the app knows of it (the website knows nothing and leaves it out); `missing` marks
+ * an id the catalog does not have.
+ */
+export interface NeedCard {
+  id: string;
+  name: string;
+  version?: string;
+  publisher?: string;
+  tagline?: string;
+  icon?: string;
+  iconURL?: string;
+  color?: string;
+  /** Titles of the widgets it adds, and names of the session types. */
+  widgetTitles: string[];
+  sessionNames: string[];
+  status?: "installed" | "update" | "builtin";
+  missing?: boolean;
+}
+
 export interface SkillPart {
   name: string;
   description: string;

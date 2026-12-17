@@ -67,6 +67,8 @@ export class W42FactsStrip extends DataElement<PluginPageData> {
       { label: "Skills", value: String(d.skills.length), target: "skills" },
       { label: "Permissions", value: String(d.permissions.length), target: "permissions" },
     ];
+    // What the plugin needs: a count that scrolls to the Needs section.
+    if (d.plugin.requires.length) facts.push({ label: "Needs", value: `${d.plugin.requires.length} ${d.plugin.requires.length === 1 ? "plugin" : "plugins"}`, target: "needs", words: true });
     if (d.publisher) facts.push({ label: "Publisher", value: d.publisher.displayName, target: "publisher", words: true });
     if (d.plugin.size) facts.push({ label: "Size", value: d.plugin.size, words: true });
     const root = render(

@@ -169,7 +169,7 @@ export class W42SessionLayout extends DataElement<SessionView> {
        .tile header { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
        .icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--w42-elevated); border: 1px solid var(--w42-separator); color: var(--w42-accent-fg); font-size: 18px; }
        .tile h4 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
-       .desc { margin: 8px 0 14px; padding-bottom: 14px; border-bottom: 1px solid var(--w42-separator); font-size: 13.5px; line-height: 1.6; color: var(--w42-text-secondary); }
+       .desc { margin: 8px 0 14px; font-size: 13.5px; line-height: 1.6; color: var(--w42-text-secondary); }
        .top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--w42-space-4); }
        .thumb { width: 132px; flex: none; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; border: 1px solid var(--w42-separator); background: var(--w42-elevated); }
        .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
