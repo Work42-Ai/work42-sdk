@@ -78,7 +78,19 @@ public final class DefaultWebSectionLiveStore: WebSectionLiveStore {
 @Observable
 public final class BrowserWorkspace {
     public let model: BrowserWidgetModel
-    @ObservationIgnored private let store: any WebSectionLiveStore
+    /// Where the live views are kept. Held weakly when the store owns this workspace (`retainsStore: false`): the Mac's cache keeps
+    /// every workspace it makes, so a strong reference back would keep the cache, and every page in it, alive for good.
+    @ObservationIgnored private weak var weakStore: (any WebSectionLiveStore)?
+    @ObservationIgnored private var strongStore: (any WebSectionLiveStore)?
+    /// Stands in if the store that owned this workspace is gone; a workspace never outlives its owner in practice.
+    @ObservationIgnored private lazy var orphanStore: any WebSectionLiveStore = DefaultWebSectionLiveStore()
+    private var store: any WebSectionLiveStore { weakStore ?? strongStore ?? orphanStore }
+    /// The session (or other scope) this browser's pages belong to, for the demand registry: a tab's page is the resource
+    /// `page/<scope>/<tab id>`, the key presence and the devices hold when they look at that tab. Nil: pages are not in the registry.
+    @ObservationIgnored public var demandScope: String?
+    /// Every cache slot a tab's pages have lived in: a plain tab's own slot and the slot of each Jira or GitHub PR address it went
+    /// to. Closing the tab releases all of them.
+    @ObservationIgnored private var pageKeys: [UUID: Set<String>] = [:]
     /// A data store key for plain pages, to keep a device's logins apart per Mac; nil is the shared `browser` store.
     @ObservationIgnored private let genericDataStoreKey: String?
     /// A CSS selector a custom widget isolates on its plain pages (a Jira or GitHub address keeps its own preset); nil or empty
@@ -97,10 +109,10 @@ public final class BrowserWorkspace {
     /// the addresses the tabs already have.
     public init(
         model: BrowserWidgetModel, store: any WebSectionLiveStore, genericDataStoreKey: String? = nil, genericSelector: String? = nil,
-        dataStoreScope: String? = nil
+        dataStoreScope: String? = nil, retainsStore: Bool = true
     ) {
         self.model = model
-        self.store = store
+        if retainsStore { strongStore = store } else { weakStore = store }
         self.genericDataStoreKey = genericDataStoreKey
         self.genericSelector = genericSelector
         self.dataStoreScope = dataStoreScope
@@ -157,7 +169,9 @@ public final class BrowserWorkspace {
             if let genericSelector, !genericSelector.isEmpty { spec.selector = genericSelector }
         }
         applyScope(to: &spec)
+        pageKeys[tab.id, default: []].insert(key)
         let live = store.liveView(for: spec, cacheKey: key)
+        if let demandScope { live.demandKey = Self.demandKey(scope: demandScope, tab: tab.id) }
         // A page the person clicked to (not typed) is kept on the tab, so a restored tab reopens the real page.
         live.onURLChange = { [weak model] landed in
             guard let model, let current = model.tabs.first(where: { $0.id == tab.id }), current.url != landed else { return }
@@ -177,6 +191,11 @@ public final class BrowserWorkspace {
 
     /// The cache slot of a plain tab's page.
     public static func cacheKey(of tab: UUID) -> String { "browser:\(tab)" }
+
+    /// The demand resource of a tab's page: what a device that looks at the tab, or an agent that acts on it, holds.
+    public static func demandKey(scope: String, tab: UUID) -> ResourceKey {
+        ResourceKey(namespace: "page", scope: scope, id: tab.uuidString)
+    }
 
     /// Typing an address loads it in the active tab's own view; an empty tab builds its view from it.
     public func navigate(to url: URL) {
@@ -201,6 +220,7 @@ public final class BrowserWorkspace {
         // The popup's web view already shares its opener's store; the spec's key is what the live view reports it by.
         if let genericDataStoreKey { spec.dataStoreKey = genericDataStoreKey }
         applyScope(to: &spec)
+        pageKeys[id, default: []].insert(Self.cacheKey(of: id))
         let live = store.adopt(popup, spec: spec, cacheKey: Self.cacheKey(of: id))
         live.onClose = { [weak self] in
             // WebKit is inside its own close callback: let it return before the view is torn down.
@@ -214,8 +234,22 @@ public final class BrowserWorkspace {
         return true
     }
 
+    /// The browser itself is going (its widget was closed): every page of every tab goes, whatever slot it is in.
+    public func releaseAllPages() {
+        var keys = pageKeys.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+        for tab in model.tabs { keys.insert(Self.cacheKey(of: tab.id)) }
+        pageKeys = [:]
+        for key in keys { store.release(cacheKey: key) }
+        syncPins()
+    }
+
+    /// A tab closed: every page it had goes, the plain page and the Jira or GitHub PR pages it navigated to, except a slot another
+    /// tab of this browser still uses (two tabs on one PR share its page).
     private func release(tab id: UUID) {
-        store.release(cacheKey: Self.cacheKey(of: id))
+        var keys = pageKeys.removeValue(forKey: id) ?? []
+        keys.insert(Self.cacheKey(of: id))
+        let inUse = pageKeys.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+        for key in keys where !inUse.contains(key) { store.release(cacheKey: key) }
         syncPins()
     }
 }

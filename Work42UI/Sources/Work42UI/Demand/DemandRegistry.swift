@@ -31,6 +31,9 @@ public final class DemandRegistry {
 
     public typealias Wake = @MainActor () async throws -> Void
     public typealias Sleep = @MainActor () async -> Void
+    /// Asked once a resource's grace has ended, just before it would sleep: false means "not now" (it holds live state
+    /// that cannot be rebuilt, such as a form being typed in), and it stays awake for another grace.
+    public typealias CanSleep = @MainActor () async -> Bool
 
     /// How many registered resources are not asleep, by namespace. Safe to read from any thread.
     public nonisolated let liveCounts: DemandCounts
@@ -46,6 +49,7 @@ public final class DemandRegistry {
     private struct Registered {
         let serial: Int
         let grace: Duration
+        let canSleep: CanSleep?
         let wake: Wake
         let sleep: Sleep
     }
@@ -106,6 +110,7 @@ public final class DemandRegistry {
         _ key: ResourceKey,
         grace: Duration,
         awake: Bool = true,
+        canSleep: CanSleep? = nil,
         wake: @escaping Wake,
         sleep: @escaping Sleep
     ) -> Registration {
@@ -113,7 +118,7 @@ public final class DemandRegistry {
         if record.registered != nil { retire(record, error: .unregistered) }
         nextSerial += 1
         let serial = nextSerial
-        record.registered = Registered(serial: serial, grace: grace, wake: wake, sleep: sleep)
+        record.registered = Registered(serial: serial, grace: grace, canSleep: canSleep, wake: wake, sleep: sleep)
         record.state = awake ? .awake : .asleep
         record.graceDeadline = nil
         record.lastWakeFailure = nil
@@ -331,6 +336,16 @@ public final class DemandRegistry {
                 reconcile(record)   // a holder may have gone while we woke
                 if record.state == .awake { return }
             } else if record.state == .grace, let deadline = record.graceDeadline, clock.now() >= deadline {
+                if let canSleep = registered.canSleep {
+                    let allowed = await canSleep()
+                    guard isCurrent(record, serial) else { return }
+                    // Asked, then looked again: a holder may have come, or the grace been restarted, while it answered.
+                    guard record.state == .grace, record.holders.isEmpty else { continue }
+                    if !allowed {
+                        record.graceDeadline = clock.now() + max(registered.grace, .seconds(5))
+                        return
+                    }
+                }
                 record.state = .sleeping
                 record.graceDeadline = nil
                 publish()

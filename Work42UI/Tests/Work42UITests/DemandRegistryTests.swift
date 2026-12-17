@@ -39,6 +39,9 @@ private final class Rig {
     var wakeGate: Gate?
     var sleepGate: Gate?
     var wakeError: Error?
+    var canSleepAnswer = true
+    var canSleepGate: Gate?
+    var asked = 0
     private var running = 0
 
     init() {
@@ -49,6 +52,11 @@ private final class Rig {
     func register(grace: Duration = .seconds(300), awake: Bool = true) -> Registration {
         registry.register(
             key, grace: grace, awake: awake,
+            canSleep: { [self] in
+                asked += 1
+                if let canSleepGate { await canSleepGate.wait() }
+                return canSleepAnswer
+            },
             wake: { [self] in
                 begin("wake")
                 defer { running -= 1 }
@@ -199,6 +207,47 @@ struct DemandRegistryTests {
         dropped = nil
         #expect(dropped == nil)
         #expect(rig.state() == .grace)
+    }
+
+    @Test("a resource that says it cannot sleep stays awake, is asked again after another grace, and sleeps once it can")
+    func veto() async {
+        let rig = Rig()
+        rig.canSleepAnswer = false
+        rig.register()
+        await rig.advance(.seconds(301))
+        #expect(rig.state() == .grace)
+        #expect(rig.asked == 1)
+        #expect(rig.log.isEmpty)
+
+        await rig.advance(.seconds(100))   // the next ask is a grace after the refusal, not sooner
+        #expect(rig.asked == 1)
+        await rig.advance(.seconds(201))
+        #expect(rig.asked == 2)
+        #expect(rig.state() == .grace)
+
+        rig.canSleepAnswer = true
+        await rig.advance(.seconds(301))
+        #expect(rig.state() == .asleep)
+        #expect(rig.log == ["sleep"])
+    }
+
+    @Test("a holder that arrives while the resource is being asked whether it can sleep keeps it awake")
+    func holderDuringVeto() async {
+        let rig = Rig()
+        let gate = Gate()
+        rig.canSleepGate = gate
+        rig.register()
+        rig.clock.advance(by: .seconds(301))
+        rig.registry.sweep()
+        await rig.yield { rig.asked == 1 }
+        #expect(rig.asked == 1)
+
+        let demand = rig.registry.acquire(rig.key, by: ipad)
+        gate.open()
+        await rig.registry.settle()
+        #expect(rig.state() == .awake)
+        #expect(rig.log.isEmpty)
+        #expect(demand.isActive)
     }
 
     @Test("a lease runs out unless renewed")
