@@ -278,6 +278,9 @@ private func hostCalls() throws -> [ExtensionCall] {
         try call("extension", "hook", widgetId: nil,
                  ExtensionPayload.Hook(event: "onCreate", name: "frozen", worktreePath: "/tmp/frozen", params: [:])),
         try call("extension", "releaseSession", widgetId: nil, ExtensionEmpty()),
+        // 4.3.0 (WOR-1137): the heavy resources are released while nothing uses them, and brought back.
+        try call("extension", "trim", sessionId: nil, widgetId: nil, ExtensionPayload.ResourceDemand(epoch: 1)),
+        try call("extension", "restore", sessionId: nil, widgetId: nil, ExtensionPayload.ResourceDemand(epoch: 2)),
     ]
 }
 
@@ -295,7 +298,7 @@ private func readHostReply(_ name: ExtensionHostCallName, _ payload: Data) throw
     case .isSamePage:
         _ = try ExtensionJSON.decode(ExtensionPayload.SamePageAnswer.self, from: payload)
     case .cancelTool, .performIntent, .selectMenuOption, .openLink, .backgroundStart, .backgroundStop, .hook, .releaseSession,
-         .activate, .viewers, .commitSelection:
+         .activate, .viewers, .commitSelection, .trim, .restore:
         _ = try ExtensionJSON.decode(ExtensionEmpty.self, from: payload)
     }
 }
@@ -1103,6 +1106,14 @@ struct FrozenWireTests {
                 // Work42 ignores this error: the older extension's buttons read the same for everyone, as before.
                 await #expect(throws: WidgetServiceError.self) {
                     try await link.sendViewers([.solo, frozenReviewer], sessionId: "s-frozen")
+                }
+            case .trim, .restore:
+                // Work42 never sends these to an extension whose handshake lacks `resourceDemandV1` (an older one's does); were one
+                // sent, the answer is an error and the extension keeps everything, as before.
+                let call = try ExtensionCall.make(service: "extension", method: name == .trim ? "trim" : "restore", sessionId: nil,
+                                                  widgetId: nil, payload: ExtensionPayload.ResourceDemand(epoch: 1))
+                await #expect(throws: WidgetServiceError.self) {
+                    _ = try await link.send(call, kind: .ui, as: ExtensionEmpty.self)
                 }
             default:
                 Issue.record("\(name.rawValue) is new since \(release(previous)): test how the host falls back when an older extension does not know it")
