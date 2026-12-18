@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.4.0 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 4.3.0).
+
+- **A page two Browser tabs share is never given up while it is shown (WOR-1145).** `WebViewIdleReaper` moves a page's registration and its window hold to the new key when the cache hands the page to another tab, and a page that loses its key goes back to the reaper's own clock. Before, the second tab's page could be reaped from under the person after five minutes.
+- `Work42WebView.livePages()` and `WebPageInfo` (WOR-1147): the live web pages as a host and nothing else of their address, the WebKit process that renders each, whether it is on screen and the widget that owns it. For memory telemetry; a page with no persistent data store reports `private`, and a page with no host `local`.
+
 ## 4.3.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.2.0).
