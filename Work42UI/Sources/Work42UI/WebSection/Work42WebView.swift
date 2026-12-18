@@ -104,6 +104,10 @@ public enum WebViewRole: Sendable {
 }
 
 public enum Work42WebView {
+    /// How many web views made by `make` are still alive. Readable from any thread (perf telemetry reads it
+    /// off the main actor); only the number leaves the process, never a view or its address.
+    public nonisolated static var liveCount: Int { WebViewCensus.shared.count }
+
     /// The only way to create a web view in Work42. `configuration` carries the caller's scripts and handlers.
     public static func make(
         configuration: WKWebViewConfiguration = WKWebViewConfiguration(),
@@ -112,7 +116,9 @@ public enum Work42WebView {
     ) -> WKWebView {
         switch role {
         case .offscreen:
-            return WKWebView(frame: frame, configuration: configuration)
+            let view = WKWebView(frame: frame, configuration: configuration)
+            WebViewCensus.shared.add(view)
+            return view
         case .interactive:
             return make(PolicyWebView.self, configuration: configuration, role: role, frame: frame)
         }
@@ -128,7 +134,32 @@ public enum Work42WebView {
     ) -> T {
         let view = type.init(frame: frame, configuration: configuration)
         view.install(role)
+        WebViewCensus.shared.add(view)
         return view
+    }
+}
+
+/// Weak references to the web views `Work42WebView.make` built, so the live ones can be counted.
+nonisolated final class WebViewCensus: @unchecked Sendable {
+    static let shared = WebViewCensus()
+
+    private struct Entry { weak var view: WKWebView? }
+
+    private let lock = NSLock()
+    private var entries: [Entry] = []
+
+    func add(_ view: WKWebView) {
+        lock.lock()
+        defer { lock.unlock() }
+        entries.removeAll { $0.view == nil }
+        entries.append(Entry(view: view))
+    }
+
+    var count: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        entries.removeAll { $0.view == nil }
+        return entries.count
     }
 }
 

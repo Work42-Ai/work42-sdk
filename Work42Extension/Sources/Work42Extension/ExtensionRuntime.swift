@@ -26,6 +26,9 @@ extension ExtensionPayload {
         public var sdkVersion: String, widgets: [ExtensionWidgetDescription], hasSessionHooks: Bool
         /// The MCP tools each session type declares (3.5.0). Nil: none.
         public var sessionTypes: [ExtensionSessionTypeDescription]?
+        /// True: this runtime answers `extension.trim` and `extension.restore`, so Work42 may ask the extension to release its
+        /// heavy resources while nothing uses them. Absent (every older extension): Work42 never sends them.
+        public var resourceDemandV1: Bool?
         public init(sdkVersion: String, widgets: [ExtensionWidgetDescription], hasSessionHooks: Bool) {
             self.sdkVersion = sdkVersion; self.widgets = widgets; self.hasSessionHooks = hasSessionHooks
         }
@@ -96,6 +99,11 @@ extension ExtensionPayload {
         public var start: BrowserStart?
         public init(start: BrowserStart?) { self.start = start }
     }
+    /// `extension.trim` and `extension.restore` arguments: Work42 numbers its requests, so a late one never undoes a newer one.
+    nonisolated public struct ResourceDemand: Codable, Sendable, Equatable {
+        public var epoch: Int
+        public init(epoch: Int) { self.epoch = epoch }
+    }
     /// `extension.backgroundStart` arguments.
     nonisolated public struct BackgroundStart: Codable, Sendable {
         public var taskId: String?
@@ -135,6 +143,20 @@ nonisolated enum ExtensionHostCallName: String, CaseIterable, Sendable {
     case viewers = "extension.viewers"
     /// 3.9.0: dictation made a comment on a selection a scene presented (`comments.presentSelection`): run its `makeComment`.
     case commitSelection = "extension.commitSelection"
+    /// 4.3.0: nothing uses the extension's heavy resources (caches, servers, connections): release them (`Work42WidgetResourceDemand`).
+    /// Sent only to an extension whose handshake says `resourceDemandV1`. Processes, agents and routines are not stopped.
+    case trim = "extension.trim"
+    /// 4.3.0: something uses them again: bring them back.
+    case restore = "extension.restore"
+}
+
+/// A widget that holds something heavy it can give back and get again (a cache, a language server, a connection). Work42 asks
+/// for `trimResources()` when nobody has used the plugin for a while and `restoreResources()` when someone does again; a widget that
+/// does not conform is never asked, and the extension itself is never stopped for idleness (WOR-1137).
+@MainActor
+public protocol Work42WidgetResourceDemand: Work42Widget {
+    func trimResources() async
+    func restoreResources() async
 }
 
 @MainActor
@@ -232,14 +254,16 @@ public final class Work42ExtensionRuntime {
             case .handshake:
                 // A template instance per widget, only read for its metadata (never activated), as the in-process
                 // loader reads its template.
-                return try .success(ExtensionPayload.Handshake(
+                var handshake = ExtensionPayload.Handshake(
                     sdkVersion: Work42SDKCompatibility.version,
                     widgets: factories.map { ExtensionWidgetDescription(describing: $0.make()) },
                     hasSessionHooks: sessionHooks != nil,
                     sessionTypes: sessionTypeFactories.isEmpty ? nil : sessionTypeFactories.map { factory in
                         ExtensionSessionTypeDescription(id: factory.id,
                                                         mcps: factory.make().mcpTools.map(PluginMCPDescription.init(describing:)))
-                    }))
+                    })
+                handshake.resourceDemandV1 = true
+                return try .success(handshake)
             case .callTool:
                 let args = try ExtensionJSON.decode(ExtensionPayload.CallTool.self, from: call.payload)
                 return try .success(await callTool(call, args))
@@ -300,9 +324,28 @@ public final class Work42ExtensionRuntime {
                 let args = try ExtensionJSON.decode(ExtensionPayload.SelectionCommit.self, from: call.payload)
                 try annotations.commit(token: args.token, body: args.body, sessionId: call.sessionId)
                 return try .success(ExtensionEmpty())
+            case .trim, .restore:
+                let args = try ExtensionJSON.decode(ExtensionPayload.ResourceDemand.self, from: call.payload)
+                await setTrimmed(name == .trim, epoch: args.epoch)
+                return try .success(ExtensionEmpty())
             }
         } catch {
             return .failure(error)
+        }
+    }
+
+    /// Whether the heavy resources are released now, and the newest request answered: an older one that arrives late is ignored.
+    private var trimmed = false
+    private var demandEpoch = 0
+
+    private func setTrimmed(_ wantTrimmed: Bool, epoch: Int) async {
+        guard epoch >= demandEpoch else { return }
+        demandEpoch = epoch
+        guard wantTrimmed != trimmed else { return }
+        trimmed = wantTrimmed
+        for (_, entry) in instances {
+            guard let widget = entry.widget as? any Work42WidgetResourceDemand else { continue }
+            if wantTrimmed { await widget.trimResources() } else { await widget.restoreResources() }
         }
     }
 

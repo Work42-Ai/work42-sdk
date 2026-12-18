@@ -1539,6 +1539,13 @@ public final class WebSectionLiveView {
     /// A page WebKit created for a window the page opened (and keeps `window.opener` for): never given up.
     public var isAdopted = false
 
+    /// The resource this page is in the demand registry (WOR-1134), set by whoever knows what tab or slot the page is. With a
+    /// registry configured on `WebViewIdleReaper`, a page with a key is kept while anyone holds the key and given up after
+    /// `idleLimit` without a holder; a page without one is given up by the reaper's own clock.
+    public var demandKey: ResourceKey? {
+        didSet { if demandKey != oldValue { WebViewIdleReaper.shared.keyChanged(self) } }
+    }
+
     /// The address to come back to when this page is given up: where it is now, unless it has not loaded anything (no address, or the
     /// blank page).
     public var resumeURL: URL? {

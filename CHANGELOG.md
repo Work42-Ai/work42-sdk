@@ -4,6 +4,12 @@
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.2.0).
 
+- **One demand foundation (WOR-1131).** Work42 keeps a resource (a web page, a folder's watches, a language server, an extension's caches) awake only while something uses it, and lets it go after a grace period.
+  - `DemandRegistry`, `ResourceKey`, `Consumer`, `Demand`, `ResourceState` and `ManualDemandClock` (Work42UI): resources register with a grace period, a `wake`, a `sleep` and an optional `canSleep` veto; anything that uses one holds a `Demand` on it, optionally as a lease that is renewed.
+  - `WebViewIdleReaper` decides from the registry: a page nobody holds is given up after five minutes and rebuilt at the same address when it is wanted again. `BrowserWorkspace` no longer keeps its pages alive on its own.
+  - `extension.trim` and `extension.restore` (Work42Extension): Work42 asks an extension to release its heavy resources while nothing uses them, and to bring them back. The handshake says `resourceDemandV1` when the extension answers them, and Work42 never sends them otherwise. `Work42WidgetResourceDemand` is the protocol a widget conforms to (`trimResources()`, `restoreResources()`); a widget that does not conform is never asked, and the extension is never stopped for being idle.
+  - `SharedSelectionTextSurface` reads its text only when there is something to share, and its poll is coalescible.
+
 - `WidgetStorageService.changes(namespace:)` (WOR-1023): the namespace as `list(namespace:)` answers it now, then again after each change, for as long as the stream is iterated. A widget that draws from storage other devices write reads it instead of asking again and again. The default finishes at once, so a host or a test double that cannot tell when storage changes needs no change; Work42 on a Mac reads the namespace again every second, and on another device the widget's own storage stream carries it.
 
 - `ExtensionPayload.SessionContext.refresh` (WOR-1111): sent with `extension.activate` for a widget that is already activated in a session and has no page yet. The runtime runs the widget's `activate(services:)` again, so a widget that reads the session's data while it activates (the Linear documents) reads it again after the host has attached the session's services or the data was stored. Absent from older hosts, which leave an activated widget alone.

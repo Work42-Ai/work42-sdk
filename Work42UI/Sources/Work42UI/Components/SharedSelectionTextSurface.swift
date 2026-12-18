@@ -64,9 +64,12 @@ public final class SharedSelectionTextSurface {
         self.place = place
         hub.observe(self) { [weak self] in self?.redraw() }
         if polls {
-            poller = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
+            let timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.selectionChanged() }
             }
+            // A beat that may be a little late lets the system fold this wake-up into others.
+            timer.tolerance = 0.1
+            poller = timer
         }
         redraw()
     }
@@ -75,18 +78,18 @@ public final class SharedSelectionTextSurface {
     public func selectionChanged() {
         guard let place, let host else { return }
         let range = host.sharedSelectedRange
-        let text = host.sharedText
         let editing = host.sharedIsEditing
-        // A selection always; a bare caret only while they type here.
-        guard range.location != NSNotFound, range.length > 0 || editing,
-              let quotes = SharedSelectionText.quote(range, in: text, caret: editing) else {
+        func clear() {
             lastRange = range
             local = nil
             guard reportedKey != nil else { return }
             reportedKey = nil
             hub.report(nil, from: self)
-            return
         }
+        // A selection always; a bare caret only while they type here. Most beats have neither, and those do not read the text.
+        guard range.location != NSNotFound, range.length > 0 || editing else { return clear() }
+        let text = host.sharedText
+        guard let quotes = SharedSelectionText.quote(range, in: text, caret: editing) else { return clear() }
         let backward = SharedSelectionText.backward(from: lastRange, to: range, wasBackward: local?.backward ?? false)
         lastRange = range
         let selection = SharedSelectionLocal(place: place, start: quotes.start, end: quotes.end, backward: backward)
