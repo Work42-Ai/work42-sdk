@@ -44,8 +44,9 @@ public final class WebViewIdleReaper {
         var attached = false
         var lastActivity = ContinuousClock.now
         var timer: Task<Void, Never>?
-        /// Set while the registry decides for this page.
+        /// Set while the registry decides for this page, with the key it is registered under.
         var registration: Registration?
+        var registeredKey: ResourceKey?
         var windowHold: Demand?
         var driveHold: Demand?
     }
@@ -79,6 +80,22 @@ public final class WebViewIdleReaper {
     func keyChanged(_ live: WebSectionLiveView) {
         let id = ObjectIdentifier(live)
         guard entries[id] != nil else { return }
+        // A page two tabs share is handed to the second tab with that tab's key: the registration and the holds move with it, or the
+        // window would hold one key while another, held by nobody, ran its grace out and gave up a page that is on screen.
+        if entries[id]?.registration != nil, entries[id]?.registeredKey != live.demandKey {
+            entries[id]?.windowHold?.release()
+            entries[id]?.windowHold = nil
+            entries[id]?.driveHold?.release()
+            entries[id]?.driveHold = nil
+            entries[id]?.registration?.unregister()
+            entries[id]?.registration = nil
+            entries[id]?.registeredKey = nil
+            if live.demandKey == nil {
+                // No key any more: the reaper's own clock decides again, running only while no window shows the page.
+                if entries[id]?.attached != true { schedule(id) }
+                return
+            }
+        }
         if adoptIntoRegistry(live) { entries[id]?.timer?.cancel(); entries[id]?.timer = nil }
     }
 
@@ -161,6 +178,7 @@ public final class WebViewIdleReaper {
                 guard let self, let live else { return }
                 self.giveUp(live)
             })
+        entries[id]?.registeredKey = key
         if entries[id]?.attached == true {
             entries[id]?.windowHold = registry.acquire(key, by: Consumer(id: "window:\(id.hashValue)", kind: .view, label: "window"))
         }

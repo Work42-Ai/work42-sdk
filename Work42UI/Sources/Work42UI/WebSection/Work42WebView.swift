@@ -139,6 +139,60 @@ public enum Work42WebView {
     }
 }
 
+/// What memory telemetry may know about one live web page: the site's host and nothing else of its address, the process
+/// that renders it, and whether it is on screen.
+public nonisolated struct WebPageInfo: Sendable, Equatable {
+    /// The site's host (`github.com`), `private` for a page with no persistent data store, `local` for a page with no host
+    /// (a file or an `about:` page). Never a path, a query, a port, credentials or a title.
+    public let host: String
+    /// The WebKit content process that renders the page; nil when the system does not say.
+    public let processID: Int32?
+    /// The page's web view is in a window that is on screen.
+    public let isShown: Bool
+    /// The widget that owns the page (`PolicyWebView.linkSource`), when it has one.
+    public let linkSource: String?
+
+    public init(host: String, processID: Int32?, isShown: Bool, linkSource: String?) {
+        self.host = host
+        self.processID = processID
+        self.isShown = isShown
+        self.linkSource = linkSource
+    }
+
+    /// The host of `url`, lowercased, or `local` when it has none.
+    public static func host(of url: URL?) -> String {
+        guard let host = url?.host(percentEncoded: false)?.lowercased(), !host.isEmpty else { return "local" }
+        return host
+    }
+}
+
+extension Work42WebView {
+    /// The live pages, for memory telemetry (detailed diagnostics only). Reads each view's address, window and process, so it runs on the
+    /// main actor; it keeps nothing and hands out only `WebPageInfo`.
+    @MainActor
+    public static func livePages() -> [WebPageInfo] {
+        WebViewCensus.shared.liveViews().map { view in
+            let persistent = view.configuration.websiteDataStore.isPersistent
+            var pid: Int32?
+            // `_webProcessIdentifier` is WebKit's own read-only property; asked only when the view answers to it.
+            let selector = NSSelectorFromString("_webProcessIdentifier")
+            if view.responds(to: selector), let value = view.value(forKey: "_webProcessIdentifier") as? Int32, value > 0 {
+                pid = value
+            }
+            #if canImport(AppKit)
+            let shown = view.window != nil && !view.isHiddenOrHasHiddenAncestor
+            #else
+            let shown = view.window != nil && !view.isHidden
+            #endif
+            return WebPageInfo(
+                host: persistent ? WebPageInfo.host(of: view.url) : "private",
+                processID: pid,
+                isShown: shown,
+                linkSource: (view as? PolicyWebView)?.linkSource)
+        }
+    }
+}
+
 /// Weak references to the web views `Work42WebView.make` built, so the live ones can be counted.
 nonisolated final class WebViewCensus: @unchecked Sendable {
     static let shared = WebViewCensus()
@@ -153,6 +207,15 @@ nonisolated final class WebViewCensus: @unchecked Sendable {
         defer { lock.unlock() }
         entries.removeAll { $0.view == nil }
         entries.append(Entry(view: view))
+    }
+
+    /// The live views, oldest first. Main actor only: a view is touched from the main actor.
+    @MainActor
+    func liveViews() -> [WKWebView] {
+        lock.lock()
+        defer { lock.unlock() }
+        entries.removeAll { $0.view == nil }
+        return entries.compactMap(\.view)
     }
 
     var count: Int {

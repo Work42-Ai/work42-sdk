@@ -232,6 +232,41 @@ extension WebViewIdleReaperTests {
         }
     }
 
+    @Test("a page handed to a second tab moves its registration and its window hold to that tab's key, and stays while shown")
+    func sharedPageFollowsItsNewKey() async {
+        await withRegistry { registry, clock in
+            let second = ResourceKey(namespace: "page", scope: key.scope, id: "second-tab")
+            let page = DemandPage(key: key)
+            page.live.containerWindowChanged(inWindow: true)
+            #expect(registry.state(of: key) == .awake)
+
+            page.live.demandKey = second                       // the same page, now the second tab's
+            #expect(registry.state(of: key) == nil, "the old key no longer names a page")
+            #expect(registry.state(of: second) == .awake, "the window's hold is on the new key")
+            await pass(registry, clock, .seconds(2_000))
+            #expect(page.givenUp == 0, "a page on screen is never given up")
+
+            page.live.containerWindowChanged(inWindow: false)
+            await pass(registry, clock, .seconds(299))
+            #expect(page.givenUp == 0)
+            await pass(registry, clock, .seconds(2))
+            #expect(page.givenUp == 1, "once hidden, the five minutes run on the new key")
+        }
+    }
+
+    @Test("a page that loses its key goes back to the reaper's own clock, and a shown page is not given up")
+    func pageLosingItsKey() async {
+        await withRegistry { registry, clock in
+            let page = DemandPage(key: key)
+            page.live.containerWindowChanged(inWindow: true)
+            page.live.demandKey = nil
+            #expect(!WebViewIdleReaper.shared.isManagedByRegistry(page.live))
+            #expect(registry.state(of: key) == nil)
+            await pass(registry, clock, .seconds(2_000))
+            #expect(page.givenUp == 0)
+        }
+    }
+
     @Test("a page without a key keeps the reaper's own clock")
     func unkeyedPagesKeepTheOldWay() async {
         await withRegistry { registry, _ in
