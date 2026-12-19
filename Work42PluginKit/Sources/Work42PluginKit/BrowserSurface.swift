@@ -1193,6 +1193,9 @@ private struct BrowserSurfaceReady: View {
     /// the page is offered to Open Link with it as the source.
     @Environment(\.work42LinkSource) private var linkSource
 
+    /// The session this surface is in (`widgetCacheScope`), when the host gave one: the scope of its pages' demand keys.
+    @Environment(\.widgetCacheScope) private var cacheScope
+
     /// When `true`, the host's widget-chrome engine owns and renders the browser
     /// chrome row in the widget header (AC7). Skip the in-body chrome row +
     /// divider here to avoid a double header. The find-bar overlay and
@@ -1231,6 +1234,10 @@ private struct BrowserSurfaceReady: View {
             building: sectionSpec
         )
         live.linkSource = linkSource
+        // The page is a resource of the demand registry, named like a Browser tab's page: whoever looks at this tab (this Mac's window, an
+        // iPad, an agent acting on it) holds it, and it is given up a while after the last one lets go, then rebuilt at its address
+        // when someone looks again. Without a session there is nobody to hold it but a window, which the reaper tracks itself.
+        if let cacheScope { live.demandKey = BrowserWorkspace.demandKey(scope: cacheScope, tab: tab.id) }
         live.popupHandler = { [model] popup in adoptPopup(popup, opener: tab, model: model) }
         return live
     }

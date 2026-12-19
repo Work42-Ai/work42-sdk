@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.4.1 (unreleased)
+
+No public API change (`scripts/api-baseline.sh check` passes against 4.4.0). Behaviour of the web page reaper, so hidden pages are let go.
+
+- **A page counts as attached only while it is on screen (WOR-1153).** `WebViewIdleReaper` took a page as attached whenever a container held it in a window, even when the host kept its tab mounted at zero opacity (`Work42View`), or the window was covered, minimised or hidden. Hidden Jira and GitHub pages, and the WebKit process behind each, then lived for hours. A page is attached now only while a container is in a window that shows (not occluded, not hidden) and the host says its tab is visible (`widgetIsVisible`); a host that says nothing counts as visible.
+- **Plugin browser pages are pages of the demand registry (WOR-1153).** `BrowserSurface` gives each tab's page the same key a Browser tab's page has (`page/<session>/<tab>`), so whoever looks at the tab (this Mac, an iPad, an agent acting on it) holds it, and it is given up five minutes after the last holder lets go and rebuilt at its address when someone looks again. A surface with no session scope has no key and keeps the reaper's own clock.
+- **The reaper's own clock asks before it gives a page up (WOR-1153).** It now asks `canBeGivenUp()`, as the registry's path does: no call, no media playing, no text typed and not sent.
+
 ## 4.4.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.3.0).

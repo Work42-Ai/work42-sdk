@@ -1556,10 +1556,24 @@ public final class WebSectionLiveView {
     /// How many mounted containers of this page are in a window now (a remount briefly has two).
     private var containersInWindow = 0
 
-    /// A container that shows this page entered or left a window. While any is in one, the page is on screen.
+    /// A container that shows this page entered or left a window that is on screen (`inWindow` is false for a window that is hidden,
+    /// minimised or covered, as well as for no window). While any is in one, the page is on screen.
     func containerWindowChanged(inWindow: Bool) {
         containersInWindow = max(0, containersInWindow + (inWindow ? 1 : -1))
-        if containersInWindow > 0 {
+        updateAttachment()
+    }
+
+    /// Whether `WebViewIdleReaper` has been told the page is attached.
+    private var isAttached = false
+
+    /// Tells the reaper when the page starts or stops being on screen: a container in a window that shows AND a host that says the tab
+    /// is visible (`widgetIsVisible`). A tab kept mounted at zero opacity is in a window but not on screen; counting it as attached kept
+    /// hidden pages, and the process behind each, alive for hours (WOR-1153). A host that never says anything counts as visible.
+    private func updateAttachment() {
+        let onScreen = containersInWindow > 0 && lastVisible != false
+        guard onScreen != isAttached else { return }
+        isAttached = onScreen
+        if onScreen {
             WebViewIdleReaper.shared.attached(self)
         } else {
             WebViewIdleReaper.shared.detached(self)
@@ -1821,6 +1835,7 @@ public final class WebSectionLiveView {
     func visibilityChanged(_ visible: Bool) {
         let previous = lastVisible
         lastVisible = visible
+        updateAttachment()
         guard visible else {
             invalidateProbe()
             return
@@ -2544,7 +2559,13 @@ final class CachedWebViewContainer: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    deinit { timeline?.cancel() }
+    /// Told when the window's occlusion changes (covered, minimised, display asleep): the page on screen is then not on screen.
+    private var occlusionObserver: NSObjectProtocol?
+
+    isolated deinit {
+        timeline?.cancel()
+        if let occlusionObserver { NotificationCenter.default.removeObserver(occlusionObserver) }
+    }
 
     /// Where this container sits: window state, frame, and the superview chain with each view's size.
     var placement: String {
@@ -2588,7 +2609,35 @@ final class CachedWebViewContainer: NSView {
             \(self.elapsed(), privacy: .public) after it was made: \(self.placement, privacy: .public)
             """)
         if window != nil { timeline?.cancel() }
+        observeOcclusion()
         reportWindow()
+    }
+
+    override func viewDidHide() {
+        super.viewDidHide()
+        reportWindow()
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        reportWindow()
+    }
+
+    private func observeOcclusion() {
+        if let occlusionObserver { NotificationCenter.default.removeObserver(occlusionObserver) }
+        occlusionObserver = nil
+        guard let window else { return }
+        occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reportWindow() }
+        }
+    }
+
+    /// In a window that shows: not covered or minimised, and neither this container nor an ancestor hidden.
+    private var isOnScreen: Bool {
+        guard let window else { return false }
+        return window.occlusionState.contains(.visible) && !isHiddenOrHasHiddenAncestor
     }
 
     /// Tells the live view when this container enters or leaves a window, once per change: `WebViewIdleReaper` gives up a page no
@@ -2596,7 +2645,7 @@ final class CachedWebViewContainer: NSView {
     private var reportedInWindow = false
 
     private func reportWindow() {
-        let inWindow = window != nil
+        let inWindow = isOnScreen
         guard inWindow != reportedInWindow else { return }
         reportedInWindow = inWindow
         live?.containerWindowChanged(inWindow: inWindow)

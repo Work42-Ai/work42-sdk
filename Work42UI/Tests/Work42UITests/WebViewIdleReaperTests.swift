@@ -126,6 +126,41 @@ struct WebViewIdleReaperTests {
         }
     }
 
+    // MARK: A tab the host keeps mounted but hides (WOR-1153)
+
+    @Test func aPageInAWindowWhoseTabIsHiddenIsGivenUp() async {
+        await withLimit(.milliseconds(150)) {
+            let page = Page()
+            page.live.containerWindowChanged(inWindow: true)
+            page.live.visibilityChanged(false)   // `Work42View` keeps a visited tab mounted at zero opacity
+            await wait(600)
+            #expect(page.givenUp == 1, "in a window, but not on screen")
+        }
+    }
+
+    @Test func aPageWhoseTabShowsAgainBeforeTheLimitIsKept() async {
+        await withLimit(.milliseconds(800)) {
+            let page = Page()
+            page.live.containerWindowChanged(inWindow: true)
+            page.live.visibilityChanged(false)
+            await wait(300)
+            page.live.visibilityChanged(true)
+            await wait(1_200)
+            #expect(page.givenUp == 0)
+            page.live.containerWindowChanged(inWindow: false)
+        }
+    }
+
+    @Test func aHostThatNeverSaysAnythingCountsAsVisible() async {
+        await withLimit(.milliseconds(150)) {
+            let page = Page()
+            page.live.containerWindowChanged(inWindow: true)
+            await wait(600)
+            #expect(page.givenUp == 0, "a plain mount in a window stays")
+            page.live.containerWindowChanged(inWindow: false)
+        }
+    }
+
     // MARK: Driving
 
     @Test func aDriverGetsTheLivePageAndKeepsItAlive() async {

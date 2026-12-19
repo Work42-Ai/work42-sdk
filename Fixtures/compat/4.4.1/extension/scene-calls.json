@@ -1,0 +1,26 @@
+[
+  {
+    "method" : "attach",
+    "payload" : "eyJ3b3JrdHJlZVBhdGgiOiJcL3RtcFwvZnJvemVuIn0=",
+    "sdkVersion" : "4.4.1",
+    "service" : "scene",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  },
+  {
+    "method" : "attach",
+    "payload" : "eyJ3b3JrdHJlZVBhdGgiOiJcL3RtcFwvZnJvemVuIiwiaG9zdEJyb3dzZXIiOnRydWV9",
+    "sdkVersion" : "4.4.1",
+    "service" : "scene",
+    "sessionId" : "s-frozen",
+    "widgetId" : "browser"
+  },
+  {
+    "method" : "attach",
+    "payload" : "eyJwbGFjZSI6eyJ3aWRnZXQiOiJsYXlvdXQtY291bnRlciIsInNlc3Npb24iOiJzLWZyb3plbiJ9LCJ3b3JrdHJlZVBhdGgiOiJcL3RtcFwvZnJvemVuIiwiY29tbWVudENvbnRleHQiOnsidGl0bGUiOiJDb3VudGVyIiwic2x1ZyI6ImNvdW50ZXIiLCJzZXNzaW9uSWQiOiJzLWZyb3plbiIsInNoYXJlc0hpZ2hsaWdodHMiOnRydWUsImljb24iOiJudW1iZXIifX0=",
+    "sdkVersion" : "4.4.1",
+    "service" : "scene",
+    "sessionId" : "s-frozen",
+    "widgetId" : "counter"
+  }
+]
