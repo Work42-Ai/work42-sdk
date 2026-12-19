@@ -213,13 +213,19 @@ public final class WebViewIdleReaper {
         guard let entry = entries[id], let live = entry.live, !entry.attached else { return }
         entries[id]?.timer = nil
         guard !live.isTornDown, !live.isAdopted, live.onIdleUnload != nil else { return }
-        // A page on a call is in use however long it has been out of sight.
-        guard live.webView.cameraCaptureState == .none, live.webView.microphoneCaptureState == .none else {
-            entries[id]?.lastActivity = .now
-            schedule(id)
-            return
+        // A page that cannot be given up without losing something (a call, media playing, text typed and not sent) is in use however
+        // long it has been out of sight: the same question the registry's path asks. It is asked again after another `idleLimit`.
+        Task { @MainActor [weak self, weak live] in
+            guard let self, let live else { return }
+            if await live.canBeGivenUp() {
+                // It may have come back on screen while the question was asked.
+                guard self.entries[id]?.attached != true else { return }
+                self.giveUp(live)
+            } else if self.entries[id]?.attached != true {
+                self.entries[id]?.lastActivity = .now
+                self.schedule(id)
+            }
         }
-        giveUp(live)
     }
 }
 

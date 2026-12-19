@@ -254,6 +254,42 @@ extension WebViewIdleReaperTests {
         }
     }
 
+    @Test("a tab the host hides is no window hold: the page sleeps five minutes later, and showing it holds it again")
+    func hiddenTabIsNoHold() async {
+        await withRegistry { registry, clock in
+            let page = DemandPage(key: key)
+            page.live.containerWindowChanged(inWindow: true)
+            page.live.visibilityChanged(true)
+            await pass(registry, clock, .seconds(1_000))
+            #expect(page.givenUp == 0)
+            #expect(registry.state(of: key) == .awake)
+
+            page.live.visibilityChanged(false)   // still in a window, at zero opacity
+            await pass(registry, clock, .seconds(299))
+            #expect(page.givenUp == 0)
+            await pass(registry, clock, .seconds(2))
+            #expect(page.givenUp == 1, "a hidden tab does not keep its page")
+        }
+    }
+
+    @Test("an iPad or an agent holding a tab keeps its page while the Mac's window hides it, and it goes when they let go")
+    func remoteHolderKeepsAPageTheMacHides() async {
+        await withRegistry { registry, clock in
+            let page = DemandPage(key: key)
+            page.live.containerWindowChanged(inWindow: true)
+            let ipad = registry.acquire(key, by: Consumer(id: "ipad", kind: .remote, label: "iPad"))
+            page.live.visibilityChanged(false)
+            await pass(registry, clock, .seconds(2_000))
+            #expect(page.givenUp == 0, "the iPad is looking at it")
+
+            ipad.release()
+            await pass(registry, clock, .seconds(299))
+            #expect(page.givenUp == 0)
+            await pass(registry, clock, .seconds(2))
+            #expect(page.givenUp == 1)
+        }
+    }
+
     @Test("a page that loses its key goes back to the reaper's own clock, and a shown page is not given up")
     func pageLosingItsKey() async {
         await withRegistry { registry, clock in
