@@ -151,12 +151,19 @@ public nonisolated struct WebPageInfo: Sendable, Equatable {
     public let isShown: Bool
     /// The widget that owns the page (`PolicyWebView.linkSource`), when it has one.
     public let linkSource: String?
+    /// A number that tells this page from the others for as long as it lives (a hash of the web view's identity, never its
+    /// address): telemetry follows a page's age and hidden time with it. 0 when unknown.
+    public let pageId: UInt32
+    /// Why the idle reaper keeps this page, as a short code (`driven`, `held`, `unsaved_input`, `call`); nil when it says nothing.
+    public let holdReason: String?
 
-    public init(host: String, processID: Int32?, isShown: Bool, linkSource: String?) {
+    public init(host: String, processID: Int32?, isShown: Bool, linkSource: String?, pageId: UInt32 = 0, holdReason: String? = nil) {
         self.host = host
         self.processID = processID
         self.isShown = isShown
         self.linkSource = linkSource
+        self.pageId = pageId
+        self.holdReason = holdReason
     }
 
     /// The host of `url`, lowercased, or `local` when it has none.
@@ -188,9 +195,15 @@ extension Work42WebView {
                 host: persistent ? WebPageInfo.host(of: view.url) : "private",
                 processID: pid,
                 isShown: shown,
-                linkSource: (view as? PolicyWebView)?.linkSource)
+                linkSource: (view as? PolicyWebView)?.linkSource,
+                pageId: UInt32(truncatingIfNeeded: ObjectIdentifier(view).hashValue),
+                holdReason: holdReasonProvider?(view))
         }
     }
+
+    /// Set by whatever decides when a page is given up (the idle reaper): answers why that page is kept right now, as a short
+    /// code, or nil. Read on the main actor while telemetry lists pages.
+    @MainActor public static var holdReasonProvider: ((WKWebView) -> String?)?
 }
 
 /// Weak references to the web views `Work42WebView.make` built, so the live ones can be counted.
