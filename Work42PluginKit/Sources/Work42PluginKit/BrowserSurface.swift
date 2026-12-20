@@ -387,7 +387,13 @@ public final class BrowserSurfaceCache {
         let live = WebSectionView.makeLiveView(spec: built)
         live.onIdleUnload = { [weak self] live in self?.giveUp(live, forKey: key) }
         liveViews[key] = live
+        WebViewIdleReaper.shared.setLabel(key, for: live)
         return live
+    }
+
+    /// The page at `key` if it exists, for a read that must not count as use or build anything (a view's `body`).
+    func peekLiveView(forKey key: String) -> WebSectionLiveView? {
+        existingLiveView(forKey: key)
     }
 
     /// The page something is driving without a window (an agent or device action, a stream): the cached one, or, if it was given
@@ -1446,6 +1452,8 @@ private struct BrowserSurfaceReady: View {
                 BrowserSurfaceCache.shared.drivenLiveView(forKey: liveKey, building: pageSpec)
             }
         }
+        // What a `body` reads (a header's load status): the page if there is one, never a rebuilt one and never a use of the page.
+        model.peekLiveView = { BrowserSurfaceCache.shared.peekLiveView(forKey: liveKey) }
         // Another device moved a tab (the shared address): its page here, if it has one yet, shows it.
         let prefix = cacheKey
         model.showInTab = { id, url in

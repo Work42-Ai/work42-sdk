@@ -171,6 +171,7 @@ public final class BrowserWorkspace {
         applyScope(to: &spec)
         pageKeys[tab.id, default: []].insert(key)
         let live = store.liveView(for: spec, cacheKey: key)
+        WebViewIdleReaper.shared.setLabel(key, for: live)
         if let demandScope { live.demandKey = Self.demandKey(scope: demandScope, tab: tab.id) }
         // A page the person clicked to (not typed) is kept on the tab, so a restored tab reopens the real page.
         live.onURLChange = { [weak model] landed in

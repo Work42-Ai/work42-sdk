@@ -171,6 +171,14 @@ public final class BrowserWidgetModel: ObservableObject {
     /// by calling `activeLiveView?()`.
     public var activeLiveView: (() -> WebSectionLiveView?)?
 
+    /// The current tab's page if it exists now, else nil. Unlike `activeLiveView`, which is what a driver acts through and so counts
+    /// as use, rebuilds a page the reaper gave up and starts its load, this only looks: it never drives, builds or loads. A view's
+    /// `body` (a widget header's `webStatus`) reads the page through this, never through `activeLiveView` (WOR-1082).
+    public var peekLiveView: (() -> WebSectionLiveView?)? {
+        get { BrowserModelExtras.of(self).peekLiveView }
+        set { BrowserModelExtras.of(self).peekLiveView = newValue }
+    }
+
     // The three below are kept beside the model (`BrowserModelExtras`), not in it, so this class gains no stored property and a
     // plugin built against an earlier SDK keeps its layout (ABI generation 14).
 
@@ -728,6 +736,7 @@ final class BrowserModelExtras {
     var onTabsMutated: (() -> Void)?
     var onFrontTabChanged: ((UUID?) -> Void)?
     var showInTab: ((UUID, URL) -> Void)?
+    var peekLiveView: (() -> WebSectionLiveView?)?
 
     private static let table = NSMapTable<BrowserWidgetModel, BrowserModelExtras>.weakToStrongObjects()
 
