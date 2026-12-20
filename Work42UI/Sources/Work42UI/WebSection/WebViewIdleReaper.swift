@@ -28,7 +28,12 @@ import WebKit
 public final class WebViewIdleReaper {
 
     /// The reaper every live view reports to.
-    public static let shared = WebViewIdleReaper()
+    public static let shared: WebViewIdleReaper = {
+        let reaper = WebViewIdleReaper()
+        // Telemetry lists pages through `Work42WebView`; it asks the reaper why one is kept (WOR-1082).
+        Work42WebView.holdReasonProvider = { [unowned reaper] web in reaper.holdCode(for: web) }
+        return reaper
+    }()
 
     /// How long a page may be wanted by nobody before it is given up.
     public var idleLimit: Duration = .seconds(300)
@@ -49,7 +54,19 @@ public final class WebViewIdleReaper {
         var registeredKey: ResourceKey?
         var windowHold: Demand?
         var driveHold: Demand?
+        // What `heldReasons()` reports (WOR-1082).
+        let trackedAt = ContinuousClock.now
+        var lastVisibleAt: ContinuousClock.Instant?
+        var label: String?
+        /// Why the page was last kept when it was asked whether it could go, and since when that has been the answer.
+        var veto: (reason: String, since: ContinuousClock.Instant)?
+        /// How many questions in a row the page did not answer in time.
+        var unanswered = 0
     }
+
+    /// A page that has not answered this many times in a row is frozen or buried in work, and goes: asking again every `idleLimit`
+    /// kept nine of them, and the process behind each, for as long as the app ran (WOR-1082).
+    static let maxUnanswered = 3
 
     private var entries: [ObjectIdentifier: Entry] = [:]
 
@@ -104,6 +121,7 @@ public final class WebViewIdleReaper {
         let id = ObjectIdentifier(live)
         guard entries[id] != nil else { return }
         entries[id]?.attached = true
+        entries[id]?.lastVisibleAt = .now
         entries[id]?.timer?.cancel()
         entries[id]?.timer = nil
         if let registry = demand, entries[id]?.registration != nil, let key = live.demandKey, entries[id]?.windowHold == nil {
@@ -117,6 +135,7 @@ public final class WebViewIdleReaper {
         guard entries[id] != nil else { return }
         entries[id]?.attached = false
         entries[id]?.lastActivity = .now
+        entries[id]?.lastVisibleAt = .now
         if entries[id]?.registration != nil {
             entries[id]?.windowHold?.release()
             entries[id]?.windowHold = nil
@@ -169,9 +188,9 @@ public final class WebViewIdleReaper {
         }
         entries[id]?.registration = registry.register(
             key, grace: idleLimit,
-            canSleep: { [weak live] in
-                guard let live else { return true }
-                return await live.canBeGivenUp()
+            canSleep: { [weak self, weak live] in
+                guard let self, let live else { return true }
+                return await self.mayGiveUp(live)
             },
             wake: {},   // the cache that holds the page rebuilds it when it is shown or driven
             sleep: { [weak self, weak live] in
@@ -188,6 +207,133 @@ public final class WebViewIdleReaper {
     private func giveUp(_ live: WebSectionLiveView) {
         guard !live.isTornDown, !live.isAdopted, let unload = live.onIdleUnload else { return }
         unload(live)
+    }
+
+    /// Asks the page whether it can go, and remembers why not. A page that does not answer `maxUnanswered` times in a row goes anyway.
+    private func mayGiveUp(_ live: WebSectionLiveView) async -> Bool {
+        let verdict = await live.giveUpVerdict()
+        let id = ObjectIdentifier(live)
+        switch verdict {
+        case .free:
+            entries[id]?.veto = nil
+            entries[id]?.unanswered = 0
+            return true
+        case .kept(let reason, let unanswered):
+            if entries[id]?.veto?.reason != reason { entries[id]?.veto = (reason, .now) }
+            if unanswered {
+                let count = (entries[id]?.unanswered ?? 0) + 1
+                entries[id]?.unanswered = count
+                if count >= Self.maxUnanswered { return true }
+            } else {
+                entries[id]?.unanswered = 0
+            }
+            return false
+        }
+    }
+
+    // MARK: Diagnostics (WOR-1082)
+
+    /// Names a page for `heldReasons()`: the cache slot it lives in (`jira`, `github:owner/repo#42`, `<scope>/<widget>:<tab>`).
+    public func setLabel(_ label: String, for live: WebSectionLiveView) {
+        entries[ObjectIdentifier(live)]?.label = label
+    }
+
+    /// One tracked page and why it is still alive.
+    public nonisolated struct HeldPage: Sendable, Equatable, Codable {
+        /// `visible`: a window shows it. `demand`: the registry has holders (see `holders`). `drive`: an agent or device action
+        /// drove it within its lease. `veto`: nobody wants it but it cannot be given up (see `veto`). `not-yet-idle`: nobody wants it,
+        /// its grace or `idleLimit` has not run out. `adopted`: a popup, never given up. `no-owner`: no cache owns it, never given up.
+        public var reason: String
+        /// The demand key the registry knows the page by, else its cache slot label, else a short id.
+        public var pageKey: String
+        /// The cache slot (`jira`, `github:owner/repo#42`, …); the widget kind is its first component.
+        public var label: String?
+        public var dataStoreKey: String?
+        /// Host of the address it is on; never the path or query.
+        public var host: String?
+        /// Whether the registry (`registry`) or this reaper's own clock (`clock`) decides for the page.
+        public var decidedBy: String
+        public var ageSeconds: Double
+        /// Seconds since a window last showed it; 0 while shown, the age for a page never shown.
+        public var hiddenSeconds: Double
+        /// `kind:label` of each demand holder (registry pages).
+        public var holders: [String]
+        /// Why the question "can this go" was answered no, and for how long that has been so.
+        public var veto: String?
+        public var vetoSeconds: Double?
+        /// Seconds until it would be asked about giving up, when nothing holds it.
+        public var remainingSeconds: Double?
+    }
+
+    /// Every tracked page and why it is alive, for telemetry and the Debug card. Reads state only: it never drives, loads or
+    /// asks a page anything.
+    public func heldReasons() -> [HeldPage] {
+        let now = ContinuousClock.now
+        let statuses = Dictionary(uniqueKeysWithValues: (demand?.snapshot() ?? []).map { ($0.key, $0) })
+        var report: [HeldPage] = []
+        for (id, entry) in entries {
+            guard let live = entry.live, !live.isTornDown else { continue }
+            let key = live.demandKey
+            let status = key.flatMap { statuses[$0] }
+            let managed = entry.registration != nil
+            let holders = (status?.holders ?? []).map { "\($0.kind.rawValue):\($0.label)" }
+            let hidden = entry.attached ? 0 : Self.seconds(now - (entry.lastVisibleAt ?? entry.trackedAt))
+            var remaining: Double?
+            let reason: String
+            if live.isAdopted {
+                reason = "adopted"
+            } else if live.onIdleUnload == nil {
+                reason = "no-owner"
+            } else if entry.attached {
+                reason = "visible"
+            } else if managed {
+                if let status, !status.holders.isEmpty {
+                    reason = status.holders.contains { $0.label == "driving" } && status.holders.count == 1 ? "drive" : "demand"
+                } else if entry.veto != nil {
+                    reason = "veto"
+                } else {
+                    reason = "not-yet-idle"
+                    remaining = status?.graceRemainingSeconds
+                }
+            } else if entry.veto != nil {
+                reason = "veto"
+            } else {
+                reason = "not-yet-idle"
+                remaining = max(0, Self.seconds(entry.lastActivity + idleLimit - now))
+            }
+            report.append(HeldPage(
+                reason: reason,
+                pageKey: key?.description ?? entry.label ?? "page:\(id.hashValue)",
+                label: entry.label,
+                dataStoreKey: live.dataStoreKey,
+                host: live.webView.url?.host,
+                decidedBy: managed ? "registry" : "clock",
+                ageSeconds: Self.seconds(now - entry.trackedAt),
+                hiddenSeconds: hidden,
+                holders: holders,
+                veto: entry.veto?.reason,
+                vetoSeconds: entry.veto.map { Self.seconds(now - $0.since) },
+                remainingSeconds: remaining))
+        }
+        return report.sorted { ($0.hiddenSeconds, $0.pageKey) > ($1.hiddenSeconds, $1.pageKey) }
+    }
+
+    /// Why the reaper keeps the page behind `web`, as a short `[a-z_]` code for telemetry: `unsaved_input`, `call`, `media`,
+    /// `no_answer` (a veto), `held` (a registry holder), `driven` (only an agent or device drive), nil when it says nothing
+    /// (shown, not yet idle, or not a tracked page).
+    func holdCode(for web: WKWebView) -> String? {
+        guard let entry = entries.values.first(where: { $0.live?.webView === web }), let live = entry.live, !entry.attached else {
+            return nil
+        }
+        if let veto = entry.veto?.reason { return veto.replacingOccurrences(of: "-", with: "_") }
+        guard entry.registration != nil, let key = live.demandKey,
+              let status = demand?.snapshot().first(where: { $0.key == key }), !status.holders.isEmpty else { return nil }
+        return status.holders.allSatisfy { $0.label == "driving" } ? "driven" : "held"
+    }
+
+    private static func seconds(_ duration: Duration) -> Double {
+        let parts = duration.components
+        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
     }
 
     // MARK: The clock (pages the registry does not decide for)
@@ -217,7 +363,7 @@ public final class WebViewIdleReaper {
         // long it has been out of sight: the same question the registry's path asks. It is asked again after another `idleLimit`.
         Task { @MainActor [weak self, weak live] in
             guard let self, let live else { return }
-            if await live.canBeGivenUp() {
+            if await self.mayGiveUp(live) {
                 // It may have come back on screen while the question was asked.
                 guard self.entries[id]?.attached != true else { return }
                 self.giveUp(live)
@@ -238,15 +384,30 @@ extension WebSectionLiveView {
     /// answers none of this within a few seconds is frozen and may go. A page whose check fails otherwise is kept: not knowing
     /// counts as unsaved.
     func canBeGivenUp() async -> Bool {
-        if isTornDown { return true }
-        if isAdopted { return false }
-        if webView.cameraCaptureState != .none || webView.microphoneCaptureState != .none { return false }
-        if await webView.requestMediaPlaybackState() == .playing { return false }
-        if isTornDown { return true }
-        if webView.isLoading { return true }   // nothing typed yet; the address it is loading is what is kept
+        if case .free = await giveUpVerdict() { return true }
+        return false
+    }
+
+    /// The answer to "can this page go", with the reason when it cannot. `unanswered` is true when the page did not answer in time.
+    enum GiveUpVerdict: Equatable {
+        case free
+        case kept(reason: String, unanswered: Bool)
+    }
+
+    func giveUpVerdict() async -> GiveUpVerdict {
+        if isTornDown { return .free }
+        if isAdopted { return .kept(reason: "adopted", unanswered: false) }
+        if webView.cameraCaptureState != .none || webView.microphoneCaptureState != .none {
+            return .kept(reason: "call", unanswered: false)
+        }
+        if await webView.requestMediaPlaybackState() == .playing { return .kept(reason: "media", unanswered: false) }
+        if isTornDown { return .free }
+        if webView.isLoading { return .free }   // nothing typed yet; the address it is loading is what is kept
         switch await Self.unsavedInput(in: webView, timeout: .seconds(3)) {
-        case .some(let unsaved): return !unsaved
-        case .none: return isUnresponsive   // no answer: frozen pages may go, a busy one is kept
+        case .some(let unsaved): return unsaved ? .kept(reason: "unsaved-input", unanswered: false) : .free
+        case .none:
+            // No answer: a frozen page may go. A busy one is kept, but only for so many questions in a row (the reaper counts them).
+            return isUnresponsive ? .free : .kept(reason: "no-answer", unanswered: true)
         }
     }
 
@@ -276,11 +437,18 @@ extension WebSectionLiveView {
         }
     }
 
-    /// Looks for a field whose value differs from the one the page set (typed text, a changed select, a ticked box, a chosen
-    /// file) and for editable content with text, in the page and in every same-origin frame.
-    private static let unsavedInputScript = """
+    /// Looks for a field whose value differs from the one the page set (typed text, a chosen file, and a changed select or ticked
+    /// box inside a form) and for editable content with text that has the focus, in the page and in every same-origin frame.
+    ///
+    /// What it does not count, because every page of a web app has it and it made the Jira, Confluence and GitHub pages
+    /// impossible to give up (WOR-1082): a `<select>` showing its first option (no option has `selected` in the markup, so the
+    /// browser's choice differs from "the default"), a checkbox, radio or select outside a form (a toggle of the app, kept by the
+    /// app), and editable content nobody is typing in (a Confluence page title or a Jira description is one, always with text).
+    static let unsavedInputScript = """
     (function () {
+      function inForm(e) { return !!e.form || !!(e.closest && e.closest('form')); }
       function dirty(doc) {
+        var active = doc.activeElement;
         var nodes = doc.querySelectorAll('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
         for (var i = 0; i < nodes.length; i++) {
           var e = nodes[i];
@@ -288,15 +456,24 @@ extension WebSectionLiveView {
           if (tag === 'INPUT') {
             var t = (e.type || 'text').toLowerCase();
             if (t === 'hidden' || t === 'submit' || t === 'button' || t === 'reset' || t === 'image') continue;
-            if (t === 'checkbox' || t === 'radio') { if (e.checked !== e.defaultChecked) return true; continue; }
+            if (t === 'checkbox' || t === 'radio') { if (inForm(e) && e.checked !== e.defaultChecked) return true; continue; }
             if (t === 'file') { if (e.files && e.files.length) return true; continue; }
             if (e.value !== e.defaultValue) return true;
           } else if (tag === 'TEXTAREA') {
             if (e.value !== e.defaultValue) return true;
           } else if (tag === 'SELECT') {
-            for (var j = 0; j < e.options.length; j++) { if (e.options[j].selected !== e.options[j].defaultSelected) return true; }
+            if (!inForm(e)) continue;
+            var multiple = e.multiple || e.size > 1;
+            var firstSelected = -1, defaultIndex = -1;
+            for (var j = 0; j < e.options.length; j++) {
+              if (e.options[j].defaultSelected && defaultIndex < 0) defaultIndex = j;
+              if (e.options[j].selected && firstSelected < 0) firstSelected = j;
+              if (multiple && e.options[j].selected !== e.options[j].defaultSelected) return true;
+            }
+            // A single select with no `selected` option shows its first option.
+            if (!multiple && firstSelected !== (defaultIndex < 0 ? 0 : defaultIndex)) return true;
           } else if ((e.textContent || '').trim().length > 0) {
-            return true;
+            if (active && (e === active || e.contains(active))) return true;
           }
         }
         return false;

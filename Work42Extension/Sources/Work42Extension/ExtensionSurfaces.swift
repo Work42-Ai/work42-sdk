@@ -12,6 +12,7 @@
 
 import Foundation
 import Observation
+import os
 import SwiftUI
 import Work42PluginKit
 
@@ -230,10 +231,14 @@ final class ExtensionStatePusher {
         task = Task { @MainActor in
             var last: ExtensionPayload.WidgetState?
             var lastSent = Date.distantPast
+            // One stream and at most one armed observation for the loop's life (WOR-1082): an observation is removed only when it
+            // fires, so registering again on every timer wake leaked one registration and one stream per second per instance.
+            let observation = ArmedObservation()
+            let wakes = observation.wakes
+            let wake = observation.wake
             while !Task.isCancelled {
-                let (wakes, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
                 // The closures are read inside the observation, so a change of anything they read wakes the loop.
-                guard let state = withObservationTracking({ read() }, onChange: { wake.yield() }) else { return }
+                guard let state = observation.read({ read() }) else { return }
                 // A state is also resent every few seconds when it has not changed: the host's stand-in for the widget may have
                 // been made after the first push (the extension makes its instance before the tile attaches), and a push that
                 // nobody received must not leave the buttons wrong until the next change.
@@ -262,5 +267,36 @@ final class ExtensionStatePusher {
     func cancel() {
         task?.cancel()
         task = nil
+    }
+}
+
+/// Reads state under Observation with at most one registration armed at a time. A registration lives until a change fires it; a
+/// loop that registers on every pass (a timer also wakes it) piles up registrations that never fire. This registers when none is
+/// armed, and `onChange` (which may run on any thread) clears the flag so the next read arms again.
+@MainActor
+final class ArmedObservation {
+    let wakes: AsyncStream<Void>
+    let wake: AsyncStream<Void>.Continuation
+    private let armed = OSAllocatedUnfairLock(initialState: false)
+    /// How many registrations were made (for tests).
+    private(set) var registrations = 0
+
+    init() {
+        (wakes, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    }
+
+    func read<T>(_ body: () -> T) -> T {
+        let arming = armed.withLock { isArmed -> Bool in
+            defer { isArmed = true }
+            return !isArmed
+        }
+        guard arming else { return body() }
+        registrations += 1
+        let flag = armed
+        let wake = wake
+        return withObservationTracking(body, onChange: {
+            flag.withLock { $0 = false }
+            wake.yield()
+        })
     }
 }

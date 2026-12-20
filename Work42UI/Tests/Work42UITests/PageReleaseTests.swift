@@ -1,0 +1,212 @@
+import Foundation
+import Testing
+import WebKit
+@testable import Work42UI
+
+// WOR-1082: nine hidden pages stayed alive 11 to 14 minutes in a 0.0.46 run. These pin the reasons a hidden page could not be given
+// up, and the report that says which reason holds each one now.
+// Nested in the reaper's suite so they run one at a time with it: both change the shared reaper's `idleLimit`.
+extension WebViewIdleReaperTests {
+@MainActor
+@Suite("Page release")
+struct PageRelease {
+
+    // MARK: The unsaved-input veto
+
+    /// Loads `html` in a bare web view and answers what the veto script says about it.
+    private func unsaved(_ html: String, focus: String? = nil) async throws -> Bool {
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+        web.loadHTMLString("<html><body>\(html)</body></html>", baseURL: URL(string: "https://example.com/"))
+        for _ in 0..<100 where web.isLoading || web.url == nil { try await Task.sleep(for: .milliseconds(50)) }
+        if let focus { _ = try await web.evaluateJavaScript("document.querySelector('\(focus)').focus()") }
+        return try await web.evaluateJavaScript(WebSectionLiveView.unsavedInputScript) as? Bool ?? true
+    }
+
+    @Test func aSelectShowingItsFirstOptionIsNotUnsaved() async throws {
+        // No option says `selected`, so the browser picks the first: that is what every page with a dropdown looks like.
+        let dropdown = "<form><select><option>One</option><option>Two</option></select></form>"
+        #expect(try await unsaved(dropdown) == false)
+    }
+
+    @Test func aSelectTheUserChangedInsideAFormIsUnsaved() async throws {
+        let changed = "<form><select id=s><option>One</option><option>Two</option></select></form><script>document.getElementById('s').selectedIndex = 1</script>"
+        #expect(try await unsaved(changed) == true)
+    }
+
+    @Test func aSelectWithAMarkedDefaultStaysCleanUntilChanged() async throws {
+        let marked = "<form><select><option>One</option><option selected>Two</option></select></form>"
+        #expect(try await unsaved(marked) == false)
+    }
+
+    @Test func aToggleOutsideAFormIsTheAppsAndNotUnsaved() async throws {
+        let toggle = "<input type=checkbox id=c><script>document.getElementById('c').checked = true</script>"
+        #expect(try await unsaved(toggle) == false)
+        let inForm = "<form><input type=checkbox id=c></form><script>document.getElementById('c').checked = true</script>"
+        #expect(try await unsaved(inForm) == true)
+    }
+
+    @Test func editableContentWithTextIsUnsavedOnlyWhileItHasTheFocus() async throws {
+        // A Confluence title or a Jira description is editable and always has text.
+        let editable = "<div id=e contenteditable=true>Spec</div>"
+        #expect(try await unsaved(editable) == false)
+        #expect(try await unsaved(editable, focus: "#e") == true)
+    }
+
+    @Test func typedTextIsStillUnsaved() async throws {
+        #expect(try await unsaved("<textarea id=t></textarea><script>document.getElementById('t').value = 'half a comment'</script>") == true)
+        #expect(try await unsaved("<input id=i><script>document.getElementById('i').value = 'x'</script>") == true)
+        #expect(try await unsaved("<input value=kept>") == false)
+    }
+
+    // MARK: Pages that never answer
+
+    private final class Page {
+        let live: WebSectionLiveView
+        var givenUp = 0
+        init() {
+            live = WebSectionView.makeLiveView(
+                spec: WebSectionSpec(url: URL(string: "http://127.0.0.1:1/")!, selector: "", dataStoreKey: "release-test", ephemeral: true))
+            live.onIdleUnload = { [unowned self] page in
+                givenUp += 1
+                page.teardown()
+            }
+        }
+    }
+
+    private func withLimit(_ limit: Duration, _ body: () async throws -> Void) async rethrows {
+        let reaper = WebViewIdleReaper.shared
+        let before = reaper.idleLimit
+        reaper.idleLimit = limit
+        defer { reaper.idleLimit = before }
+        try await body()
+    }
+
+    // MARK: The report
+
+    @Test func aPageNobodyShowsIsReportedAsNotYetIdleThenGoes() async {
+        await withLimit(.milliseconds(600)) {
+            let page = Page()
+            WebViewIdleReaper.shared.setLabel("jira", for: page.live)
+            let report = WebViewIdleReaper.shared.heldReasons().first { $0.label == "jira" }
+            #expect(report?.reason == "not-yet-idle")
+            #expect(report?.decidedBy == "clock")
+            #expect(report?.dataStoreKey == nil, "an ephemeral page keeps no data store")
+            #expect((report?.remainingSeconds ?? 0) > 0)
+            try? await Task.sleep(for: .milliseconds(1_500))
+            #expect(page.givenUp == 1)
+            #expect(WebViewIdleReaper.shared.heldReasons().first { $0.label == "jira" } == nil, "a page that is gone is not listed")
+        }
+    }
+
+    @Test func aShownPageIsReportedVisibleAndAHiddenOneCountsItsHiddenTime() async {
+        await withLimit(.seconds(60)) {
+            let page = Page()
+            WebViewIdleReaper.shared.setLabel("github:acme/repo#7", for: page.live)
+            page.live.containerWindowChanged(inWindow: true)
+            #expect(WebViewIdleReaper.shared.heldReasons().first { $0.label == "github:acme/repo#7" }?.reason == "visible")
+            page.live.containerWindowChanged(inWindow: false)
+            try? await Task.sleep(for: .milliseconds(300))
+            let hidden = WebViewIdleReaper.shared.heldReasons().first { $0.label == "github:acme/repo#7" }
+            #expect(hidden?.reason == "not-yet-idle")
+            #expect((hidden?.hiddenSeconds ?? 0) >= 0.25)
+            page.live.teardown()
+        }
+    }
+
+    @Test func aPopupAndAPageNoCacheOwnsAreReportedAsNeverGivenUp() {
+        let popup = Page()
+        popup.live.isAdopted = true
+        WebViewIdleReaper.shared.setLabel("popup", for: popup.live)
+        #expect(WebViewIdleReaper.shared.heldReasons().first { $0.label == "popup" }?.reason == "adopted")
+        popup.live.teardown()
+
+        let orphan = WebSectionView.makeLiveView(
+            spec: WebSectionSpec(url: URL(string: "http://127.0.0.1:1/")!, selector: "", dataStoreKey: "release-test", ephemeral: true))
+        WebViewIdleReaper.shared.setLabel("orphan", for: orphan)
+        #expect(WebViewIdleReaper.shared.heldReasons().first { $0.label == "orphan" }?.reason == "no-owner")
+        orphan.teardown()
+    }
+
+    @Test func aRegistryPageNamesItsHoldersAndWhenItsGraceEnds() async {
+        let reaper = WebViewIdleReaper.shared
+        let before = reaper.demand
+        let registry = DemandRegistry(observesSystemWake: false)
+        reaper.demand = registry
+        defer { reaper.demand = before }
+        await withLimit(.seconds(60)) {
+            let page = Page()
+            let key = BrowserWorkspace.demandKey(scope: "session-1", tab: UUID())
+            page.live.demandKey = key
+            WebViewIdleReaper.shared.setLabel("browser:tab", for: page.live)
+
+            var report = reaper.heldReasons().first { $0.pageKey == key.description }
+            #expect(report?.decidedBy == "registry")
+            #expect(report?.reason == "not-yet-idle", "no holder: in grace")
+            #expect((report?.remainingSeconds ?? 0) > 0)
+
+            let holder = registry.acquire(key, by: Consumer(id: "device:ipad", kind: .remote, label: "iPad"))
+            report = reaper.heldReasons().first { $0.pageKey == key.description }
+            #expect(report?.reason == "demand")
+            #expect(report?.holders == ["remote:iPad"])
+
+            holder.release()
+            report = reaper.heldReasons().first { $0.pageKey == key.description }
+            #expect(report?.reason == "not-yet-idle")
+            page.live.teardown()
+        }
+    }
+
+    @Test func readingTheReportDrivesNothing() async {
+        await withLimit(.milliseconds(500)) {
+            let page = Page()
+            WebViewIdleReaper.shared.setLabel("quiet", for: page.live)
+            // Reading the report, like a header reading `peekLiveView`, is not use: the page still goes on schedule.
+            for _ in 0..<5 {
+                _ = WebViewIdleReaper.shared.heldReasons()
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            #expect(page.givenUp == 1)
+            #expect(page.live.isHeld || page.live.isTornDown, "no load was started for it")
+        }
+    }
+
+    @Test func telemetryAsksTheReaperWhyAPageIsKept() {
+        let reaper = WebViewIdleReaper.shared
+        #expect(Work42WebView.holdReasonProvider != nil, "the reaper wires itself to the page list")
+        let before = reaper.demand
+        let registry = DemandRegistry(observesSystemWake: false)
+        reaper.demand = registry
+        defer { reaper.demand = before }
+        let page = Page()
+        let key = BrowserWorkspace.demandKey(scope: "session-2", tab: UUID())
+        page.live.demandKey = key
+        #expect(reaper.holdCode(for: page.live.webView) == nil, "nobody holds it: nothing to say")
+        let ipad = registry.acquire(key, by: Consumer(id: "device:ipad", kind: .remote, label: "iPad"))
+        #expect(reaper.holdCode(for: page.live.webView) == "held")
+        ipad.release()
+        let driving = registry.acquire(key, by: Consumer(id: "drive:x", kind: .agentTool, label: "driving"))
+        #expect(reaper.holdCode(for: page.live.webView) == "driven")
+        driving.release()
+        page.live.containerWindowChanged(inWindow: true)
+        let again = registry.acquire(key, by: Consumer(id: "device:ipad2", kind: .remote, label: "iPad"))
+        #expect(reaper.holdCode(for: page.live.webView) == nil, "a shown page is not held by anything")
+        again.release()
+        #expect(reaper.holdCode(for: WKWebView()) == nil, "not a tracked page")
+        page.live.teardown()
+    }
+
+    @Test func aModelsPeekReadsThePageWithoutCountingAsUse() {
+        let model = BrowserWidgetModel()
+        #expect(model.peekLiveView == nil)
+        let page = Page()
+        model.peekLiveView = { [weak live = page.live] in live }
+        model.activeLiveView = { WebViewIdleReaper.shared.driven(page.live) { nil } }
+        #expect(page.live.isHeld, "the first load waits for a window")
+        #expect(model.peekLiveView?() === page.live)
+        #expect(page.live.isHeld, "peeking does not start it")
+        _ = model.activeLiveView?()
+        #expect(!page.live.isHeld, "a driver does")
+        page.live.teardown()
+    }
+}
+}
