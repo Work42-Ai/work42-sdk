@@ -170,6 +170,31 @@ struct PageRelease {
         }
     }
 
+    @Test func telemetryAsksTheReaperWhyAPageIsKept() {
+        let reaper = WebViewIdleReaper.shared
+        #expect(Work42WebView.holdReasonProvider != nil, "the reaper wires itself to the page list")
+        let before = reaper.demand
+        let registry = DemandRegistry(observesSystemWake: false)
+        reaper.demand = registry
+        defer { reaper.demand = before }
+        let page = Page()
+        let key = BrowserWorkspace.demandKey(scope: "session-2", tab: UUID())
+        page.live.demandKey = key
+        #expect(reaper.holdCode(for: page.live.webView) == nil, "nobody holds it: nothing to say")
+        let ipad = registry.acquire(key, by: Consumer(id: "device:ipad", kind: .remote, label: "iPad"))
+        #expect(reaper.holdCode(for: page.live.webView) == "held")
+        ipad.release()
+        let driving = registry.acquire(key, by: Consumer(id: "drive:x", kind: .agentTool, label: "driving"))
+        #expect(reaper.holdCode(for: page.live.webView) == "driven")
+        driving.release()
+        page.live.containerWindowChanged(inWindow: true)
+        let again = registry.acquire(key, by: Consumer(id: "device:ipad2", kind: .remote, label: "iPad"))
+        #expect(reaper.holdCode(for: page.live.webView) == nil, "a shown page is not held by anything")
+        again.release()
+        #expect(reaper.holdCode(for: WKWebView()) == nil, "not a tracked page")
+        page.live.teardown()
+    }
+
     @Test func aModelsPeekReadsThePageWithoutCountingAsUse() {
         let model = BrowserWidgetModel()
         #expect(model.peekLiveView == nil)

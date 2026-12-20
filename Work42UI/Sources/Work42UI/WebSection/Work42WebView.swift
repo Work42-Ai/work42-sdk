@@ -157,7 +157,12 @@ public nonisolated struct WebPageInfo: Sendable, Equatable {
     /// Why the idle reaper keeps this page, as a short code (`driven`, `held`, `unsaved_input`, `call`); nil when it says nothing.
     public let holdReason: String?
 
-    public init(host: String, processID: Int32?, isShown: Bool, linkSource: String?, pageId: UInt32 = 0, holdReason: String? = nil) {
+    /// The initializer before `pageId` and `holdReason` existed, kept so the public API only grows.
+    public init(host: String, processID: Int32?, isShown: Bool, linkSource: String?) {
+        self.init(host: host, processID: processID, isShown: isShown, linkSource: linkSource, pageId: 0, holdReason: nil)
+    }
+
+    public init(host: String, processID: Int32?, isShown: Bool, linkSource: String?, pageId: UInt32, holdReason: String? = nil) {
         self.host = host
         self.processID = processID
         self.isShown = isShown

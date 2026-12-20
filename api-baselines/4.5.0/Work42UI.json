@@ -124441,6 +124441,167 @@
             ],
             "isFromExtension": true,
             "funcSelfKind": "NonMutating"
+          },
+          {
+            "kind": "Var",
+            "name": "holdReasonProvider",
+            "printedName": "holdReasonProvider",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Optional",
+                "printedName": "((WebKit.WKWebView) -> Swift.String?)?",
+                "children": [
+                  {
+                    "kind": "TypeFunc",
+                    "name": "Function",
+                    "printedName": "(WebKit.WKWebView) -> Swift.String?",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "Optional",
+                        "printedName": "Swift.String?",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "String",
+                            "printedName": "Swift.String",
+                            "usr": "s:SS"
+                          }
+                        ],
+                        "usr": "s:Sq"
+                      },
+                      {
+                        "kind": "TypeNominal",
+                        "name": "WKWebView",
+                        "printedName": "WebKit.WKWebView",
+                        "usr": "c:objc(cs)WKWebView"
+                      }
+                    ]
+                  }
+                ],
+                "usr": "s:Sq"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "s:8Work42UI0A7WebViewO18holdReasonProviderSSSgSo05WKWebD0CcSgvpZ",
+            "mangledName": "$s8Work42UI0A7WebViewO18holdReasonProviderSSSgSo05WKWebD0CcSgvpZ",
+            "moduleName": "Work42UI",
+            "static": true,
+            "declAttributes": [
+              "HasInitialValue",
+              "HasStorage",
+              "Custom"
+            ],
+            "isFromExtension": true,
+            "hasStorage": true,
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Optional",
+                    "printedName": "((WebKit.WKWebView) -> Swift.String?)?",
+                    "children": [
+                      {
+                        "kind": "TypeFunc",
+                        "name": "Function",
+                        "printedName": "(WebKit.WKWebView) -> Swift.String?",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Optional",
+                            "printedName": "Swift.String?",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "String",
+                                "printedName": "Swift.String",
+                                "usr": "s:SS"
+                              }
+                            ],
+                            "usr": "s:Sq"
+                          },
+                          {
+                            "kind": "TypeNominal",
+                            "name": "WKWebView",
+                            "printedName": "WebKit.WKWebView",
+                            "usr": "c:objc(cs)WKWebView"
+                          }
+                        ]
+                      }
+                    ],
+                    "usr": "s:Sq"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:8Work42UI0A7WebViewO18holdReasonProviderSSSgSo05WKWebD0CcSgvgZ",
+                "mangledName": "$s8Work42UI0A7WebViewO18holdReasonProviderSSSgSo05WKWebD0CcSgvgZ",
+                "moduleName": "Work42UI",
+                "static": true,
+                "implicit": true,
+                "isFromExtension": true,
+                "accessorKind": "get"
+              },
+              {
+                "kind": "Accessor",
+                "name": "Set",
+                "printedName": "Set()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Void",
+                    "printedName": "()"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Optional",
+                    "printedName": "((WebKit.WKWebView) -> Swift.String?)?",
+                    "children": [
+                      {
+                        "kind": "TypeFunc",
+                        "name": "Function",
+                        "printedName": "(WebKit.WKWebView) -> Swift.String?",
+                        "children": [
+                          {
+                            "kind": "TypeNominal",
+                            "name": "Optional",
+                            "printedName": "Swift.String?",
+                            "children": [
+                              {
+                                "kind": "TypeNominal",
+                                "name": "String",
+                                "printedName": "Swift.String",
+                                "usr": "s:SS"
+                              }
+                            ],
+                            "usr": "s:Sq"
+                          },
+                          {
+                            "kind": "TypeNominal",
+                            "name": "WKWebView",
+                            "printedName": "WebKit.WKWebView",
+                            "usr": "c:objc(cs)WKWebView"
+                          }
+                        ]
+                      }
+                    ],
+                    "usr": "s:Sq"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:8Work42UI0A7WebViewO18holdReasonProviderSSSgSo05WKWebD0CcSgvsZ",
+                "mangledName": "$s8Work42UI0A7WebViewO18holdReasonProviderSSSgSo05WKWebD0CcSgvsZ",
+                "moduleName": "Work42UI",
+                "static": true,
+                "implicit": true,
+                "isFromExtension": true,
+                "accessorKind": "set"
+              }
+            ]
           }
         ],
         "declKind": "Enum",
@@ -124691,6 +124852,108 @@
             ]
           },
           {
+            "kind": "Var",
+            "name": "pageId",
+            "printedName": "pageId",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "UInt32",
+                "printedName": "Swift.UInt32",
+                "usr": "s:s6UInt32V"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "s:8Work42UI11WebPageInfoV6pageIds6UInt32Vvp",
+            "mangledName": "$s8Work42UI11WebPageInfoV6pageIds6UInt32Vvp",
+            "moduleName": "Work42UI",
+            "declAttributes": [
+              "HasStorage"
+            ],
+            "isLet": true,
+            "hasStorage": true,
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "UInt32",
+                    "printedName": "Swift.UInt32",
+                    "usr": "s:s6UInt32V"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:8Work42UI11WebPageInfoV6pageIds6UInt32Vvg",
+                "mangledName": "$s8Work42UI11WebPageInfoV6pageIds6UInt32Vvg",
+                "moduleName": "Work42UI",
+                "implicit": true,
+                "accessorKind": "get"
+              }
+            ]
+          },
+          {
+            "kind": "Var",
+            "name": "holdReason",
+            "printedName": "holdReason",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Optional",
+                "printedName": "Swift.String?",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "String",
+                    "printedName": "Swift.String",
+                    "usr": "s:SS"
+                  }
+                ],
+                "usr": "s:Sq"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "s:8Work42UI11WebPageInfoV10holdReasonSSSgvp",
+            "mangledName": "$s8Work42UI11WebPageInfoV10holdReasonSSSgvp",
+            "moduleName": "Work42UI",
+            "declAttributes": [
+              "HasStorage"
+            ],
+            "isLet": true,
+            "hasStorage": true,
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Optional",
+                    "printedName": "Swift.String?",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "String",
+                        "printedName": "Swift.String",
+                        "usr": "s:SS"
+                      }
+                    ],
+                    "usr": "s:Sq"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "s:8Work42UI11WebPageInfoV10holdReasonSSSgvg",
+                "mangledName": "$s8Work42UI11WebPageInfoV10holdReasonSSSgvg",
+                "moduleName": "Work42UI",
+                "implicit": true,
+                "accessorKind": "get"
+              }
+            ]
+          },
+          {
             "kind": "Constructor",
             "name": "init",
             "printedName": "init(host:processID:isShown:linkSource:)",
@@ -124745,6 +125008,88 @@
             "declKind": "Constructor",
             "usr": "s:8Work42UI11WebPageInfoV4host9processID7isShown10linkSourceACSS_s5Int32VSgSbSSSgtcfc",
             "mangledName": "$s8Work42UI11WebPageInfoV4host9processID7isShown10linkSourceACSS_s5Int32VSgSbSSSgtcfc",
+            "moduleName": "Work42UI",
+            "declAttributes": [
+              "Nonisolated"
+            ],
+            "init_kind": "Designated"
+          },
+          {
+            "kind": "Constructor",
+            "name": "init",
+            "printedName": "init(host:processID:isShown:linkSource:pageId:holdReason:)",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "WebPageInfo",
+                "printedName": "Work42UI.WebPageInfo",
+                "usr": "s:8Work42UI11WebPageInfoV"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "String",
+                "printedName": "Swift.String",
+                "usr": "s:SS"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "Optional",
+                "printedName": "Swift.Int32?",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Int32",
+                    "printedName": "Swift.Int32",
+                    "usr": "s:s5Int32V"
+                  }
+                ],
+                "usr": "s:Sq"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "Bool",
+                "printedName": "Swift.Bool",
+                "usr": "s:Sb"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "Optional",
+                "printedName": "Swift.String?",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "String",
+                    "printedName": "Swift.String",
+                    "usr": "s:SS"
+                  }
+                ],
+                "usr": "s:Sq"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "UInt32",
+                "printedName": "Swift.UInt32",
+                "usr": "s:s6UInt32V"
+              },
+              {
+                "kind": "TypeNominal",
+                "name": "Optional",
+                "printedName": "Swift.String?",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "String",
+                    "printedName": "Swift.String",
+                    "usr": "s:SS"
+                  }
+                ],
+                "hasDefaultArg": true,
+                "usr": "s:Sq"
+              }
+            ],
+            "declKind": "Constructor",
+            "usr": "s:8Work42UI11WebPageInfoV4host9processID7isShown10linkSource6pageId10holdReasonACSS_s5Int32VSgSbSSSgs6UInt32VAMtcfc",
+            "mangledName": "$s8Work42UI11WebPageInfoV4host9processID7isShown10linkSource6pageId10holdReasonACSS_s5Int32VSgSbSSSgs6UInt32VAMtcfc",
             "moduleName": "Work42UI",
             "declAttributes": [
               "Nonisolated"

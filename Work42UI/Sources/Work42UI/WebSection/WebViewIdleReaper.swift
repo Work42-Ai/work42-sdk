@@ -28,7 +28,12 @@ import WebKit
 public final class WebViewIdleReaper {
 
     /// The reaper every live view reports to.
-    public static let shared = WebViewIdleReaper()
+    public static let shared: WebViewIdleReaper = {
+        let reaper = WebViewIdleReaper()
+        // Telemetry lists pages through `Work42WebView`; it asks the reaper why one is kept (WOR-1082).
+        Work42WebView.holdReasonProvider = { [unowned reaper] web in reaper.holdCode(for: web) }
+        return reaper
+    }()
 
     /// How long a page may be wanted by nobody before it is given up.
     public var idleLimit: Duration = .seconds(300)
@@ -311,6 +316,19 @@ public final class WebViewIdleReaper {
                 remainingSeconds: remaining))
         }
         return report.sorted { ($0.hiddenSeconds, $0.pageKey) > ($1.hiddenSeconds, $1.pageKey) }
+    }
+
+    /// Why the reaper keeps the page behind `web`, as a short `[a-z_]` code for telemetry: `unsaved_input`, `call`, `media`,
+    /// `no_answer` (a veto), `held` (a registry holder), `driven` (only an agent or device drive), nil when it says nothing
+    /// (shown, not yet idle, or not a tracked page).
+    func holdCode(for web: WKWebView) -> String? {
+        guard let entry = entries.values.first(where: { $0.live?.webView === web }), let live = entry.live, !entry.attached else {
+            return nil
+        }
+        if let veto = entry.veto?.reason { return veto.replacingOccurrences(of: "-", with: "_") }
+        guard entry.registration != nil, let key = live.demandKey,
+              let status = demand?.snapshot().first(where: { $0.key == key }), !status.holders.isEmpty else { return nil }
+        return status.holders.allSatisfy { $0.label == "driving" } ? "driven" : "held"
     }
 
     private static func seconds(_ duration: Duration) -> Double {

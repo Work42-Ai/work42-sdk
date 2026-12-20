@@ -8,6 +8,8 @@ Additions only (`scripts/api-baseline.sh check` passes against 4.4.1). Hidden pa
 - **A page that never answers is given up.** A busy page that did not answer the question within 3 s was kept and asked again every `idleLimit`, for ever; after 3 unanswered questions in a row it goes.
 - **`BrowserWidgetModel.peekLiveView`.** Reads the current tab's page without driving it. `activeLiveView` counts as use, rebuilds a page the reaper gave up and starts its load, so a header's `webStatus` read in a SwiftUI `body` kept pages alive and reloaded released ones. Hosts read status through `peekLiveView`.
 - **`WebViewIdleReaper.heldReasons()` and `setLabel(_:for:)`.** Why each tracked page is alive (visible, demand holders, drive lease, veto, not yet idle) for telemetry; read-only.
+- **`WebPageInfo.pageId` / `holdReason` and `Work42WebView.holdReasonProvider`** (WOR-1082, merged from the telemetry branch). The shared reaper now sets the provider, so the page list says why a page is kept (`unsaved_input`, `call`, `media`, `no_answer`, `held`, `driven`).
+- **An extension's state pusher no longer leaks observation registrations.** `ExtensionStatePusher.run` registered an `Observation` on every pass of its loop, and a timer wakes the loop every second; a registration is removed only when it fires, so one registration and one `AsyncStream` leaked per second per widget instance and background agent (104,698 of each after 30 hours in an extension host). It keeps one stream and one armed registration (`ArmedObservation`) and re-registers only after it fired. State is still pushed on change and on the heartbeat.
 
 ## 4.4.1 (unreleased)
 
