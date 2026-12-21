@@ -265,6 +265,37 @@ struct PageRelease {
         store.release(cacheKey: "never")
     }
 
+    @Test func theReleaseGraceIsTenSecondsAndTunable() throws {
+        // The policy's one number: a page no window shows goes ten seconds after the last window stopped showing it.
+        #expect(WebViewIdleReaper.defaultReleaseGrace == .seconds(10))
+        let suite = try #require(UserDefaults(suiteName: "w42-grace-\(UUID().uuidString)"))
+        #expect(WebViewIdleReaper.configuredReleaseGrace(suite) == .seconds(10))
+        suite.set(3.0, forKey: WebViewIdleReaper.releaseGraceDefaultsKey)
+        #expect(WebViewIdleReaper.configuredReleaseGrace(suite) == .seconds(3))
+        suite.set(-5.0, forKey: WebViewIdleReaper.releaseGraceDefaultsKey)
+        #expect(WebViewIdleReaper.configuredReleaseGrace(suite) == .seconds(10), "nonsense falls back to the default")
+    }
+
+    @Test func aShownPageIsNeverGivenUpAndAHiddenOneGoesAfterTheGraceFromWhenItWasLastShown() async {
+        await withLimit(.milliseconds(400)) {
+            let page = Page()
+            page.live.containerWindowChanged(inWindow: true)
+            try? await Task.sleep(for: .milliseconds(1_200))   // three graces on screen
+            #expect(page.givenUp == 0, "a page a window shows is always kept")
+
+            page.live.containerWindowChanged(inWindow: false)
+            try? await Task.sleep(for: .milliseconds(200))
+            #expect(page.givenUp == 0, "inside the grace, flipping back keeps it")
+            page.live.containerWindowChanged(inWindow: true)
+            try? await Task.sleep(for: .milliseconds(600))
+            #expect(page.givenUp == 0)
+
+            page.live.containerWindowChanged(inWindow: false)   // the clock runs from here
+            try? await Task.sleep(for: .milliseconds(1_200))
+            #expect(page.givenUp == 1, "hidden past the grace: released")
+        }
+    }
+
     @Test func theDriverIsNamedAndSanitized() {
         let reaper = WebViewIdleReaper.shared
         #expect(WebViewIdleReaper.sanitized("Agent") == "agent")

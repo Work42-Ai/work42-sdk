@@ -5,10 +5,13 @@
 // has a handful of full web apps (Linear, GitHub) running unseen, and Activity Monitor lists each under the page's own name, away from
 // "Work 42".
 //
-// A page is given up after `idleLimit` (five minutes) in which nobody wanted it. Only the page goes: the cache that held it records
-// the address it was on and calls `teardown()`, so the web view is released and its process exits. Everything else of the widget is
-// untouched (its model, its tabs, the cookies in its data store, its background agent), and the next time the page is shown or driven
-// the cache builds a new one at the recorded address, still signed in.
+// THE POLICY (WOR-1082). A page a window shows is always kept. A page no window shows is given up `idleLimit` (the release grace,
+// `defaultReleaseGrace`, ten seconds) after the last window stopped showing it, unless a call (camera, microphone), media, unsaved
+// typed text or a drive lease (an agent or device acting on it) keeps it. Only the page goes: the cache that held it records the
+// address it was on and calls `teardown()`, so the web view is released and its process exits. Everything else of the widget is
+// untouched (its model, its tabs, the cookies in its data store, its extension host and that host's state and background agents),
+// and the next time the page is shown or driven the cache builds a new one at the recorded address, still signed in. A page that is
+// built while nothing shows it does not load until a window shows it (`OverscrollPassthroughWebView.loadGate`), then loads at once.
 //
 // "Shown" is a mounted container in a window (`CachedWebViewContainer`); "driven" is something acting on the page without a window:
 // an agent or device action, a script, a stream to another device. Those paths call `touch(_:)` (or `driven(_:rebuild:)`, which also
@@ -35,8 +38,22 @@ public final class WebViewIdleReaper {
         return reaper
     }()
 
-    /// How long a page may be wanted by nobody before it is given up.
-    public var idleLimit: Duration = .seconds(300)
+    /// THE release policy's one number (WOR-1082): how long after the last window stopped showing a page, with nobody driving it and
+    /// nothing in it that cannot be rebuilt, the page is given up. Long enough that flipping between tabs does not tear pages down
+    /// and build them again, short enough that a hidden page costs nothing for more than a moment. A page a window shows is never given up.
+    public static let defaultReleaseGrace: Duration = .seconds(10)
+
+    /// The `UserDefaults` key (seconds, a number above 0) that tunes `defaultReleaseGrace` for one Mac, until it comes from Remote Config.
+    public static let releaseGraceDefaultsKey = "work42.pageReleaseGraceSeconds"
+
+    /// `defaultReleaseGrace`, or the seconds `releaseGraceDefaultsKey` holds.
+    public static func configuredReleaseGrace(_ defaults: UserDefaults = .standard) -> Duration {
+        let seconds = defaults.double(forKey: releaseGraceDefaultsKey)
+        return seconds > 0 ? .seconds(seconds) : defaultReleaseGrace
+    }
+
+    /// How long a page may be wanted by nobody before it is given up (the release grace; the name is from when it was five minutes).
+    public var idleLimit: Duration = WebViewIdleReaper.configuredReleaseGrace()
 
     /// The registry that decides, for pages with a `demandKey`, whether anyone wants them. Nil: every page uses this reaper's own clock.
     public var demand: DemandRegistry?
@@ -68,7 +85,7 @@ public final class WebViewIdleReaper {
     }
 
     /// A page that has not answered this many times in a row is frozen or buried in work, and goes: asking again every `idleLimit`
-    /// kept nine of them, and the process behind each, for as long as the app ran (WOR-1082).
+    /// (at least five seconds) kept nine of them, and the process behind each, for as long as the app ran (WOR-1082).
     static let maxUnanswered = 3
 
     private var entries: [ObjectIdentifier: Entry] = [:]
