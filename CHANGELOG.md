@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.6.0 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 4.5.3). Idle wake-ups, and hidden pages that were still alive in 0.0.49 (WOR-1082).
+
+- **`ExtensionHostServer.widgetIsShown`, `widgetShownChanged(widgetId:sessionId:)` and `parkLimit` (public).** A `browser.tabs` or `browser.events` subscription for a widget that is not shown is not served: its reply is held back, with no timer and no polling, until `widgetShownChanged` says the widget is shown, the extension cancels the stream, or the connection ends. A plugin that re-opens those streams for a widget nobody has open no longer costs the app wake-ups all day. A background agent's call, and a host that never sets `widgetIsShown`, are served at once. At most `parkLimit` (16) subscriptions of one kind wait per widget; past it the oldest is refused with an error. `parkedStreamCount` is `@_spi(Telemetry)`.
+- **The page-release fixes written up under 4.5.3 below (the three bullets on `WebViewIdleReaper`, `requestMediaPlaybackState` and hold reasons) ship in this release, not in 4.5.3**, which was tagged before they merged. They are host-side changes in `Work42UI` and `Work42PluginKit` with no public API change.
+
 ## 4.5.3 (unreleased)
 
 No public API change (`@_spi(Telemetry)` additions only). Fixes a hot loop in the extension's state pusher that came in with 4.5.0 (WOR-1082, reported by HomeServices of America: hsoa42's extension at 230-260% CPU, Work42App at about 130%, `intents` read 74,000 to 155,000 times per 2 s with no writes).

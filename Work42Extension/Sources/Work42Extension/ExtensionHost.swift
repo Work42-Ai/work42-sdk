@@ -164,6 +164,9 @@ public final class ExtensionHostServer {
         capKeys.removeAll()
         throttles.removeAll()
         connectionEpoch += 1
+        let waiting = parked.values.joined()
+        parked.removeAll()
+        for stream in waiting { stream.continuation.resume(returning: .cancelled) }
         Self.cancel(tasks)
     }
 
@@ -282,6 +285,15 @@ public final class ExtensionHostServer {
     /// cancelled the stream before it opened (nothing to open).
     func admitStream(_ call: ExtensionCall, _ streamId: UUID) async throws -> Bool {
         if refusedAsCancelled(call, streamId) { return false }
+        switch await parkUntilShown(call, streamId) {
+        case .shown: break
+        case .cancelled: return false
+        case .evicted:
+            throw WidgetServiceError(
+                message: "\(call.name): too many subscriptions are waiting for this widget to be shown (\(max(parkLimit, 1)) at most)",
+                suggestion: "open the stream once and keep reading it; its widget is not shown yet")
+        }
+        if refusedAsCancelled(call, streamId) { return false }
         let widgetScope = scope(call) ?? Scope(sessionId: call.sessionId ?? "-", widgetId: call.widgetId ?? "-")
         let key = CapKey(scope: widgetScope, kind: call.name)
         let now = ContinuousClock.now
@@ -316,6 +328,66 @@ public final class ExtensionHostServer {
         }
     }
 
+    // MARK: Parked subscriptions
+
+    /// Whether the tile of `widgetId` is shown in `sessionId` (a view is mounted on it). Work42 sets it per link. A tile's
+    /// `browser.tabs` and `browser.events` subscription for a widget that is not shown is not served: its reply is held back, with
+    /// no timer and no polling, until `widgetShownChanged` says the widget is shown, the extension cancels the stream, or the
+    /// connection ends (WOR-1082: a plugin re-opening them for a widget nobody had open cost the app wake-ups all day). Unset, or for a
+    /// background agent's call, every subscription is served at once.
+    public var widgetIsShown: (@MainActor (_ sessionId: String, _ widgetId: String) -> Bool)?
+
+    /// How many subscriptions of one kind may wait for one widget to be shown; past it the oldest is refused with an error.
+    public var parkLimit = 16
+
+    /// The calls a widget that is not shown is not served for.
+    private static let parkedKinds: Set<ExtensionCallName> = [.browserTabs, .browserEvents]
+
+    private enum ParkVerdict { case shown, cancelled, evicted }
+    private struct ParkedStream { let streamId: UUID; let continuation: CheckedContinuation<ParkVerdict, Never> }
+    private var parked: [Scope: [ParkedStream]] = [:]
+
+    /// Subscriptions waiting for their widget to be shown, for tests and telemetry.
+    @_spi(Telemetry) public var parkedStreamCount: Int { parked.values.reduce(0) { $0 + $1.count } }
+
+    /// Widget `widgetId` in `sessionId` was mounted (or unmounted): the subscriptions waiting for it go on if it is shown now.
+    public func widgetShownChanged(widgetId: String, sessionId: String) {
+        let scope = Scope(sessionId: sessionId, widgetId: widgetId)
+        guard let waiting = parked[scope], widgetIsShown?(sessionId, widgetId) ?? true else { return }
+        parked[scope] = nil
+        for stream in waiting { stream.continuation.resume(returning: .shown) }
+    }
+
+    private func parkUntilShown(_ call: ExtensionCall, _ streamId: UUID) async -> ParkVerdict {
+        guard call.agent != true, let name = ExtensionCallName(rawValue: call.name), Self.parkedKinds.contains(name),
+              let widgetIsShown, let scope = scope(call), !widgetIsShown(scope.sessionId, scope.widgetId) else { return .shown }
+        ExtensionLog.host.info("stream-parked stream=\(ExtensionLog.short(streamId), privacy: .public) kind=\(call.name, privacy: .public) widget=\(scope.widgetId, privacy: .public)")
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled { continuation.resume(returning: .cancelled); return }
+                var waiting = parked[scope] ?? []
+                while waiting.count >= max(parkLimit, 1) { waiting.removeFirst().continuation.resume(returning: .evicted) }
+                waiting.append(ParkedStream(streamId: streamId, continuation: continuation))
+                parked[scope] = waiting
+            }
+        } onCancel: {
+            Task { @MainActor in _ = self.unpark(streamId) }
+        }
+    }
+
+    /// Releases the parked subscription `streamId` as cancelled; false when none waits under that id.
+    private func unpark(_ streamId: UUID) -> Bool {
+        for (scope, waiting) in parked {
+            guard let index = waiting.firstIndex(where: { $0.streamId == streamId }) else { continue }
+            var rest = waiting
+            let stream = rest.remove(at: index)
+            parked[scope] = rest.isEmpty ? nil : rest
+            stream.continuation.resume(returning: .cancelled)
+            return true
+        }
+        return false
+    }
+
     /// Whether the extension already cancelled `streamId` (its `stream.cancel` overtook this subscription): then nobody will ever cancel
     /// it again, so it is refused, before anything is built for it, and counted.
     func refusedAsCancelled(_ call: ExtensionCall, _ streamId: UUID) -> Bool {
@@ -329,6 +401,7 @@ public final class ExtensionHostServer {
 
     /// A `stream.cancel` arrived for `streamId`: counted for its widget if it was open, remembered if it was not (it may be on its way).
     func noteCancel(_ streamId: UUID) {
+        if unpark(streamId) { return }
         if let key = capKeys[streamId] {
             stats[key, default: Stats()].cancelledByConsumer += 1
         } else if streams[streamId] == nil, cancelledEarlySet.insert(streamId).inserted {
