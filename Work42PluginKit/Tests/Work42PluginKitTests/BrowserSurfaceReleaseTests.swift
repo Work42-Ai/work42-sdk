@@ -86,12 +86,6 @@ struct BrowserSurfaceReleaseTests {
     /// and is passed next to ones that capture `self` trips a SIL "function type mismatch" in the Swift 6.2 toolchain).
     private func isGone(_ web: WeakWeb) -> Bool { web.view == nil }
 
-    private func writeAddresses(_ web: WeakWeb) {
-        guard let live = web.live else { return }
-        let text = "pid=\(ProcessInfo.processInfo.processIdentifier) live=\(Unmanaged.passUnretained(live).toOpaque()) web=\(Unmanaged.passUnretained(live.webView).toOpaque())"
-        try? text.write(toFile: "/tmp/w1082/addresses.txt", atomically: true, encoding: .utf8)
-    }
-
     /// Who still holds a web view that should be gone: its superview chain and window, for a failure message.
     private func describe(_ web: WeakWeb) -> String {
         guard let view = web.view else { return "gone" }
@@ -140,8 +134,8 @@ struct BrowserSurfaceReleaseTests {
         try await withAppWiring {
             let key = "release-hidden-\(UUID().uuidString)"
             let tab = Tab()
-            var host: NSHostingView<Row>? = mount(key: key, url: try page("a.html"), tab: tab)
-            defer { host?.removeFromSuperview(); teardown(key) }
+            let host = mount(key: key, url: try page("a.html"), tab: tab)
+            defer { host.removeFromSuperview(); teardown(key) }
             #expect(await wait(timeout: 30) { liveView(key)?.status == .loaded })
             let web = WeakWeb(live: liveView(key))
             #expect(!isGone(web))
@@ -151,23 +145,6 @@ struct BrowserSurfaceReleaseTests {
             let gone = await waitGone(web, timeout: 15)
             let after = Date().timeIntervalSince(started)
             #expect(liveView(key) == nil, "the cache let the page go")
-            if !gone {
-                // Diagnosis: is it the model's page observers that keep it? Bind the model to another page and look again.
-                BrowserSurface.model(forKey: key, scope: Self.scope)?.bind(to: WKWebView())
-                try await Task.sleep(for: .milliseconds(500))
-                #expect(isGone(web), "diagnosis: still alive after the model followed another page too (\(describe(web)))")
-                // Is it the SwiftUI view graph? Take the hosting view away and look again.
-                host?.removeFromSuperview()
-                host = nil
-                try await Task.sleep(for: .seconds(1))
-                #expect(isGone(web), "diagnosis: still alive after the hosting view went too (\(describe(web)))")
-                if ProcessInfo.processInfo.environment["W42_HOLD_ON_FAIL"] != nil {
-                    // Leave the process up so `leaks <pid> --traceTree=<address>` can print who holds the page. The addresses are
-                    // written by a function that returns, so this frame (which sleeps) keeps no reference of its own to the page.
-                    writeAddresses(web)
-                    try await Task.sleep(for: .seconds(400))
-                }
-            }
             #expect(gone, "the page's WKWebView must be released, not only forgotten by the cache (still alive after \(Int(after)) s; \(describe(web)))")
             #expect(after < 15)
 
