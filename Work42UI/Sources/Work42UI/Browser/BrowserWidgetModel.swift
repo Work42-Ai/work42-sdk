@@ -269,7 +269,11 @@ public final class BrowserWidgetModel: ObservableObject {
 
     // MARK: - Combine (KVO bindings to WKWebView)
 
-    private var cancellables = Set<AnyCancellable>()
+    /// Block-based KVO on the bound page. Not Combine's `publisher(for:)`: that publisher keeps the observed object, so a model
+    /// that outlives its page (the cache keeps a surface's model for as long as the surface exists) kept every page the reaper
+    /// released alive, with its WebContent process, until the next tab bound a new one (WOR-1082, 0.0.49: ten hidden pages at
+    /// up to 554 s, none ever released).
+    private var observations: [NSKeyValueObservation] = []
 
     // MARK: - Disk persistence (browser tabs survive app quit/relaunch)
 
@@ -557,7 +561,7 @@ public final class BrowserWidgetModel: ObservableObject {
     ///   just the one the user typed).
     public func bind(to webView: WKWebView) {
         // Cancel any previous subscriptions (safe to call multiple times).
-        cancellables.removeAll()
+        observations.removeAll()
 
         // Switching to another tab's view shows that page's address. Re-binding the same view (a re-appear) keeps
         // whatever the user is typing.
@@ -575,21 +579,21 @@ public final class BrowserWidgetModel: ObservableObject {
         canGoBack = webView.canGoBack
         canGoForward = webView.canGoForward
 
-        webView.publisher(for: \.canGoBack)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] val in self?.canGoBack = val }
-            .store(in: &cancellables)
-
-        webView.publisher(for: \.canGoForward)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] val in self?.canGoForward = val }
-            .store(in: &cancellables)
-
-        webView.publisher(for: \.url)
-            .receive(on: DispatchQueue.main)
-            .compactMap { $0 }
-            .sink { [weak self] url in self?.observePageURL(url) }
-            .store(in: &cancellables)
+        // Delivered on the next main-queue turn, as the publishers did; `.initial` so a bound page's current state shows too.
+        observations = [
+            webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] web, _ in
+                let value = web.canGoBack
+                DispatchQueue.main.async { self?.canGoBack = value }
+            },
+            webView.observe(\.canGoForward, options: [.initial, .new]) { [weak self] web, _ in
+                let value = web.canGoForward
+                DispatchQueue.main.async { self?.canGoForward = value }
+            },
+            webView.observe(\.url, options: [.initial, .new]) { [weak self] web, _ in
+                guard let url = web.url else { return }
+                DispatchQueue.main.async { self?.observePageURL(url) }
+            },
+        ]
     }
 
     /// The page's address changed (a redirect, a link, an SPA route, a history swipe). The capsule follows it

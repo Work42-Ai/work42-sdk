@@ -111,6 +111,8 @@ public final class WebViewIdleReaper {
         entry.driveHold?.release()
         entry.registration?.unregister()
         entries[id] = nil
+        let web = live.webView
+        releasedWebViews[ObjectIdentifier(web)] = WeakWebView(view: web)
     }
 
     /// The page was given a `demandKey` after it was built: from now on the registry decides for it.
@@ -141,6 +143,8 @@ public final class WebViewIdleReaper {
         let id = ObjectIdentifier(live)
         guard entries[id] != nil else { return }
         entries[id]?.attached = true
+        entries[id]?.veto = nil   // a veto is about the page as it was when nobody showed it
+        entries[id]?.unanswered = 0
         entries[id]?.lastVisibleAt = .now
         entries[id]?.timer?.cancel()
         entries[id]?.timer = nil
@@ -368,26 +372,46 @@ public final class WebViewIdleReaper {
         return report.sorted { ($0.hiddenSeconds, $0.pageKey) > ($1.hiddenSeconds, $1.pageKey) }
     }
 
-    /// Why the reaper keeps the page behind `web`, as a short `[a-z_]` code for telemetry: `unsaved_input`, `call`, `media`,
-    /// `no_answer` (a veto), `held` (a registry holder), `driven` (only an agent or device drive), nil when it says nothing
-    /// (shown, not yet idle, or not a tracked page).
+    /// Why the reaper keeps the page behind `web`, as a short code for telemetry (`[a-z0-9_]`, 40 characters at most), or nil for a
+    /// page a window shows. A page that is not shown always gets a code (WOR-1082: 0.0.49 reported `none` for ten of thirteen hidden
+    /// pages, because a page the reaper had let go of, or never knew, had no entry to ask):
+    ///   * `not_registered`: no live view of this reaper owns the web view; `released_retained`: the reaper gave the page up (or its
+    ///     cache tore it down) and something still holds the web view, so its process stays.
+    ///   * `no_owner`, `adopted`: no cache can give the page up / a popup.
+    ///   * `demand_<kinds>`: the registry has holders other than a drive (`view` this Mac, `remote` a device, `agenttool`...).
+    ///   * `driven_<driver>`: a drive lease (an agent, a device, a stream) is running.
+    ///   * `veto_<reason>`: asked whether it can go, it said no (`media`, `call`, `unsaved_input`, `no_answer`).
+    ///   * `not_loaded`: it never loaded, holds no process, and its held first load is what is kept.
+    ///   * `grace_<N>s`: nobody wants it; it goes in about N seconds. `asleep_kept`: the registry put it to sleep and the cache
+    ///     did not let it go.
     func holdCode(for web: WKWebView) -> String? {
-        guard let entry = entries.values.first(where: { $0.live?.webView === web }), let live = entry.live, !entry.attached else {
-            return nil
+        guard let entry = entries.values.first(where: { $0.live?.webView === web }), let live = entry.live else {
+            releasedWebViews = releasedWebViews.filter { $0.value.view != nil }
+            return releasedWebViews[ObjectIdentifier(web)] != nil ? "released_retained" : "not_registered"
         }
-        // A hidden page nothing can give up says so (0.0.48 showed hidden `widget:` pages for 11 to 18 minutes with no reason at all).
+        if entry.attached { return nil }
         if live.isAdopted { return "adopted" }
         if live.onIdleUnload == nil { return "no_owner" }
-        if let veto = entry.veto?.reason { return veto.replacingOccurrences(of: "-", with: "_") }
-        let driven = entry.lastDriver.map { "driven_\($0)" } ?? "driven"
-        if entry.registration != nil, let key = live.demandKey,
-           let status = demand?.snapshot().first(where: { $0.key == key }), !status.holders.isEmpty {
-            return status.holders.allSatisfy { $0.label.hasPrefix("driving") } ? driven : "held"
+        let status = entry.registration != nil ? live.demandKey.flatMap { key in demand?.snapshot().first { $0.key == key } } : nil
+        if let status, !status.holders.isEmpty {
+            if status.holders.allSatisfy({ $0.label.hasPrefix("driving") }) { return "driven_\(entry.lastDriver ?? "unknown")" }
+            let kinds = Set(status.holders.filter { !$0.label.hasPrefix("driving") }.map { $0.kind.rawValue.lowercased() }).sorted()
+            return String("demand_\(kinds.joined(separator: "_"))".prefix(40))
         }
         // No holder: a drive still counts while its lease (the registry's) or its clock (this reaper's own) has not run out.
-        if let at = entry.lastDrivenAt, ContinuousClock.now - at < (entry.registration != nil ? driveLease : idleLimit) { return driven }
-        return "grace"   // hidden, nobody wants it: it goes when the release grace runs out
+        if let at = entry.lastDrivenAt, ContinuousClock.now - at < (entry.registration != nil ? driveLease : idleLimit) {
+            return "driven_\(entry.lastDriver ?? "unknown")"
+        }
+        if let veto = entry.veto?.reason { return "veto_\(veto.replacingOccurrences(of: "-", with: "_"))" }
+        if live.isHeld && live.resumeURL == nil { return "not_loaded" }
+        if let status, status.state == .asleep { return "asleep_kept" }
+        let remaining = status?.graceRemainingSeconds ?? max(0, Self.seconds(entry.lastActivity + idleLimit - ContinuousClock.now))
+        return "grace_\(min(999, Int(remaining.rounded(.up))))s"
     }
+
+    /// Web views of pages that were let go (`untrack`), to tell `released_retained` from `not_registered` in `holdCode`.
+    private struct WeakWebView { weak var view: WKWebView? }
+    private var releasedWebViews: [ObjectIdentifier: WeakWebView] = [:]
 
     private static func seconds(_ duration: Duration) -> Double {
         let parts = duration.components
@@ -458,7 +482,13 @@ extension WebSectionLiveView {
         if webView.cameraCaptureState != .none || webView.microphoneCaptureState != .none {
             return .kept(reason: "call", unanswered: false)
         }
-        if await webView.requestMediaPlaybackState() == .playing { return .kept(reason: "media", unanswered: false) }
+        // The answer comes from the page's process. A busy or frozen one may never give it, and the registry's pump (one per page)
+        // waits for this verdict: without a limit the release question hung for ever and the page was never given up (WOR-1082).
+        switch await Self.mediaState(of: webView, timeout: .seconds(3)) {
+        case .some(.playing): return .kept(reason: "media", unanswered: false)
+        case .some: break
+        case .none: if !isTornDown, !isUnresponsive { return .kept(reason: "no-answer", unanswered: true) }
+        }
         if isTornDown { return .free }
         if webView.isLoading { return .free }   // nothing typed yet; the address it is loading is what is kept
         switch await Self.unsavedInput(in: webView, timeout: .seconds(3)) {
@@ -466,6 +496,28 @@ extension WebSectionLiveView {
         case .none:
             // No answer: a frozen page may go. A busy one is kept, but only for so many questions in a row (the reaper counts them).
             return isUnresponsive ? .free : .kept(reason: "no-answer", unanswered: true)
+        }
+    }
+
+    /// The page's media playback state, nil when its process did not answer within `timeout`.
+    private static func mediaState(of webView: WKWebView, timeout: Duration) async -> WKMediaPlaybackState? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<WKMediaPlaybackState?, Never>) in
+            let box = StateAnswer(continuation)
+            webView.requestMediaPlaybackState { box.give($0) }
+            Task { @MainActor in
+                try? await Task.sleep(for: timeout)
+                box.give(nil)
+            }
+        }
+    }
+
+    @MainActor
+    private final class StateAnswer {
+        private var continuation: CheckedContinuation<WKMediaPlaybackState?, Never>?
+        init(_ continuation: CheckedContinuation<WKMediaPlaybackState?, Never>) { self.continuation = continuation }
+        func give(_ value: WKMediaPlaybackState?) {
+            continuation?.resume(returning: value)
+            continuation = nil
         }
     }
 

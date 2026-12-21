@@ -2242,6 +2242,14 @@ public final class WebSectionLiveView {
         coordinator.onNavigationStateChange = nil
         coordinator.onProcessTerminated = nil
         coordinator.onContentReady = nil
+        // The handlers a host hung on the page. The web view outlives this object while WebKit or a container still holds it, and
+        // a handler that captured the host's view or model would then hold them, and they the page: a page that was torn down but
+        // never freed (WOR-1082, 0.0.49).
+        popupHandler = nil
+        onURLChange = nil
+        onClose = nil
+        selectionHandler = nil
+        onIdleUnload = nil
         WebSectionView.dismantleWebView(webView, coordinator: coordinator)
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
