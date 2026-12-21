@@ -68,6 +68,8 @@ public final class DefaultWebSectionLiveStore: WebSectionLiveStore {
     /// view and the process behind it go.
     private func giveUp(_ live: WebSectionLiveView, cacheKey: String) {
         guard lives[cacheKey] === live else { return }
+        // A page that never loaded holds nothing and its held load is the address to come back to (WOR-1082).
+        guard live.resumeURL != nil || !live.isHeld else { return }
         resumeURLs[cacheKey] = live.resumeURL
         live.teardown()
         lives[cacheKey] = nil

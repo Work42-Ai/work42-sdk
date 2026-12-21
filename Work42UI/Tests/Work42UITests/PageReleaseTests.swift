@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import WebKit
@@ -192,6 +193,90 @@ struct PageRelease {
         #expect(reaper.holdCode(for: page.live.webView) == nil, "a shown page is not held by anything")
         again.release()
         #expect(reaper.holdCode(for: WKWebView()) == nil, "not a tracked page")
+        page.live.teardown()
+    }
+
+    // MARK: A released page is not loaded again unseen (WOR-1082, 0.0.47)
+
+    private func localPage() throws -> (URL, () -> Void) {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("gate-\(UUID().uuidString).html")
+        try "<html><body>gate</body></html>".write(to: file, atomically: true, encoding: .utf8)
+        return (file, { try? FileManager.default.removeItem(at: file) })
+    }
+
+    private func mount(_ live: WebSectionLiveView, in window: NSWindow) {
+        let container = CachedWebViewContainer(webView: live.webView)
+        container.live = live
+        live.mountMade(container)   // as the representable does: a page with a container is held for the screen
+        container.frame = window.contentView!.bounds
+        window.contentView!.addSubview(container)
+        container.adopt()
+    }
+
+    @Test func aPageInAWindowWhoseTabIsHiddenDoesNotLoadUntilItIsShown() async throws {
+        let (file, cleanup) = try localPage()
+        defer { cleanup() }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+        window.orderFrontRegardless()
+        let live = WebSectionView.makeLiveView(spec: WebSectionSpec(url: file, selector: "", dataStoreKey: "gate-test", ephemeral: true))
+        live.visibilityChanged(false)   // `Work42View` keeps a visited tab mounted at zero opacity
+        mount(live, in: window)
+        // A headless test window never reports itself as on screen, so say it, as the container does for a real one.
+        live.containerWindowChanged(inWindow: true)
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(live.isHeld, "mounted in a window but not on screen: the first load waits")
+        #expect(live.webView.url == nil)
+
+        live.visibilityChanged(true)
+        for _ in 0..<400 where live.webView.url == nil { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(!live.isHeld)
+        #expect(live.webView.url != nil, "it loads the moment its tab is shown")
+        live.teardown()
+    }
+
+    @Test func aPageInAWindowThatIsCoveredOrAsleepDoesNotLoad() async throws {
+        let (file, cleanup) = try localPage()
+        defer { cleanup() }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+        let live = WebSectionView.makeLiveView(spec: WebSectionSpec(url: file, selector: "", dataStoreKey: "gate-test", ephemeral: true))
+        mount(live, in: window)
+        // The tab is the front one, but the window shows nothing (covered, minimised, the screen asleep): no container reports on
+        // screen. The load used to start here, so a page the reaper gave up came back unseen, every five minutes, all night.
+        live.visibilityChanged(true)
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(live.isHeld && live.webView.url == nil, "nothing is shown, so nothing loads")
+
+        live.containerWindowChanged(inWindow: true)   // the window comes back on screen
+        for _ in 0..<400 where live.webView.url == nil { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(live.webView.url != nil, "it loads the moment the window shows again")
+        live.teardown()
+    }
+
+    @Test func aPageThatNeverLoadedIsKeptNotRebuilt() {
+        // The surface's `body` builds a page again as soon as the cache lets one go; a page that never loaded holds nothing, so
+        // letting it go only started the loop (a new page every five minutes).
+        let store = DefaultWebSectionLiveStore()
+        let spec = WebSectionSpec(url: URL(string: "http://127.0.0.1:1/never")!, selector: "", dataStoreKey: "gate-test", ephemeral: true)
+        let first = store.liveView(for: spec, cacheKey: "never")
+        #expect(first.isHeld && first.resumeURL == nil)
+        first.onIdleUnload?(first)
+        #expect(!first.isTornDown, "nothing to free")
+        #expect(store.liveView(for: spec, cacheKey: "never") === first)
+        store.release(cacheKey: "never")
+    }
+
+    @Test func theDriverIsNamedAndSanitized() {
+        let reaper = WebViewIdleReaper.shared
+        #expect(WebViewIdleReaper.sanitized("Agent") == "agent")
+        #expect(WebViewIdleReaper.sanitized("device:iPad Pro/../x") == "deviceipadprox")
+        #expect(WebViewIdleReaper.sanitized("") == "unknown")
+        #expect(WebViewIdleReaper.sanitized(String(repeating: "a", count: 40)).count == 16)
+
+        let page = Page()
+        _ = reaper.driven(page.live, by: "agent") { nil }
+        #expect(reaper.holdCode(for: page.live.webView) == "driven_agent", "a page with no registry is named for its driver")
+        let report = reaper.heldReasons().first { $0.driver == "agent" }
+        #expect(report != nil && (report?.drivenSecondsAgo ?? 99) < 5)
         page.live.teardown()
     }
 

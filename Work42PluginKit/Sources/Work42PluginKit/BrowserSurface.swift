@@ -400,7 +400,12 @@ public final class BrowserSurfaceCache {
     /// up for being unseen, a new one at the address it was on, with its first load started at once. The page counts as in use for
     /// another `WebViewIdleReaper.idleLimit`.
     public func drivenLiveView(forKey key: String, building spec: WebSectionSpec) -> WebSectionLiveView? {
-        WebViewIdleReaper.shared.driven(existingLiveView(forKey: key)) { liveView(forKey: key, building: spec) }
+        drivenLiveView(forKey: key, building: spec, by: "unknown")
+    }
+
+    /// `drivenLiveView(forKey:building:)`, naming the driver for telemetry (`agent`, `device`, `stream`, `user`, `surface`…).
+    public func drivenLiveView(forKey key: String, building spec: WebSectionSpec, by driver: String) -> WebSectionLiveView? {
+        WebViewIdleReaper.shared.driven(existingLiveView(forKey: key), by: driver) { liveView(forKey: key, building: spec) }
     }
 
     /// Forgets where the page at `key` was when it was given up: its address was changed meanwhile (another device moved the tab),
@@ -413,6 +418,10 @@ public final class BrowserSurfaceCache {
     /// goes. The surface's model and its tabs stay, so showing the surface again builds the page at that address.
     private func giveUp(_ live: WebSectionLiveView, forKey key: String) {
         guard liveViews[key] === live else { return }
+        // A page that never loaded (its first load is still held for the screen) holds no process and no memory, and its held load
+        // is the address to come back to: tearing it down only to have the surface's `body` build it again was the churn that
+        // made a new page every five minutes (WOR-1082).
+        guard live.resumeURL != nil || !live.isHeld else { return }
         resumeURLs[key] = live.resumeURL
         live.teardown()
         liveViews.removeValue(forKey: key)
@@ -1385,6 +1394,12 @@ private struct BrowserSurfaceReady: View {
                 guard let newTab = activeTab, let newLive = currentLiveView(for: newTab) else { return }
                 wireModel(to: newLive, tab: newTab)
             }
+            // The page behind the tab was built again (the reaper gave the old one up): the model follows it, or its back and
+            // forward state and find would stay on the page that is gone.
+            .onChange(of: live.map { ObjectIdentifier($0) }) { old, new in
+                guard old != nil, new != nil, let live else { return }
+                wireModel(to: live, tab: tab)
+            }
         } else {
             // No tabs at all: transitional state before resolveIfNeeded seeds the first tab. The branded
             // indicator shows until it is seeded; if that takes too long, say so, with Retry.
@@ -1447,11 +1462,12 @@ private struct BrowserSurfaceReady: View {
         let pageSpec = WebSectionSpec(
             url: tab.url ?? live.webView.url ?? URL(string: "about:blank")!,
             selector: spec.selector, dataStoreKey: spec.dataStoreKey, title: spec.title)
-        model.activeLiveView = { [weak live] in
-            WebViewIdleReaper.shared.driven(live) {
-                BrowserSurfaceCache.shared.drivenLiveView(forKey: liveKey, building: pageSpec)
+        model.drivenLiveView = { [weak live] driver in
+            WebViewIdleReaper.shared.driven(live, by: driver) {
+                BrowserSurfaceCache.shared.drivenLiveView(forKey: liveKey, building: pageSpec, by: driver)
             }
         }
+        model.activeLiveView = { [weak model] in model?.liveView(drivenBy: "surface") }
         // What a `body` reads (a header's load status): the page if there is one, never a rebuilt one and never a use of the page.
         model.peekLiveView = { BrowserSurfaceCache.shared.peekLiveView(forKey: liveKey) }
         // Another device moved a tab (the shared address): its page here, if it has one yet, shows it.

@@ -179,6 +179,20 @@ public final class BrowserWidgetModel: ObservableObject {
         set { BrowserModelExtras.of(self).peekLiveView = newValue }
     }
 
+    /// Set by whatever draws the pages, beside `activeLiveView`: the same page for a driver, told who drives (`agent`, `device`,
+    /// `stream`, `user`…) so telemetry can name who keeps a hidden page `driven` (WOR-1082).
+    public var drivenLiveView: ((String) -> WebSectionLiveView?)? {
+        get { BrowserModelExtras.of(self).drivenLiveView }
+        set { BrowserModelExtras.of(self).drivenLiveView = newValue }
+    }
+
+    /// The current tab's page for `driver`: it counts as use, a page the reaper gave up is rebuilt and its load starts. Never call
+    /// it from a `body`: that is `peekLiveView`.
+    public func liveView(drivenBy driver: String) -> WebSectionLiveView? {
+        if let drive = drivenLiveView { return drive(driver) }
+        return activeLiveView?()
+    }
+
     // The three below are kept beside the model (`BrowserModelExtras`), not in it, so this class gains no stored property and a
     // plugin built against an earlier SDK keeps its layout (ABI generation 14).
 
@@ -737,6 +751,7 @@ final class BrowserModelExtras {
     var onFrontTabChanged: ((UUID?) -> Void)?
     var showInTab: ((UUID, URL) -> Void)?
     var peekLiveView: (() -> WebSectionLiveView?)?
+    var drivenLiveView: ((String) -> WebSectionLiveView?)?
 
     private static let table = NSMapTable<BrowserWidgetModel, BrowserModelExtras>.weakToStrongObjects()
 

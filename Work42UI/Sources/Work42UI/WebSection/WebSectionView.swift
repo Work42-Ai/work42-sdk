@@ -1566,15 +1566,27 @@ public final class WebSectionLiveView {
     /// Whether `WebViewIdleReaper` has been told the page is attached.
     private var isAttached = false
 
+    /// A container shows the page in a window that is on screen, and the host has not said its tab is hidden.
+    var isOnScreen: Bool { containersInWindow > 0 && lastVisible != false }
+
+    /// Whether the held first load may start: not while the host says the tab is hidden, and not while a container shows the page in a
+    /// window that is not on screen. A web view put in a window with no container (an off-screen renderer) loads as it always did.
+    var mayStartHeldLoad: Bool {
+        guard lastVisible != false else { return false }
+        return containersInWindow > 0 || !mounts.contains { $0.container != nil }
+    }
+
     /// Tells the reaper when the page starts or stops being on screen: a container in a window that shows AND a host that says the tab
     /// is visible (`widgetIsVisible`). A tab kept mounted at zero opacity is in a window but not on screen; counting it as attached kept
     /// hidden pages, and the process behind each, alive for hours (WOR-1153). A host that never says anything counts as visible.
     private func updateAttachment() {
-        let onScreen = containersInWindow > 0 && lastVisible != false
+        let onScreen = isOnScreen
         guard onScreen != isAttached else { return }
         isAttached = onScreen
         if onScreen {
             WebViewIdleReaper.shared.attached(self)
+            // A load held back while the page was not on screen (a rebuilt page in a covered window or a hidden tab) starts now.
+            (webView as? OverscrollPassthroughWebView)?.replayDeferredLoadIfAttached()
         } else {
             WebViewIdleReaper.shared.detached(self)
         }
@@ -1593,6 +1605,8 @@ public final class WebSectionLiveView {
         self.isPersistent = isPersistent
         self.dataStoreKey = isPersistent ? dataStoreKey : nil
         defer { WebViewIdleReaper.shared.track(self) }
+        // The held first load starts only while the page is on screen (see `OverscrollPassthroughWebView.loadGate`).
+        (webView as? OverscrollPassthroughWebView)?.loadGate = { [weak self] in self?.mayStartHeldLoad ?? true }
         if isPersistent {
             cookieImportObserver = NotificationCenter.default.addObserver(
                 forName: .work42BrowserCookiesImported, object: nil, queue: .main
@@ -2232,6 +2246,15 @@ public final class WebSectionLiveView {
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
     }
+
+    /// Called by the reaper after the cache gave the page up (and read its address): whatever still holds the web view (a mounted
+    /// container, a modifier) must not keep the page's memory; a released page that something kept alive was 450 to 800 MB each in
+    /// 0.0.47. An empty document frees the page's DOM and scripts at once.
+    func freeContentOfReleasedPage() {
+        guard !isAdopted, webView.url != nil else { return }
+        webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
+    }
 }
 
 extension WebSectionView {
@@ -2637,8 +2660,13 @@ final class CachedWebViewContainer: NSView {
     /// In a window that shows: not covered or minimised, and neither this container nor an ancestor hidden.
     private var isOnScreen: Bool {
         guard let window else { return false }
+        // A window a test never shows is never "visible" to the window server; tests that load pages in one say so here.
+        if Self.treatsWindowsAsShown { return !isHiddenOrHasHiddenAncestor }
         return window.occlusionState.contains(.visible) && !isHiddenOrHasHiddenAncestor
     }
+
+    /// For tests only: count any window as shown.
+    static var treatsWindowsAsShown = false
 
     /// Tells the live view when this container enters or leaves a window, once per change: `WebViewIdleReaper` gives up a page no
     /// window has shown for two minutes.

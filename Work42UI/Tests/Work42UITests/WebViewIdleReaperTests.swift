@@ -209,11 +209,18 @@ struct WebViewIdleReaperTests {
 
     // MARK: A cache that holds pages
 
-    @Test func theDefaultStoreGivesAPageUpAndBuildsItAgainOnRequest() {
+    @Test func theDefaultStoreGivesAPageUpAndBuildsItAgainOnRequest() async throws {
         let store = DefaultWebSectionLiveStore()
-        let spec = WebSectionSpec(url: URL(string: "http://127.0.0.1:1/a")!, selector: "", dataStoreKey: "reaper-test", ephemeral: true)
+        // A page that loaded something: one that never did holds nothing and is kept (`aPageThatNeverLoadedIsKeptNotRebuilt`).
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("store-\(UUID().uuidString).html")
+        try "<html><body>a</body></html>".write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let spec = WebSectionSpec(url: file, selector: "", dataStoreKey: "reaper-test", ephemeral: true)
         let first = store.liveView(for: spec, cacheKey: "tab")
         #expect(store.liveView(for: spec, cacheKey: "tab") === first)
+        first.startHeldLoadForDriving()
+        for _ in 0..<400 where first.resumeURL == nil { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(first.resumeURL != nil, "the page loaded")
 
         first.onIdleUnload?(first)
         #expect(first.isTornDown)
