@@ -265,6 +265,21 @@ struct PageRelease {
         store.release(cacheKey: "never")
     }
 
+    @Test func aLookAtATabsPageNeverBuildsOne() {
+        // What a hidden tab does: it looks (`existingLive`), it never builds, so a released page stays released until it is shown.
+        let store = DefaultWebSectionLiveStore()
+        let model = BrowserWidgetModel()
+        let workspace = BrowserWorkspace(model: model, store: store)
+        let url = URL(string: "http://127.0.0.1:1/hidden")!
+        _ = model.openTab(url: url, title: "t", icon: "globe")
+        let tab = model.tabs.last!
+        #expect(workspace.existingLive(for: tab, url: url) == nil, "nothing built by looking")
+        let built = workspace.live(for: tab, url: url)
+        #expect(workspace.existingLive(for: tab, url: url) === built)
+        store.release(cacheKey: BrowserWorkspace.cacheKey(of: tab.id))
+        #expect(workspace.existingLive(for: tab, url: url) == nil, "released: a look does not bring it back")
+    }
+
     @Test func theReleaseGraceIsTenSecondsAndTunable() throws {
         // The policy's one number: a page no window shows goes ten seconds after the last window stopped showing it.
         #expect(WebViewIdleReaper.defaultReleaseGrace == .seconds(10))

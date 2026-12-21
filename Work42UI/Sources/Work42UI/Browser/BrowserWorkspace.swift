@@ -20,6 +20,13 @@ public protocol WebSectionLiveStore: AnyObject {
     func adopt(_ webView: WKWebView, spec: WebSectionSpec, cacheKey: String) -> WebSectionLiveView
     /// Tears down and forgets the view in `cacheKey`.
     func release(cacheKey: String)
+    /// The view in `cacheKey` if there is one: a look, never a build (a hidden tab must not build a page, WOR-1082).
+    func existingLiveView(cacheKey: String) -> WebSectionLiveView?
+}
+
+public extension WebSectionLiveStore {
+    /// A store that cannot look says there is none.
+    func existingLiveView(cacheKey: String) -> WebSectionLiveView? { nil }
 }
 
 @MainActor
@@ -55,6 +62,8 @@ public final class DefaultWebSectionLiveStore: WebSectionLiveStore {
         resumeURLs[cacheKey] = nil
         return made
     }
+
+    public func existingLiveView(cacheKey: String) -> WebSectionLiveView? { lives[cacheKey] }
 
     public func release(cacheKey: String) {
         lives[cacheKey]?.teardown()
@@ -155,6 +164,29 @@ public final class BrowserWorkspace {
     /// The live view for `tab` at `url`: a Jira or GitHub PR address gets its preset (and its own slot, sharing that app's
     /// login); anything else is a plain page in this tab's slot. Also keeps the tab's address and its popups in step.
     public func live(for tab: BrowserTab, url: URL) -> WebSectionLiveView {
+        let (spec, key) = slot(for: tab, url: url)
+        pageKeys[tab.id, default: []].insert(key)
+        let live = store.liveView(for: spec, cacheKey: key)
+        WebViewIdleReaper.shared.setLabel(key, for: live)
+        if let demandScope { live.demandKey = Self.demandKey(scope: demandScope, tab: tab.id) }
+        // A page the person clicked to (not typed) is kept on the tab, so a restored tab reopens the real page.
+        live.onURLChange = { [weak model] landed in
+            guard let model, let current = model.tabs.first(where: { $0.id == tab.id }), current.url != landed else { return }
+            // A popup tab opens as "New Tab" at about:blank: it takes its host once it lands.
+            model.updateTab(tab.id, title: current.title == "New Tab" ? landed.host : nil, url: landed)
+        }
+        // A window the page opens becomes a tab next to this one (sign-in popups, target=_blank).
+        live.popupHandler = { [weak self] popup in self?.adoptPopup(popup, openedBy: tab) ?? false }
+        return live
+    }
+
+    /// The page `tab` has at `url` if there is one: a look, never a build. A tab nobody shows reads this, so a page the reaper gave
+    /// up is not made again until the tab is shown (WOR-1082).
+    public func existingLive(for tab: BrowserTab, url: URL) -> WebSectionLiveView? {
+        store.existingLiveView(cacheKey: slot(for: tab, url: url).key)
+    }
+
+    private func slot(for tab: BrowserTab, url: URL) -> (spec: WebSectionSpec, key: String) {
         let intent = URLIntentResolver.classify(url)
         var spec = URLIntentResolver.spec(for: intent, url: url)
         let key: String
@@ -171,19 +203,7 @@ public final class BrowserWorkspace {
             if let genericSelector, !genericSelector.isEmpty { spec.selector = genericSelector }
         }
         applyScope(to: &spec)
-        pageKeys[tab.id, default: []].insert(key)
-        let live = store.liveView(for: spec, cacheKey: key)
-        WebViewIdleReaper.shared.setLabel(key, for: live)
-        if let demandScope { live.demandKey = Self.demandKey(scope: demandScope, tab: tab.id) }
-        // A page the person clicked to (not typed) is kept on the tab, so a restored tab reopens the real page.
-        live.onURLChange = { [weak model] landed in
-            guard let model, let current = model.tabs.first(where: { $0.id == tab.id }), current.url != landed else { return }
-            // A popup tab opens as "New Tab" at about:blank: it takes its host once it lands.
-            model.updateTab(tab.id, title: current.title == "New Tab" ? landed.host : nil, url: landed)
-        }
-        // A window the page opens becomes a tab next to this one (sign-in popups, target=_blank).
-        live.popupHandler = { [weak self] popup in self?.adoptPopup(popup, openedBy: tab) ?? false }
-        return live
+        return (spec, key)
     }
 
     /// Moves a persistent spec into this workspace's scope; an ephemeral spec has no store to scope.

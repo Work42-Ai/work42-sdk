@@ -1211,6 +1211,9 @@ private struct BrowserSurfaceReady: View {
     /// The session this surface is in (`widgetCacheScope`), when the host gave one: the scope of its pages' demand keys.
     @Environment(\.widgetCacheScope) private var cacheScope
 
+    /// Whether the host shows this widget's tab (`Work42View` sets it per tab); true outside the host.
+    @Environment(\.widgetIsVisible) private var widgetIsVisible
+
     /// When `true`, the host's widget-chrome engine owns and renders the browser
     /// chrome row in the widget header (AC7). Skip the in-body chrome row +
     /// divider here to avoid a double header. The find-bar overlay and
@@ -1260,6 +1263,10 @@ private struct BrowserSurfaceReady: View {
     /// The live view `tab` shows: built from its URL, or, for a popup tab that has no URL yet, the popup web view
     /// adopted into the cache. Nil for an empty tab.
     private func currentLiveView(for tab: BrowserTab) -> WebSectionLiveView? {
+        // A tab that is mounted but not shown (zero opacity, another tab in front) never builds a page: it uses the one there is,
+        // and builds one the moment it is shown (this body runs again when `widgetIsVisible` changes). A hidden build was one of
+        // the ways a released page came straight back (WOR-1082).
+        if !widgetIsVisible { return BrowserSurfaceCache.shared.existingLiveView(forKey: tabLiveKey(for: tab.id)) }
         if let url = tab.url { return liveView(for: tab, url: url) }
         return BrowserSurfaceCache.shared.existingLiveView(forKey: tabLiveKey(for: tab.id))
     }
@@ -1397,7 +1404,7 @@ private struct BrowserSurfaceReady: View {
             // The page behind the tab was built again (the reaper gave the old one up): the model follows it, or its back and
             // forward state and find would stay on the page that is gone.
             .onChange(of: live.map { ObjectIdentifier($0) }) { old, new in
-                guard old != nil, new != nil, let live else { return }
+                guard new != nil, let live else { return }   // old is nil when the tab was hidden and has just been shown
                 wireModel(to: live, tab: tab)
             }
         } else {
