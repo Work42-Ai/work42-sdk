@@ -21,6 +21,8 @@ extension ExtensionHostTests {
     func capEndsTheOldest() async {
         let wire = Wire()
         wire.link.server.subscriptionCap = 4
+        wire.link.server.subscriptionThrottle = .disabled
+        wire.channel.subscribeThrottle = .disabled
         var reports: [ExtensionHostServer.SubscriptionReport] = []
         wire.link.server.subscriptionCapHit = { reports.append($0) }
         let ended = Ended()
@@ -69,6 +71,8 @@ extension ExtensionHostTests {
     @Test("a flood of subscriptions is bounded, and losing the connection cancels what is left")
     func floodThenConnectionLost() async {
         let wire = Wire()
+        wire.link.server.subscriptionThrottle = .disabled
+        wire.channel.subscribeThrottle = .disabled
         let proxies = (0..<30).map { index -> ExtensionBrowserTabsProxy in
             wire.attach(widget: "w\(index)")
             return wire.proxy(widget: "w\(index)")
