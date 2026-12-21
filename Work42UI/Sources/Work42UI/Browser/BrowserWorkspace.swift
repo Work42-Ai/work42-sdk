@@ -7,6 +7,7 @@
 // of live views (`WebSectionLiveStore`), so a fix here is a fix on both.
 
 import Observation
+import os
 import SwiftUI
 import WebKit
 
@@ -40,7 +41,8 @@ public final class DefaultWebSectionLiveStore: WebSectionLiveStore {
     public init() {}
 
     public func liveView(for spec: WebSectionSpec, cacheKey: String) -> WebSectionLiveView {
-        if let existing = lives[cacheKey], specs[cacheKey] == spec || adopted.contains(cacheKey) { return existing }
+        // Never hand back a page that was torn down: it can no longer load, and showing it is the empty tile of 0.0.50.
+        if let existing = lives[cacheKey], !existing.isTornDown, specs[cacheKey] == spec || adopted.contains(cacheKey) { return existing }
         lives[cacheKey]?.teardown()
         // A page given up for being unseen comes back where it was, unless the spec itself changed meanwhile.
         var built = spec
@@ -63,7 +65,7 @@ public final class DefaultWebSectionLiveStore: WebSectionLiveStore {
         return made
     }
 
-    public func existingLiveView(cacheKey: String) -> WebSectionLiveView? { lives[cacheKey] }
+    public func existingLiveView(cacheKey: String) -> WebSectionLiveView? { lives[cacheKey].flatMap { $0.isTornDown ? nil : $0 } }
 
     public func release(cacheKey: String) {
         lives[cacheKey]?.teardown()
@@ -167,6 +169,11 @@ public final class BrowserWorkspace {
         let (spec, key) = slot(for: tab, url: url)
         pageKeys[tab.id, default: []].insert(key)
         let live = store.liveView(for: spec, cacheKey: key)
+        builtKeys.insert(key)
+        // A page that is not the one this tab showed before (the reaper gave the old one up and a driver or a shown-again signal built
+        // this) has to be put on screen: the views that read `pageEpoch` run again. Deferred, because this can run inside a `body`.
+        let id = ObjectIdentifier(live)
+        if let previous = lastLiveIDs.updateValue(id, forKey: key), previous != id { bumpPageEpoch() }
         WebViewIdleReaper.shared.setLabel(key, for: live)
         if let demandScope { live.demandKey = Self.demandKey(scope: demandScope, tab: tab.id) }
         // A page the person clicked to (not typed) is kept on the tab, so a restored tab reopens the real page.
@@ -185,6 +192,97 @@ public final class BrowserWorkspace {
     public func existingLive(for tab: BrowserTab, url: URL) -> WebSectionLiveView? {
         store.existingLiveView(cacheKey: slot(for: tab, url: url).key)
     }
+
+    // MARK: A page that was given up comes back (0.0.50 follow-up)
+
+    /// Bumped whenever a tab's page is replaced by another (rebuilt after the reaper gave it up): a view that reads it runs again and
+    /// shows the page that exists now, instead of the web view that was freed. Observed; written only from a later turn.
+    public private(set) var pageEpoch = 0
+    @ObservationIgnored private var epochBumpPending = false
+    @ObservationIgnored private var builtKeys: Set<String> = []
+    @ObservationIgnored private var lastLiveIDs: [String: ObjectIdentifier] = [:]
+    @ObservationIgnored private var governors: [UUID: WebSectionRemountGovernor] = [:]
+    @ObservationIgnored private var retryTasks: [UUID: Task<Void, Never>] = [:]
+    /// When no window last showed each tab's page (set by `pageHidden`), to tell a short absence from a long one.
+    @ObservationIgnored private var unseenSince: [UUID: ContinuousClock.Instant] = [:]
+
+    private func bumpPageEpoch() {
+        guard !epochBumpPending else { return }
+        epochBumpPending = true
+        DispatchQueue.main.async { [weak self] in
+            self?.epochBumpPending = false
+            self?.pageEpoch += 1
+        }
+    }
+
+    /// Whether `tab` had a page that is gone now (given up for being unseen, or torn down): its tile shows the placeholder and the
+    /// chrome stays usable. A tab that never had a page is not released, it is just not built yet.
+    public func isReleased(_ tab: BrowserTab, url: URL) -> Bool {
+        let key = slot(for: tab, url: url).key
+        guard builtKeys.contains(key) else { return false }
+        guard let page = store.existingLiveView(cacheKey: key) else { return true }
+        return page.isTornDown
+    }
+
+    /// The page a driver acts on for `tab`: the page, rebuilt at the tab's address if it was given up. The person's own Reload is a
+    /// fresh start for the automatic retries.
+    public func drivenLive(for tab: BrowserTab, by driver: String) -> WebSectionLiveView? {
+        guard let url = shownURL(for: tab) else { return nil }
+        if driver == "user" { governors[tab.id] = nil }
+        return live(for: tab, url: url)
+    }
+
+    /// The tab's page stopped being on screen (the app went to the background, the window was covered, another tab came to the front).
+    public func pageHidden(_ tab: BrowserTab) {
+        if unseenSince[tab.id] == nil { unseenSince[tab.id] = .now }
+    }
+
+    /// The tab's page may be on screen again (the app came back to the front, the window was uncovered, the tab was selected, its tile
+    /// was mounted). A page that is gone, torn down or failed is built or reloaded again by itself, as `WebSectionRemountPolicy` says:
+    /// no user action. Safe to call as often as signals come: it is debounced, retried with backoff a few times, and then leaves the
+    /// error to Reload.
+    public func pageShownAgain(_ tab: BrowserTab) {
+        guard let url = shownURL(for: tab) else { return }
+        let key = slot(for: tab, url: url).key
+        let page = builtKeys.contains(key) ? store.existingLiveView(cacheKey: key).flatMap { $0.isTornDown ? nil : $0 } : nil
+        // Never built is the first build, not a comeback: the host's `body` makes it.
+        guard builtKeys.contains(key) else { return }
+        let failed: Bool = { if case .failed = page?.status { return true }; return false }()
+        let unseen = unseenSince[tab.id].map { ContinuousClock.now - $0 } ?? .seconds(1_000_000_000)
+        switch WebSectionRemountPolicy.decide(pageExists: page != nil, looksBroken: failed, unseenFor: unseen) {
+        case .reshow:
+            unseenSince[tab.id] = nil
+            if page?.status == .loaded { governors[tab.id] = nil }
+        case .remount:
+            attemptRemount(tab, url: url, page: page)
+        }
+    }
+
+    private func attemptRemount(_ tab: BrowserTab, url: URL, page: WebSectionLiveView?) {
+        var governor = governors[tab.id] ?? WebSectionRemountGovernor()
+        let verdict = governor.requestAutomatic()
+        governors[tab.id] = governor
+        switch verdict {
+        case .allow:
+            retryTasks[tab.id]?.cancel()
+            retryTasks[tab.id] = nil
+            unseenSince[tab.id] = nil
+            if let page { page.reload() } else { _ = live(for: tab, url: url) }
+            bumpPageEpoch()
+        case .wait(let delay):
+            guard retryTasks[tab.id] == nil else { return }
+            retryTasks[tab.id] = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, let self else { return }
+                self.retryTasks[tab.id] = nil
+                self.pageShownAgain(tab)
+            }
+        case .exhausted:
+            Self.log.notice("page of a tab is not rebuilt again by itself: \(WebSectionRemountGovernor.maxAutomaticAttempts, privacy: .public) attempts in a row; Reload retries")
+        }
+    }
+
+    private static let log = Logger(subsystem: "com.work42.browser", category: "remount")
 
     private func slot(for tab: BrowserTab, url: URL) -> (spec: WebSectionSpec, key: String) {
         let intent = URLIntentResolver.classify(url)
@@ -262,7 +360,9 @@ public final class BrowserWorkspace {
         var keys = pageKeys.values.reduce(into: Set<String>()) { $0.formUnion($1) }
         for tab in model.tabs { keys.insert(Self.cacheKey(of: tab.id)) }
         pageKeys = [:]
-        for key in keys { store.release(cacheKey: key) }
+        for key in keys { store.release(cacheKey: key); builtKeys.remove(key); lastLiveIDs[key] = nil }
+        retryTasks.values.forEach { $0.cancel() }
+        retryTasks = [:]
         syncPins()
     }
 
@@ -272,7 +372,10 @@ public final class BrowserWorkspace {
         var keys = pageKeys.removeValue(forKey: id) ?? []
         keys.insert(Self.cacheKey(of: id))
         let inUse = pageKeys.values.reduce(into: Set<String>()) { $0.formUnion($1) }
-        for key in keys where !inUse.contains(key) { store.release(cacheKey: key) }
+        for key in keys where !inUse.contains(key) { store.release(cacheKey: key); builtKeys.remove(key); lastLiveIDs[key] = nil }
+        retryTasks.removeValue(forKey: id)?.cancel()
+        governors[id] = nil
+        unseenSince[id] = nil
         syncPins()
     }
 }

@@ -405,7 +405,47 @@ public final class BrowserSurfaceCache {
 
     /// `drivenLiveView(forKey:building:)`, naming the driver for telemetry (`agent`, `device`, `stream`, `user`, `surface`…).
     public func drivenLiveView(forKey key: String, building spec: WebSectionSpec, by driver: String) -> WebSectionLiveView? {
-        WebViewIdleReaper.shared.driven(existingLiveView(forKey: key), by: driver) { liveView(forKey: key, building: spec) }
+        // The person's own action starts the automatic retries over.
+        if driver == "user" { governors[key] = nil }
+        return WebViewIdleReaper.shared.driven(existingLiveView(forKey: key), by: driver) { liveView(forKey: key, building: spec) }
+    }
+
+    /// The automatic-retry budget of each page (by per-tab key), see `WebSectionRemountGovernor`.
+    @ObservationIgnored private var governors: [String: WebSectionRemountGovernor] = [:]
+    @ObservationIgnored private var retryTasks: [String: Task<Void, Never>] = [:]
+
+    /// How many automatic attempts the page at `key` has used since it last loaded or the person acted (for tests).
+    func remountAttempts(forKey key: String) -> Int { governors[key]?.attempts ?? 0 }
+
+    /// The tile of the page at `key` is on screen again (the app came to the front, its window was uncovered, its tab was selected).
+    /// A page that is gone is built at its address, one that failed is reloaded, as `WebSectionRemountPolicy` decides; a page that
+    /// is fine is left alone. Debounced, retried with backoff a few times and then left to Reload, so a page that cannot load never
+    /// loops.
+    func pageShownAgain(forKey key: String, building spec: WebSectionSpec) {
+        let page = existingLiveView(forKey: key)
+        let failed: Bool = { if case .failed = page?.status { return true }; return false }()
+        if page?.status == .loaded { governors[key] = nil }
+        guard WebSectionRemountPolicy.decide(pageExists: page != nil, looksBroken: failed, unseenFor: .seconds(1_000_000_000)) == .remount else { return }
+        var governor = governors[key] ?? WebSectionRemountGovernor()
+        let verdict = governor.requestAutomatic()
+        governors[key] = governor
+        switch verdict {
+        case .allow:
+            retryTasks.removeValue(forKey: key)?.cancel()
+            if let page { page.reload() } else { _ = liveView(forKey: key, building: spec) }
+        case .wait(let delay):
+            guard retryTasks[key] == nil else { return }
+            retryTasks[key] = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, let self else { return }
+                self.retryTasks[key] = nil
+                self.pageShownAgain(forKey: key, building: spec)
+            }
+        case .exhausted:
+            break   // the error overlay stays, with its working Retry and the chrome's Reload
+        @unknown default:
+            break
+        }
     }
 
     /// Forgets where the page at `key` was when it was given up: its address was changed meanwhile (another device moved the tab),
@@ -453,6 +493,8 @@ public final class BrowserSurfaceCache {
         liveViews[key]?.teardown()
         liveViews.removeValue(forKey: key)
         resumeURLs[key] = nil
+        governors[key] = nil
+        retryTasks.removeValue(forKey: key)?.cancel()
     }
 
     // MARK: - Teardown
@@ -484,6 +526,8 @@ public final class BrowserSurfaceCache {
         }
         // Pages given up for being unseen have no live view to find above, only an address to come back to.
         for resumeKey in resumeURLs.keys where resumeKey.hasPrefix(tabPrefix) { resumeURLs[resumeKey] = nil }
+        for retryKey in retryTasks.keys where retryKey.hasPrefix(tabPrefix) { retryTasks.removeValue(forKey: retryKey)?.cancel() }
+        for governorKey in governors.keys where governorKey.hasPrefix(tabPrefix) { governors[governorKey] = nil }
     }
 
     /// Tear down every cached surface whose `cacheKey` starts with `prefix`
@@ -1338,26 +1382,31 @@ private struct BrowserSurfaceReady: View {
                         model: model,
                         // Weak: the chrome row's closures live in the view graph, which can keep a closure from an earlier
                         // body for as long as the row exists, and a strong `live` kept every page the reaper gave up alive.
-                        onRefresh: { [weak live] in
-                            live?.reload()
+                        // The model's page actions, not `live`: a page the reaper gave up is rebuilt by them, so Reload, Stop, Back and
+                        // Forward are never a no-op on a released page (0.0.50 follow-up).
+                        onRefresh: { [weak model] in
+                            model?.reloadPage()
                         },
-                        onGoBack: { [weak live] in
-                            live?.webView.goBack()
+                        onGoBack: { [weak model] in
+                            model?.goBackInPage()
                         },
-                        onGoForward: { [weak live] in
-                            live?.webView.goForward()
+                        onGoForward: { [weak model] in
+                            model?.goForwardInPage()
                         },
-                        onStop: { [weak live] in
-                            live?.stopLoading()
+                        onStop: { [weak model] in
+                            model?.stopPage()
                         },
                         onNavigate: { [weak live] navURL in
                             // When a live view exists, load the URL in the webview.
-                            // For an empty tab (live == nil): navigateToDraft() already
-                            // called updateTab(activeTabId, url:) from the chrome row's
-                            // onSubmit, pinning the URL onto the tab. The @ObservedObject
-                            // subscription triggers a re-render; the next body evaluation
-                            // finds tab.url non-nil and builds the live view automatically.
-                            live?.load(navURL)
+                            // For an empty tab or a released page (live == nil): navigateToDraft() already called
+                            // updateTab(activeTabId, url:) from the chrome row's onSubmit, pinning the URL onto the tab. The
+                            // re-render builds the page at that address, so the address a released page was given up at must not
+                            // win over it.
+                            if let live, !live.isTornDown {
+                                live.load(navURL)
+                            } else {
+                                BrowserSurfaceCache.shared.forgetResumeURL(forKey: tabLiveKey(for: tab.id))
+                            }
                         },
                         webStatus: live?.status ?? .loaded
                     )
@@ -1388,6 +1437,17 @@ private struct BrowserSurfaceReady: View {
                                     .padding(DT.s8)
                             }
                         }
+                } else if tab.url != nil, !widgetIsVisible {
+                    // Hidden and its page is gone: nothing to show and nothing is built; showing the tab builds it at once.
+                    Color.clear
+                } else if let url = tab.url {
+                    // Shown with an address and no page: the remount is already starting (this body builds the page, the tile's
+                    // probe asks again). Only the brief loading state, or the failure state once the bounded retries are spent;
+                    // the chrome stays usable and Reload is the manual fallback.
+                    ReleasedPagePlaceholder(
+                        title: tab.title, url: url,
+                        onShown: { shownAgain(tab) },
+                        onReload: { [weak model] in model?.reloadPage() })
                 } else {
                     // Empty-tab placeholder: the active tab has no URL yet.
                     // Typing in the address bar and pressing Return will pin a
@@ -1401,6 +1461,8 @@ private struct BrowserSurfaceReady: View {
             .id("surface:\(tab.id)")
             .onAppear { [weak live] in
                 noTabsTimedOut = false      // a tab exists: the no-tab wait, if there was one, is over
+                // What a driver (Reload, an agent, a device) acts on needs no page: it rebuilds a released one.
+                wireDriver(tab: tab)
                 // Wire the model to the live view (if any). Empty tabs have no
                 // live view yet; wiring happens on the next render after the URL
                 // is pinned via navigateToDraft().
@@ -1410,8 +1472,14 @@ private struct BrowserSurfaceReady: View {
             }
             // Re-wire to the new active tab's live view on every tab switch.
             .onChange(of: model.activeTabId) { _, _ in
-                guard let newTab = activeTab, let newLive = currentLiveView(for: newTab) else { return }
+                guard let newTab = activeTab else { return }
+                wireDriver(tab: newTab)
+                guard let newLive = currentLiveView(for: newTab) else { return }
                 wireModel(to: newLive, tab: newTab)
+            }
+            // The app came back to the front: a page that is gone or failed is built or reloaded again, unasked.
+            .onReceive(NotificationCenter.default.publisher(for: WebSectionRemountPolicy.appBecameActive)) { _ in
+                shownAgain(tab)
             }
             // The page behind the tab was built again (the reaper gave the old one up): the model follows it, or its back and
             // forward state and find would stay on the page that is gone.
@@ -1462,6 +1530,36 @@ private struct BrowserSurfaceReady: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    // MARK: - Shown again / driver wiring
+
+    /// The tab's tile is on screen again (the app came to the front, the tile mounted): a page that is gone or failed comes back.
+    private func shownAgain(_ tab: BrowserTab) {
+        guard widgetIsVisible, let url = tab.url else { return }
+        BrowserSurfaceCache.shared.pageShownAgain(
+            forKey: tabLiveKey(for: tab.id),
+            building: WebSectionSpec(url: url, selector: spec.selector, dataStoreKey: spec.dataStoreKey, title: spec.title))
+    }
+
+    /// What the model's drivers (the chrome's Reload, an agent or device action, a stream to another device) act on for `tab`: its page,
+    /// or, if `WebViewIdleReaper` gave it up for being unseen, a new one at the address it was on. It names the page by its cache key
+    /// and holds none, so it needs no page to exist and keeps working after the page was released and rebuilt.
+    private func wireDriver(tab: BrowserTab) {
+        let liveKey = tabLiveKey(for: tab.id)
+        let (selector, dataStoreKey, title, tabID) = (spec.selector, spec.dataStoreKey, spec.title, tab.id)
+        model.drivenLiveView = { [weak model] driver in
+            let cache = BrowserSurfaceCache.shared
+            let existing = cache.existingLiveView(forKey: liveKey)
+            guard let url = model?.tabs.first(where: { $0.id == tabID })?.url ?? existing?.webView.url else { return existing }
+            return cache.drivenLiveView(
+                forKey: liveKey,
+                building: WebSectionSpec(url: url, selector: selector, dataStoreKey: dataStoreKey, title: title),
+                by: driver)
+        }
+        model.activeLiveView = { [weak model] in model?.liveView(drivenBy: "surface") }
+        // What a `body` reads (a header's load status): the page if there is one, never a rebuilt one and never a use of the page.
+        model.peekLiveView = { BrowserSurfaceCache.shared.peekLiveView(forKey: liveKey) }
+    }
+
     // MARK: - Model wiring
 
     /// Wire the shared model to `live` for `tab`:
@@ -1475,20 +1573,8 @@ private struct BrowserSurfaceReady: View {
     private func wireModel(to live: WebSectionLiveView, tab: BrowserTab) {
         model.bind(to: live.webView)
         model.syncZoom(from: live.webView)
-        // What a driver (an agent or device action, a stream to another device) acts on: this page, or, if `WebViewIdleReaper` gave
-        // it up for being unseen, a new one at the address it was on. Holding the page weakly is what lets it go.
+        wireDriver(tab: tab)
         let liveKey = tabLiveKey(for: tab.id)
-        let pageSpec = WebSectionSpec(
-            url: tab.url ?? live.webView.url ?? URL(string: "about:blank")!,
-            selector: spec.selector, dataStoreKey: spec.dataStoreKey, title: spec.title)
-        model.drivenLiveView = { [weak live] driver in
-            WebViewIdleReaper.shared.driven(live, by: driver) {
-                BrowserSurfaceCache.shared.drivenLiveView(forKey: liveKey, building: pageSpec, by: driver)
-            }
-        }
-        model.activeLiveView = { [weak model] in model?.liveView(drivenBy: "surface") }
-        // What a `body` reads (a header's load status): the page if there is one, never a rebuilt one and never a use of the page.
-        model.peekLiveView = { BrowserSurfaceCache.shared.peekLiveView(forKey: liveKey) }
         // Another device moved a tab (the shared address): its page here, if it has one yet, shows it.
         let prefix = cacheKey
         model.showInTab = { id, url in

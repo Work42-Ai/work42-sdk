@@ -260,8 +260,18 @@ public final class WebViewIdleReaper {
 
     /// Asks the page whether it can go, and remembers why not. A page that does not answer `maxUnanswered` times in a row goes anyway.
     private func mayGiveUp(_ live: WebSectionLiveView) async -> Bool {
-        let verdict = await live.giveUpVerdict()
         let id = ObjectIdentifier(live)
+        // The inactivity threshold (`WebSectionRemountPolicy`, default 0 = off) is read now: a page unseen for less than it is kept,
+        // however long the grace was, and asked about again after the next grace.
+        let threshold = WebSectionRemountPolicy.inactivityThreshold
+        if threshold > .zero, let entry = entries[id] {
+            let since = [entry.lastVisibleAt, entry.lastDrivenAt, entry.trackedAt].compactMap { $0 }.max() ?? entry.trackedAt
+            if ContinuousClock.now - since < threshold {
+                if entries[id]?.veto?.reason != "inactivity" { entries[id]?.veto = ("inactivity", .now) }
+                return false
+            }
+        }
+        let verdict = await live.giveUpVerdict()
         switch verdict {
         case .free:
             entries[id]?.veto = nil

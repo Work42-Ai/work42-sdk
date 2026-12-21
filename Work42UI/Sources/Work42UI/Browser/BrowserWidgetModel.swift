@@ -193,6 +193,38 @@ public final class BrowserWidgetModel: ObservableObject {
         return activeLiveView?()
     }
 
+    // MARK: - Page actions that survive a released page (0.0.50 follow-up)
+    //
+    // The browser chrome (Reload, Stop, Back, Forward, the address bar) is the model's, not the page's: a page `WebViewIdleReaper` gave
+    // up for being unseen must not make any of them a no-op. Each goes through `liveView(drivenBy:)`, which rebuilds the page at the
+    // tab's address, so the control does what it says on the page that comes back. Hosts' headers and the extension surface call these,
+    // never `liveView(drivenBy:)?.…` (which is nil when the host wired no page, and silently did nothing).
+
+    /// Reload: a page that exists is reloaded, one that was given up is rebuilt at its address and loads it.
+    public func reloadPage(by driver: String = "user") {
+        liveView(drivenBy: driver)?.reload()
+    }
+
+    /// Stop the load in flight. A page that was given up has nothing in flight: it is rebuilt (the person is on it) and left loading.
+    public func stopPage(by driver: String = "user") {
+        liveView(drivenBy: driver)?.stopLoading()
+    }
+
+    /// Back in the page's history. On a rebuilt page there is no history yet, so it stays at the address it came back to.
+    public func goBackInPage(by driver: String = "user") {
+        liveView(drivenBy: driver)?.webView.goBack()
+    }
+
+    /// Forward in the page's history (see `goBackInPage`).
+    public func goForwardInPage(by driver: String = "user") {
+        liveView(drivenBy: driver)?.webView.goForward()
+    }
+
+    /// Open `url` in the current tab's page, rebuilding the page first when it was given up.
+    public func loadInPage(_ url: URL, by driver: String = "user") {
+        liveView(drivenBy: driver)?.load(url)
+    }
+
     // The three below are kept beside the model (`BrowserModelExtras`), not in it, so this class gains no stored property and a
     // plugin built against an earlier SDK keeps its layout (ABI generation 14).
 

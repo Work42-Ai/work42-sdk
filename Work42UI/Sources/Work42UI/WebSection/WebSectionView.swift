@@ -1778,15 +1778,20 @@ public final class WebSectionLiveView {
         case .reload:
             if webView.url != nil, webView.reload() != nil {
                 setLoading()
-            } else if let url = coordinator.navState.lastSafeURL {
+            } else if let url = coordinator.navState.lastSafeURL ?? homeURL {
                 load(url)
             }
         case .load(let request):
             load(request)
         case .none:
-            if let url = webView.url { load(url) }
+            // A page built again after it was given up has not committed anything yet: Reload loads the address it was built for,
+            // it is never a no-op.
+            if let url = webView.url ?? homeURL { load(url) }
         }
     }
+
+    /// The address this page was built for (its spec's), the last resort of `reload()` for a page that has not committed anything.
+    var homeURL: URL?
 
     /// Make a fresh attempt at the current intended address (the error overlay's and the stall notice's Retry).
     /// Same recovery rules as `reload()`.
@@ -2285,8 +2290,10 @@ extension WebSectionView {
     ) -> WebSectionLiveView {
         let coordinator = Coordinator(selector: spec.selector, onSignal: onSignal)
         let webView = buildWebView(spec: spec, onSignal: onSignal, coordinator: coordinator)
-        return WebSectionLiveView(
+        let live = WebSectionLiveView(
             webView: webView, coordinator: coordinator, isPersistent: !spec.ephemeral, dataStoreKey: spec.dataStoreKey)
+        live.homeURL = spec.url
+        return live
     }
 
     /// Wraps a web view WebKit already created (a `window.open` popup) in a live view, without loading anything:
@@ -2669,12 +2676,21 @@ final class CachedWebViewContainer: NSView {
     private var isOnScreen: Bool {
         guard let window else { return false }
         // A window a test never shows is never "visible" to the window server; tests that load pages in one say so here.
-        if Self.treatsWindowsAsShown { return !isHiddenOrHasHiddenAncestor }
-        return window.occlusionState.contains(.visible) && !isHiddenOrHasHiddenAncestor
+        return Self.isShown(window) && !isHiddenOrHasHiddenAncestor
+    }
+
+    /// Whether `window` shows (not covered, not minimised). The one answer for every container and for `ReleasedPagePlaceholder`'s probe.
+    static func isShown(_ window: NSWindow) -> Bool {
+        if treatsWindowsAsShown { return !coveredWindows.contains(ObjectIdentifier(window)) }
+        return window.occlusionState.contains(.visible)
     }
 
     /// For tests only: count any window as shown.
     static var treatsWindowsAsShown = false
+
+    /// For tests only: windows that count as covered even while `treatsWindowsAsShown` is set, so a test can cover its own window
+    /// without flipping the global flag another test in the same process is relying on.
+    static var coveredWindows: Set<ObjectIdentifier> = []
 
     /// Tells the live view when this container enters or leaves a window, once per change: `WebViewIdleReaper` gives up a page no
     /// window has shown for two minutes.

@@ -112,12 +112,15 @@ struct BrowserSurfaceReleaseTests {
 
     /// The app's wiring: the reaper decides with a registry, at the shipped grace.
     private func withAppWiring(_ body: () async throws -> Void) async rethrows {
-        let reaper = WebViewIdleReaper.shared
-        let (demand, limit) = (reaper.demand, reaper.idleLimit)
-        reaper.demand = DemandRegistry(observesSystemWake: false)
-        reaper.idleLimit = WebViewIdleReaper.defaultReleaseGrace
-        defer { reaper.demand = demand; reaper.idleLimit = limit }
-        try await body()
+        // One reaper-owning test at a time in the process (see `ReaperTestGate`).
+        try await ReaperTestGate.shared.run {
+            let reaper = WebViewIdleReaper.shared
+            let (demand, limit) = (reaper.demand, reaper.idleLimit)
+            reaper.demand = DemandRegistry(observesSystemWake: false)
+            reaper.idleLimit = WebViewIdleReaper.defaultReleaseGrace
+            defer { reaper.demand = demand; reaper.idleLimit = limit }
+            try await body()
+        }
     }
 
     private func teardown(_ key: String) {
