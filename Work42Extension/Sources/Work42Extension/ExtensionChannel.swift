@@ -104,6 +104,13 @@ nonisolated public final class ExtensionChannel: @unchecked Sendable {
             do {
                 try await self.call(service, method, sessionId: sessionId, widgetId: widgetId, agent: agent,
                                     payload: ExtensionSubscription(streamId: streamId, arguments: arguments))
+                // A consumer that stopped before this call was answered sent its `stream.cancel` ahead of the subscription (the two
+                // travel as separate requests), so Work42 opened a stream nobody will ever cancel. Say it again now it exists.
+                if !self.isRegistered(streamId) {
+                    let cancel = ExtensionCallName.streamCancel
+                    try? await self.call(cancel.service, cancel.method, sessionId: sessionId, widgetId: widgetId, agent: agent,
+                                         payload: ExtensionSubscription(streamId: streamId, arguments: ExtensionEmpty()))
+                }
             } catch {
                 ExtensionLog.channel.error("subscribe-failed stream=\(ExtensionLog.short(streamId), privacy: .public) call=\(service, privacy: .public).\(method, privacy: .public) error=\(String(describing: error), privacy: .public)")
                 self.finishStream(streamId)
@@ -220,6 +227,10 @@ nonisolated public final class ExtensionChannel: @unchecked Sendable {
         let continuation = streams.removeValue(forKey: streamId)
         lock.unlock()
         continuation?.finish()
+    }
+
+    private func isRegistered(_ streamId: UUID) -> Bool {
+        lock.withLock { streams[streamId] != nil }
     }
 
     /// Removes the stream and reports whether it was still registered.

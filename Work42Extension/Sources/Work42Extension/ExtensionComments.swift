@@ -331,7 +331,7 @@ nonisolated struct ExtensionCommentsProxy {
     }
     func clear(ids: [UUID]) async throws { try await scope.call(.commentsClear, ExtensionPayload.CommentIds(ids: ids)) }
     func watch() -> AsyncStream<ExtensionPayload.CommentSnapshot> {
-        decodedStream(scope.subscribe(.commentsWatch, ExtensionEmpty()), as: ExtensionPayload.CommentSnapshot.self)
+        scope.lazyStream(.commentsWatch, ExtensionEmpty(), as: ExtensionPayload.CommentSnapshot.self)
     }
     func presentSelection(_ selection: ExtensionPayload.SelectionPresent) async throws {
         try await scope.call(.commentsPresentSelection, selection)
@@ -347,7 +347,7 @@ nonisolated struct ExtensionCollabProxy {
 
     func report(_ report: ExtensionPayload.CollabReport) async throws { try await scope.call(.collabReport, report) }
     func watch() -> AsyncStream<ExtensionRemoteSelections> {
-        decodedStream(scope.subscribe(.collabWatch, ExtensionEmpty()), as: ExtensionRemoteSelections.self)
+        scope.lazyStream(.collabWatch, ExtensionEmpty(), as: ExtensionRemoteSelections.self)
     }
 }
 

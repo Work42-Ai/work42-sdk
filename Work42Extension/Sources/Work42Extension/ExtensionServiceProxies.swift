@@ -51,6 +51,132 @@ nonisolated public struct ExtensionServiceScope: Sendable {
     }
 }
 
+/// The raw stream behind a stream a plugin was handed, opened when the plugin first reads it (WOR-1082).
+///
+/// `services.browser.tabs` is a computed property, so a plugin that evaluates it in a view body or a loop creates a stream every
+/// time, usually without reading it. Subscribing at creation made each of those a round trip to Work42, a subscription there and a
+/// task on this side, all torn down again (or, when the cancel overtook the subscribe call, never). Nothing here is created until the
+/// first `next()`: a stream that is created and dropped costs nothing, and one that is read ends the subscription when the reader stops
+/// (cancels, breaks out of its loop or lets go of the stream), because the box holds the only reference to the raw stream.
+nonisolated final class LazyHostStream: @unchecked Sendable {
+    private let lock = NSLock()
+    private var open: (@Sendable () -> AsyncStream<Data>)?
+    /// The raw stream itself, kept next to its iterator: an `AsyncStream` tells its producer the consumer is gone when the stream and
+    /// every iterator of it are let go of, and an iterator alone does not hold the stream.
+    private var raw: AsyncStream<Data>?
+    private var iterator: AsyncStream<Data>.Iterator?
+    private var finished = false
+
+    private let kind: String
+    private var wasRead = false
+
+    init(kind: String, open: @escaping @Sendable () -> AsyncStream<Data>) {
+        self.kind = kind
+        self.open = open
+        Self.count(kind) { $0.created += 1 }
+    }
+
+    deinit {
+        // Created and let go of without a single read: the call pattern of a plugin that evaluates the property in a loop or a view
+        // body. Costs nothing now; the count says which kind it is, in the log of the extension's process (WOR-1082).
+        if !wasRead { Self.count(kind) { $0.neverRead += 1 } }
+    }
+
+    /// How many streams of each kind this process created, read and dropped unread. Identifiers only.
+    struct Counts: Equatable { var created = 0, neverRead = 0 }
+    private static let statsLock = NSLock()
+    nonisolated(unsafe) private static var byKind: [String: Counts] = [:]
+    nonisolated(unsafe) private static var lastLog: [String: ContinuousClock.Instant] = [:]
+
+    static func count(_ kind: String, _ change: (inout Counts) -> Void) {
+        statsLock.lock()
+        change(&byKind[kind, default: Counts()])
+        let snapshot = byKind[kind] ?? Counts()
+        let now = ContinuousClock.now
+        let due = snapshot.neverRead >= 100 && (lastLog[kind].map { now - $0 >= .seconds(60) } ?? true)
+        if due { lastLog[kind] = now }
+        statsLock.unlock()
+        if due {
+            ExtensionLog.proxy.error("streams-dropped-unread kind=\(kind, privacy: .public) created=\(snapshot.created, privacy: .public) neverRead=\(snapshot.neverRead, privacy: .public)")
+        }
+    }
+
+    static func counts(for kind: String) -> Counts {
+        statsLock.lock(); defer { statsLock.unlock() }
+        return byKind[kind] ?? Counts()
+    }
+
+    /// The next item, decoded by `transform`. Nil ends the stream: the host ended it, the reader was cancelled, or `transform` gave
+    /// up on an item (which also drops the subscription).
+    func next<Element: Sendable>(_ transform: @Sendable (Data) async -> Element?) async -> Element? {
+        guard var iterator = takeIterator() else { return nil }
+        guard let data = await iterator.next(), !Task.isCancelled, let element = await transform(data) else {
+            cancel()
+            return nil
+        }
+        giveBack(iterator)
+        return element
+    }
+
+    /// Stops the subscription now (the raw stream is let go of, which tells the host).
+    func cancel() {
+        lock.withLock {
+            finished = true
+            open = nil
+            iterator = nil
+            raw = nil
+        }
+    }
+
+    private func takeIterator() -> AsyncStream<Data>.Iterator? {
+        lock.withLock {
+            guard !finished else { return nil }
+            if iterator == nil, let open {
+                wasRead = true
+                let stream = open()
+                raw = stream
+                iterator = stream.makeAsyncIterator()
+                self.open = nil
+            }
+            defer { iterator = nil }
+            return iterator
+        }
+    }
+
+    private func giveBack(_ taken: AsyncStream<Data>.Iterator) {
+        lock.withLock { if !finished { iterator = taken } }
+    }
+}
+
+extension ExtensionServiceScope {
+    /// A stream of `transform`ed items of host stream `name`, subscribed on first read (see `LazyHostStream`). `transform` returning
+    /// nil ends it.
+    nonisolated func lazyStream<Element: Sendable, Arguments: Codable & Sendable>(
+        _ name: ExtensionCallName, _ arguments: Arguments, transform: @escaping @Sendable (Data) async -> Element?
+    ) -> AsyncStream<Element> {
+        let scope = self
+        let box = LazyHostStream(kind: name.rawValue) { scope.subscribe(name, arguments) }
+        return AsyncStream(unfolding: { await box.next(transform) }, onCancel: { box.cancel() })
+    }
+
+    /// The same, with each item decoded as `Item` (an item that does not decode ends the stream, and the log says why).
+    nonisolated func lazyStream<Item: Decodable & Sendable, Arguments: Codable & Sendable>(
+        _ name: ExtensionCallName, _ arguments: Arguments, as type: Item.Type
+    ) -> AsyncStream<Item> {
+        lazyStream(name, arguments) { data in decodeOrLog(type, from: data) }
+    }
+}
+
+/// `data` as `Item`, or nil with the failure logged: the stream it came from ends there.
+nonisolated func decodeOrLog<Item: Decodable>(_ type: Item.Type, from data: Data) -> Item? {
+    do {
+        return try ExtensionJSON.decode(type, from: data)
+    } catch {
+        ExtensionLog.proxy.error("stream-decode-failed type=\(String(describing: type), privacy: .public) bytes=\(data.count, privacy: .public) error=\(String(describing: error), privacy: .public)")
+        return nil
+    }
+}
+
 /// Decodes each item of `raw` as `Item`, dropping (and ending on) an item that does not decode.
 nonisolated func decodedStream<Item: Decodable & Sendable>(_ raw: AsyncStream<Data>, as type: Item.Type) -> AsyncStream<Item> {
     AsyncStream { continuation in
@@ -426,14 +552,7 @@ nonisolated public struct ExtensionCalendarProxy: WidgetCalendarService {
     }
 
     public func changes() -> AsyncStream<Void> {
-        let changes = decodedStream(scope.subscribe(.calendarChanges, ExtensionEmpty()), as: ExtensionEmpty.self)
-        return AsyncStream { continuation in
-            let task = Task {
-                for await _ in changes { continuation.yield() }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+        scope.lazyStream(.calendarChanges, ExtensionEmpty()) { data in decodeOrLog(ExtensionEmpty.self, from: data).map { _ in () } }
     }
 }
 
@@ -593,14 +712,7 @@ nonisolated public struct ExtensionFileProxy: WidgetFileService {
     public func watch(_ relativePath: String) -> AsyncStream<Void> {
         // A refused path finishes at once, as it does in process.
         guard (try? WidgetFilePath.validate(relativePath)) != nil else { return AsyncStream { $0.finish() } }
-        let raw = scope.subscribe(.filesWatch, ExtensionPayload.Path(path: relativePath))
-        return AsyncStream { continuation in
-            let task = Task {
-                for await _ in raw { continuation.yield(()) }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+        return scope.lazyStream(.filesWatch, ExtensionPayload.Path(path: relativePath)) { _ in () }
     }
 }
 
@@ -621,7 +733,7 @@ nonisolated public struct ExtensionCollaborationProxy: WidgetCollaborationServic
         try await scope.call(.collaborationMembers, ExtensionEmpty(), as: [WidgetCollaborator].self)
     }
     public func cursors() -> AsyncStream<[WidgetCursor]> {
-        decodedStream(scope.subscribe(.collaborationCursors, ExtensionEmpty()), as: [WidgetCursor].self)
+        scope.lazyStream(.collaborationCursors, ExtensionEmpty(), as: [WidgetCursor].self)
     }
     public func report(_ cursor: WidgetCursorReport?) async throws {
         try await scope.call(.collaborationReport, ExtensionPayload.CursorReport(cursor: cursor))
@@ -638,8 +750,9 @@ nonisolated public struct ExtensionStreamProxy: WidgetStreamService {
     let scope: ExtensionServiceScope
     public init(scope: ExtensionServiceScope) { self.scope = scope }
     public func subscribe(session: String, widget: String, stream: String) -> AsyncStream<Data> {
-        decodedStream(scope.subscribe(.streamsSubscribe, ExtensionPayload.HostStream(session: session, widget: widget, stream: stream)),
-                      as: ExtensionPayload.Bytes.self).map(\.data).asAsyncStream()
+        scope.lazyStream(.streamsSubscribe, ExtensionPayload.HostStream(session: session, widget: widget, stream: stream)) { data in
+            decodeOrLog(ExtensionPayload.Bytes.self, from: data)?.data
+        }
     }
 }
 
@@ -662,43 +775,15 @@ nonisolated public struct ExtensionBrowserTabsProxy: BrowserTabsService {
     public func updateTab(_ id: UUID, title: String?, url: URL?, icon: String?) async throws {
         try await scope.call(.browserUpdateTab, ExtensionPayload.TabUpdate(id: id, title: title, url: url, icon: icon))
     }
+    /// Subscribed when first read, not when this property is evaluated (see `LazyHostStream`); the state is decoded on the main actor.
     public var tabs: AsyncStream<BrowserTabsState> {
-        let raw = scope.subscribe(.browserTabs, ExtensionEmpty())
-        return AsyncStream { continuation in
-            let task = Task { @MainActor in
-                for await data in raw {
-                    guard let state = try? ExtensionJSON.decode(BrowserTabsState.self, from: data) else { break }
-                    continuation.yield(state)
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
+        scope.lazyStream(.browserTabs, ExtensionEmpty()) { data in
+            await MainActor.run { decodeOrLog(BrowserTabsState.self, from: data) }
         }
     }
     public var events: AsyncStream<BrowserEvent> {
-        let raw = scope.subscribe(.browserEvents, ExtensionEmpty())
-        return AsyncStream { continuation in
-            let task = Task { @MainActor in
-                for await data in raw {
-                    guard let event = try? ExtensionJSON.decode(BrowserEvent.self, from: data) else { break }
-                    continuation.yield(event)
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-}
-
-extension AsyncSequence where Self: Sendable, Element: Sendable {
-    /// Re-wraps any async sequence as an `AsyncStream`, so a mapped stream keeps the protocol's return type.
-    nonisolated func asAsyncStream() -> AsyncStream<Element> {
-        AsyncStream { continuation in
-            let task = Task {
-                do { for try await element in self { continuation.yield(element) } } catch {}
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
+        scope.lazyStream(.browserEvents, ExtensionEmpty()) { data in
+            await MainActor.run { decodeOrLog(BrowserEvent.self, from: data) }
         }
     }
 }
