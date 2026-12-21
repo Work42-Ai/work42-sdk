@@ -14,6 +14,9 @@ nonisolated enum ExtensionLog {
     /// The speech and audio proxies: decoding errors and the errors a stream ended with.
     static let proxy = Logger(subsystem: subsystem, category: "proxy")
 
+    /// The live-state pushers: a pusher whose reads the governor had to slow down (WOR-1082).
+    static let pusher = Logger(subsystem: subsystem, category: "state-pusher")
+
     /// `id` shortened to its first 8 characters, enough to follow one stream through a log without the noise.
     static func short(_ id: UUID) -> String { String(id.uuidString.prefix(8)) }
 }
