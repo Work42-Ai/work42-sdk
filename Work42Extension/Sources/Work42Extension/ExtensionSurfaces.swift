@@ -236,9 +236,10 @@ final class ExtensionStatePusher {
             let observation = ArmedObservation()
             let wakes = observation.wakes
             let wake = observation.wake
+            var lastRead: ExtensionPayload.WidgetState??
             while !Task.isCancelled {
                 // The closures are read inside the observation, so a change of anything they read wakes the loop.
-                guard let state = observation.read({ read() }) else { return }
+                guard let state = observation.read({ read() }, previous: &lastRead) else { return }
                 // A state is also resent every few seconds when it has not changed: the host's stand-in for the widget may have
                 // been made after the first push (the extension makes its instance before the tile attaches), and a push that
                 // nobody received must not leave the buttons wrong until the next change.
@@ -285,12 +286,31 @@ final class ArmedObservation {
         (wakes, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
+    /// Reads `body` under observation. A registration covers only what the read that made it touched, so a read that returns
+    /// something different from `previous` (it may now touch other objects, e.g. intents rebuilt from state nobody observes) is
+    /// tracked again at once, or a change to those objects would wait for the next timer wake. A change of what is read is
+    /// bounded by the changes, never by time, so this does not bring the leak back. `previous` is updated.
+    func read<T: Equatable>(_ body: () -> T, previous: inout T?) -> T {
+        let arming = armed.withLock { isArmed -> Bool in
+            defer { isArmed = true }
+            return !isArmed
+        }
+        var result = arming ? track(body) : body()
+        if !arming, previous != nil, result != previous { result = track(body) }
+        previous = result
+        return result
+    }
+
+    /// Reads `body` under observation, arming only when no registration is armed.
     func read<T>(_ body: () -> T) -> T {
         let arming = armed.withLock { isArmed -> Bool in
             defer { isArmed = true }
             return !isArmed
         }
-        guard arming else { return body() }
+        return arming ? track(body) : body()
+    }
+
+    private func track<T>(_ body: () -> T) -> T {
         registrations += 1
         let flag = armed
         let wake = wake

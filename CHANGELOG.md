@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.5.1 (unreleased)
+
+No public API change. Fixes a regression in 4.5.0 (WOR-1082, found in 0.0.47: widgets stopped answering, then worked again).
+
+- **An extension's state pusher no longer waits for its timer to see a change.** 4.5.0 kept one armed observation per widget instance, but a read made while one was armed was not tracked, so objects first read then (intents rebuilt from state nobody observes) had no registration, and a change to them reached the host only on the next timer wake, 1 s or whatever an intent's `livePeriodicTick` says, instead of at once. A read whose result differs from the previous one is now tracked again, so registrations grow with changes, never with time. Tested: 3,000 changes made while the loop was busy, and between its read and its re-arm, are all observed with no timer; a change to an object first read after the arm wakes the loop; wake latency is 0.07 ms against 0.05 ms for the 4.4.1 loop.
+
 ## 4.5.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.4.1). Hidden pages were still alive 11 to 14 minutes after being hidden in the 0.0.46 telemetry (WOR-1082).
