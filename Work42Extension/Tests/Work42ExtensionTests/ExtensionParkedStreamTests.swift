@@ -10,6 +10,16 @@ import Work42PluginKit
 
 extension ExtensionHostTests {
 
+    /// Waits for `condition` itself, not for a fixed number of 25 ms turns (`Wire.settle` gives up after 1.5 s, which a loaded machine
+    /// running other suites does not always meet). Returns at once when it holds; a real failure still ends at the deadline.
+    @MainActor
+    private func waitFor(_ condition: @MainActor () -> Bool, seconds: Double = 20) async {
+        let deadline = ContinuousClock.now + .seconds(seconds)
+        while !condition(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     @Test("subscriptions for a widget that is not shown wait with no wake-ups, and all go on when it is shown")
     func parkedUntilShown() async {
         let wire = Wire()
@@ -18,7 +28,7 @@ extension ExtensionHostTests {
         server.widgetIsShown = { _, _ in shown }
         let proxy = wire.proxy
         let readers = (0..<8).map { _ in Task { for await _ in proxy.tabs {} } } + (0..<8).map { _ in Task { for await _ in proxy.events {} } }
-        await wire.settle { server.parkedStreamCount == 16 }
+        await waitFor { server.parkedStreamCount == 16 }
         #expect(server.parkedStreamCount == 16, "parked: \(server.parkedStreamCount)")
         #expect(wire.browser.opened.tabs == 0 && wire.browser.opened.events == 0, "nothing was opened for a widget that is not shown")
 
@@ -30,11 +40,11 @@ extension ExtensionHostTests {
 
         shown = true
         server.widgetShownChanged(widgetId: "w", sessionId: "s")
-        await wire.settle { wire.browser.live.tabs == 8 && wire.browser.live.events == 8 }
+        await waitFor { wire.browser.live.tabs == 8 && wire.browser.live.events == 8 }
         #expect(wire.browser.live.tabs == 8 && wire.browser.live.events == 8, "served once shown: \(wire.browser.live)")
         #expect(server.parkedStreamCount == 0)
         for reader in readers { reader.cancel() }
-        await wire.settle { wire.alive == (0, 0, 0, 0) }
+        await waitFor { wire.alive == (0, 0, 0, 0) }
     }
 
     @Test("a parked subscription whose reader stops is released at once")
