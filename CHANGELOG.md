@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.6.1 (unreleased)
+
+Additions only (new public API listed below; nothing removed or changed). A released page comes back, and Reload works on it (0.0.50 field report, WOR-1082): switch to another app while a page is shown, come back, and the tile was an empty document with a Reload that did nothing; only closing and reopening the tab helped.
+
+- **Root cause.** 0.0.50 really frees a hidden page, but the Mac's Browser tile (`BrowserActiveTab`) took its page from `LiveWidgetBackends`, which is not observable: when the reaper released the page no `body` ran again, so the container kept showing the freed web view (an empty document) and `onAppear` never ran again to re-wire it. The model's `drivenLiveView` / `peekLiveView` held the old page weakly, so Reload (header, shortcut, `liveView(drivenBy:)`) built a NEW page nothing mounted, and the tile stayed empty. `BrowserSurface` was not affected on its own (its cache is observable), but its hidden-tab state was the "New Tab" placeholder and its chrome closures held the page weakly.
+- **`WebSectionRemountPolicy` (public).** The one place that decides when a page that is shown again is kept, rebuilt or reloaded. One number, `inactivityThreshold` (`UserDefaults` key `work42.pageRemountInactivitySeconds`, **default 0**, `thresholdOverride` for tests and Remote Config), read at decision time. 0 means no waiting beyond the release grace; above 0 the reaper keeps a hidden page until it was unseen for that long and a page that still exists is not reloaded for being shown. A page that no longer exists is always rebuilt. `WebViewIdleReaper` reads it when it asks whether a page may go. Documented in `app/docs/web-section.md`.
+- **`WebSectionRemountGovernor` (public).** Bounded automatic retries: a burst of shown-again signals is one attempt (300 ms), then backoff of 2 s, 4 s, 8 s, three attempts in a row at most, then the error state with its working Reload. A page that fails to load never rebuilds in a loop; the person's Reload starts the count again.
+- **`BrowserWidgetModel.reloadPage()`, `stopPage()`, `goBackInPage()`, `goForwardInPage()`, `loadInPage(_:)` (public).** The chrome's actions go through the model's driver, which rebuilds a released page at the tab's address, so none is a no-op on a released page. Hosts' headers, shortcuts and the extension surface call these instead of `liveView(drivenBy:)?.…`.
+- **`BrowserWorkspace.pageEpoch`, `isReleased(_:url:)`, `drivenLive(for:by:)`, `pageHidden(_:)`, `pageShownAgain(_:)` (public).** A rebuilt page bumps `pageEpoch` so the tile shows the page that exists now. `pageShownAgain` is the automatic remount: call it when the app comes to the front, the window is uncovered, the tab is selected or the tile mounted.
+- **`ReleasedPagePlaceholder` (public).** What a tile shows while its page is gone: the tab's title and address, a Reload button, and a probe that reports when the tile is on screen again. The chrome (address bar, tabs, Back, Forward, Reload) stays visible and usable.
+- **`BrowserSurface`** shows that placeholder for a hidden or released tab that has an address (it showed "New Tab"), wires its drivers by tab key so they need no page, and on app activation reloads a failed page / rebuilds a missing one within the governor's bounds.
+- **`WebSectionLiveView.reload()` is never a no-op** on a page that has not committed anything: it loads the address the page was built for.
+- **Not done:** the page's back/forward history is not restored after a release (`interactionState` was not captured); a rebuilt page starts at the tab's last address with an empty history.
+- **SDK version recommendation: 4.6.1** (patch; the API additions are additive, as 4.5.2 and 4.5.3). `scripts/api-baseline.sh check` against 4.6.0 is the gate.
+
 ## 4.6.0 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.5.3). Idle wake-ups, and hidden pages that were still alive in 0.0.49 (WOR-1082).
