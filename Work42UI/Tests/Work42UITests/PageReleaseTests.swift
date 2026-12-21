@@ -181,12 +181,12 @@ struct PageRelease {
         let page = Page()
         let key = BrowserWorkspace.demandKey(scope: "session-2", tab: UUID())
         page.live.demandKey = key
-        #expect(reaper.holdCode(for: page.live.webView) == "grace", "nobody holds it: it goes when the grace runs out")
+        #expect(reaper.holdCode(for: page.live.webView) == "not_loaded", "never loaded: its held first load is what is kept")
         let ipad = registry.acquire(key, by: Consumer(id: "device:ipad", kind: .remote, label: "iPad"))
-        #expect(reaper.holdCode(for: page.live.webView) == "held")
+        #expect(reaper.holdCode(for: page.live.webView) == "demand_remote")
         ipad.release()
         let driving = registry.acquire(key, by: Consumer(id: "drive:x", kind: .agentTool, label: "driving"))
-        #expect(reaper.holdCode(for: page.live.webView) == "driven")
+        #expect(reaper.holdCode(for: page.live.webView) == "driven_unknown")
         driving.release()
         page.live.containerWindowChanged(inWindow: true)
         let again = registry.acquire(key, by: Consumer(id: "device:ipad2", kind: .remote, label: "iPad"))
@@ -196,8 +196,30 @@ struct PageRelease {
             spec: WebSectionSpec(url: URL(string: "http://127.0.0.1:1/")!, selector: "", dataStoreKey: "release-test", ephemeral: true))
         #expect(reaper.holdCode(for: ownerless.webView) == "no_owner", "a hidden page no cache can give up says so")
         ownerless.teardown()
-        #expect(reaper.holdCode(for: WKWebView()) == nil, "not a tracked page")
+        #expect(reaper.holdCode(for: ownerless.webView) == "released_retained", "torn down, and something still holds its web view")
+        #expect(reaper.holdCode(for: WKWebView()) == "not_registered", "not a page of this reaper")
         page.live.teardown()
+    }
+
+    @Test func aLoadedHiddenPageCountsDownItsGraceInTheCode() async throws {
+        let (file, cleanup) = try localPage()
+        defer { cleanup() }
+        let reaper = WebViewIdleReaper.shared
+        let before = reaper.demand
+        let registry = DemandRegistry(observesSystemWake: false)
+        reaper.demand = registry
+        defer { reaper.demand = before }
+        try await withLimit(.seconds(60)) {
+            let live = WebSectionView.makeLiveView(spec: WebSectionSpec(url: file, selector: "", dataStoreKey: "grace-code", ephemeral: true))
+            live.onIdleUnload = { $0.teardown() }
+            live.demandKey = BrowserWorkspace.demandKey(scope: "session-3", tab: UUID())
+            live.startHeldLoadForDriving()
+            for _ in 0..<400 where live.resumeURL == nil { try await Task.sleep(for: .milliseconds(25)) }
+            #expect(live.resumeURL != nil)
+            let code = reaper.holdCode(for: live.webView) ?? ""
+            #expect(code.hasPrefix("grace_") && code.hasSuffix("s"), "loaded, nobody wants it: \(code)")
+            live.teardown()
+        }
     }
 
     // MARK: A released page is not loaded again unseen (WOR-1082, 0.0.47)
