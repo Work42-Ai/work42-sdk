@@ -1437,9 +1437,13 @@ private struct BrowserSurfaceReady: View {
                                     .padding(DT.s8)
                             }
                         }
+                } else if tab.url != nil, !widgetIsVisible {
+                    // Hidden and its page is gone: nothing to show and nothing is built; showing the tab builds it at once.
+                    Color.clear
                 } else if let url = tab.url {
-                    // The tab has an address but no page: it was released (or is hidden and not built yet). The chrome above stays
-                    // usable and Reload rebuilds the page; showing the tab again does it by itself.
+                    // Shown with an address and no page: the remount is already starting (this body builds the page, the tile's
+                    // probe asks again). Only the brief loading state, or the failure state once the bounded retries are spent;
+                    // the chrome stays usable and Reload is the manual fallback.
                     ReleasedPagePlaceholder(
                         title: tab.title, url: url,
                         onShown: { shownAgain(tab) },
