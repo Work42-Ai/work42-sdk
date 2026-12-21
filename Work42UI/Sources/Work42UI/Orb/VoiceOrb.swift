@@ -30,6 +30,9 @@ public struct VoiceOrb: View {
     @State private var mixer = WaveMixer()
     /// The thinking 42 and the moves into and out of it.
     @State private var morph = OrbMorphMachine()
+    /// Listening in silence for `OrbRestClock.restAfter`: the timeline stops and the orb keeps its last frame (WOR-1082).
+    @State private var rest = OrbRestWatch()
+    @State private var resting = false
 
     /// - Parameters:
     ///   - phase: what the orb shows.
@@ -74,11 +77,12 @@ public struct VoiceOrb: View {
         let speakingTargets = WavePalette.targets(for: .speaking, theme: theme, agent: agentColor, environment: environment)
         // Reduce Motion and the unavailable state keep their own look (no morph).
         let morphs = !reduceMotion && phase != .unavailable
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || phase == .unavailable || paused)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || phase == .unavailable || paused || resting)) { timeline in
             let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
             // A host that feeds the levels is read here, once a frame, so the levels never go through observed state.
             let levels = feed.map { Self.normalised($0.read()) } ?? self.levels
             let level = Self.overallLevel(of: levels)
+            let _ = noteRest(level: level, at: time)
             if morphs {
                 let wanted: OrbMorphTarget = phase == .thinking ? .thinking : phase == .speaking ? .speaking : .listening
                 let _ = morph.advance(to: time, requested: wanted)
@@ -102,8 +106,34 @@ public struct VoiceOrb: View {
             }
         }
         .saturation(phase == .unavailable ? 0 : 1)
+        // A resting orb draws nothing: only this watcher runs, four times a second, and ends the rest when the voice is heard.
+        .background { if resting { restWatcher } }
+        .onChange(of: phase) { _, _ in wake() }
+        .onChange(of: levels) { _, new in if Self.overallLevel(of: new) >= OrbRestClock.wakeLevel { wake() } }
         .accessibilityElement()
         .accessibilityLabel("Voice mode, \(phase.rawValue)")
+    }
+
+    /// One frame's look at the quiet: when it has lasted `OrbRestClock.restAfter` the timeline stops. The state is written a turn
+    /// later (never inside the frame that read it).
+    private func noteRest(level: Double, at time: TimeInterval) {
+        guard !resting, rest.clock.note(level: level, listening: phase == .listening, at: time) else { return }
+        DispatchQueue.main.async { resting = true }
+    }
+
+    /// The voice is heard, or the phase changed: the orb draws again from the next frame.
+    private func wake() {
+        rest.clock.reset()
+        if resting { resting = false }
+    }
+
+    /// Reads the level feed while the orb rests.
+    private var restWatcher: some View {
+        TimelineView(.periodic(from: .now, by: OrbRestClock.pollEvery)) { _ in
+            let heard = feed.map { Self.overallLevel(of: Self.normalised($0.read())) >= OrbRestClock.wakeLevel } ?? false
+            let _ = heard ? DispatchQueue.main.async { wake() } : ()
+            Color.clear
+        }
     }
 }
 

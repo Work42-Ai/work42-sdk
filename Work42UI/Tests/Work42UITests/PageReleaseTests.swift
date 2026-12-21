@@ -195,8 +195,12 @@ struct PageRelease {
         let ownerless = WebSectionView.makeLiveView(
             spec: WebSectionSpec(url: URL(string: "http://127.0.0.1:1/")!, selector: "", dataStoreKey: "release-test", ephemeral: true))
         #expect(reaper.holdCode(for: ownerless.webView) == "no_owner", "a hidden page no cache can give up says so")
+        // `teardown()` lets go of the page's web view (the live view answers a shared inert one afterwards), so something outside has to
+        // hold it for the reaper to see a retained page: this local does.
+        let held = ownerless.webView
         ownerless.teardown()
-        #expect(reaper.holdCode(for: ownerless.webView) == "released_retained", "torn down, and something still holds its web view")
+        #expect(reaper.holdCode(for: held) == "released_retained", "torn down, and something still holds its web view")
+        #expect(ownerless.webView !== held, "the live view itself no longer holds the page's web view")
         #expect(reaper.holdCode(for: WKWebView()) == "not_registered", "not a page of this reaper")
         page.live.teardown()
     }

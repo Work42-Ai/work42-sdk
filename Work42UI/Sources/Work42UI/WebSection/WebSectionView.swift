@@ -1430,8 +1430,28 @@ public struct WebSectionView: PlatformViewRepresentable {
 @MainActor
 public final class WebSectionLiveView {
 
-    /// The configured, already-loading webview. Reused across remounts.
-    public let webView: WKWebView
+    /// The configured, already-loading webview. Reused across remounts. After `teardown()` this is a shared inert web view
+    /// (`releasedPlaceholder`), never the page's own: the page's web view is let go at teardown (WOR-1082, 0.0.51).
+    ///
+    /// Why it is not a stored `let`. SwiftUI keeps the VALUES of the views it last rendered (`CachedWebSectionView.live`, the
+    /// modifiers wrapped around it, a surface's closures) for as long as their host has not rendered again, and a host that is not in
+    /// a window (a hidden session's panel, a covered or ordered-out window, a tile kept for later) does not render. Each of those
+    /// values held this object, and this object held the web view for ever: in 0.0.50 the reaper gave 35 of 38 hidden pages up, the
+    /// cache forgot them, `teardown()` ran, and every WKWebView (and the WebContent process behind it) stayed for as long as the stale
+    /// tree did (`released_retained`, up to 77 minutes). Now the only strong reference to the web view that this object keeps is
+    /// dropped by `teardown()`, and the containers that mount it let go of it too.
+    public var webView: WKWebView { web ?? Self.releasedPlaceholder }
+
+    /// The page's web view while it lives; nil after `teardown()`.
+    @ObservationIgnored private var web: WKWebView?
+
+    /// What `webView` answers after `teardown()`: one blank web view for the whole process, never navigated, so a stale view that
+    /// still reads the page (an address, a loading flag) finds an inert one and nothing holds a released page's own.
+    private static let releasedPlaceholder: WKWebView = {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        return WKWebView(frame: .zero, configuration: configuration)
+    }()
 
     /// The delegate that owns SPA-navigation re-isolation, SSO popup
     /// routing, and (optionally) the JS->Swift signal sink. Retained here
@@ -1600,7 +1620,7 @@ public final class WebSectionLiveView {
     }
 
     init(webView: WKWebView, coordinator: WebSectionView.Coordinator, isPersistent: Bool, dataStoreKey: String? = nil) {
-        self.webView = webView
+        self.web = webView
         self.coordinator = coordinator
         self.isPersistent = isPersistent
         self.dataStoreKey = isPersistent ? dataStoreKey : nil
@@ -2255,18 +2275,33 @@ public final class WebSectionLiveView {
         onClose = nil
         selectionHandler = nil
         onIdleUnload = nil
+        urlObservation = nil
         WebSectionView.dismantleWebView(webView, coordinator: coordinator)
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
+        releaseWebView()
     }
 
-    /// Called by the reaper after the cache gave the page up (and read its address): whatever still holds the web view (a mounted
-    /// container, a modifier) must not keep the page's memory; a released page that something kept alive was 450 to 800 MB each in
-    /// 0.0.47. An empty document frees the page's DOM and scripts at once.
+    /// The last step of `teardown()`: the page's web view is blanked (if something outside this object still holds it, it holds an
+    /// empty document, not 450 to 800 MB of DOM and scripts), taken out of every container that mounts it, and let go of by the
+    /// containers and by this object. Without this a stale SwiftUI tree (a host that is not in a window never renders again) kept the
+    /// page, and the process behind it, for as long as the tree lived (WOR-1082, 0.0.51: `released_retained`).
+    private func releaseWebView() {
+        guard web != nil else { return }
+        freeContentOfReleasedPage()
+        for mount in mounts { mount.container?.letGoOfWebView() }
+        mounts = []
+        containersInWindow = 0
+        web = nil
+    }
+
+    /// Called at teardown (and by the reaper after the cache gave the page up, and read its address): whatever still holds the web
+    /// view (a mounted container, a modifier) must not keep the page's memory; a released page that something kept alive was 450 to
+    /// 800 MB each in 0.0.47. An empty document frees the page's DOM and scripts at once. A page already let go of has nothing to free.
     func freeContentOfReleasedPage() {
-        guard !isAdopted, webView.url != nil else { return }
-        webView.stopLoading()
-        webView.loadHTMLString("", baseURL: nil)
+        guard let web, !isAdopted, web.url != nil else { return }
+        web.stopLoading()
+        web.loadHTMLString("", baseURL: nil)
     }
 }
 
@@ -2582,7 +2617,8 @@ public struct CachedWebSectionView: View {
 #if canImport(AppKit)
 @MainActor
 final class CachedWebViewContainer: NSView {
-    let webView: WKWebView
+    /// The page's web view while the page lives; nil once `letGoOfWebView()` ran (the page was torn down).
+    private(set) var webView: WKWebView!
 
     private static let log = Logger(subsystem: "com.work42.browser", category: "host")
     private let mountedAt = Date()
@@ -2705,12 +2741,12 @@ final class CachedWebViewContainer: NSView {
 
     override func layout() {
         super.layout()
-        if webView.superview === self, webView.frame != bounds { webView.frame = bounds }
+        if let webView, webView.superview === self, webView.frame != bounds { webView.frame = bounds }
     }
 
     /// Take the web view into this container, from wherever it is. The newest mount wins.
     func adopt() {
-        guard webView.superview !== self else { return }
+        guard let webView, webView.superview !== self else { return }
         webView.removeFromSuperview()
         webView.frame = bounds
         webView.autoresizingMask = [.width, .height]
@@ -2720,21 +2756,28 @@ final class CachedWebViewContainer: NSView {
     /// Take the web view back only when nothing holds it (an older mount took it out when it went away); a web
     /// view that lives in another mount stays there.
     func reclaimIfOrphaned() {
-        guard webView.superview == nil else { return }
+        guard let webView, webView.superview == nil else { return }
         adopt()
     }
 
     /// This mount is going away: let the web view go only if this container is the one holding it.
     func relinquish() {
-        guard webView.superview === self else { return }
+        guard let webView, webView.superview === self else { return }
         webView.removeFromSuperview()
+    }
+
+    /// The page was torn down: this container, which a stale SwiftUI tree may keep for a long time, no longer holds its web view.
+    func letGoOfWebView() {
+        if webView?.superview === self { webView.removeFromSuperview() }
+        webView = nil
     }
 }
 
 #else
 @MainActor
 final class CachedWebViewContainer: UIView {
-    let webView: WKWebView
+    /// The page's web view while the page lives; nil once `letGoOfWebView()` ran (the page was torn down).
+    private(set) var webView: WKWebView!
     private let mountedAt = Date()
     /// The live view this is a mount of, so a dismantled mount can hand the web view on.
     weak var live: WebSectionLiveView?
@@ -2763,11 +2806,11 @@ final class CachedWebViewContainer: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if webView.superview === self, webView.frame != bounds { webView.frame = bounds }
+        if let webView, webView.superview === self, webView.frame != bounds { webView.frame = bounds }
     }
 
     func adopt() {
-        guard webView.superview !== self else { return }
+        guard let webView, webView.superview !== self else { return }
         webView.removeFromSuperview()
         webView.frame = bounds
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -2775,13 +2818,19 @@ final class CachedWebViewContainer: UIView {
     }
 
     func reclaimIfOrphaned() {
-        guard webView.superview == nil else { return }
+        guard let webView, webView.superview == nil else { return }
         adopt()
     }
 
     func relinquish() {
-        guard webView.superview === self else { return }
+        guard let webView, webView.superview === self else { return }
         webView.removeFromSuperview()
+    }
+
+    /// The page was torn down: this container no longer holds its web view.
+    func letGoOfWebView() {
+        if webView?.superview === self { webView.removeFromSuperview() }
+        webView = nil
     }
 }
 #endif
