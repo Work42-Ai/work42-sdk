@@ -155,14 +155,169 @@ public final class ExtensionHostServer {
     /// The connection is gone: every stream the extension had open stops.
     public func stopStreams() {
         // Cancelling a started command's stream stops the command (its cancellation handler calls `stop`).
-        for task in streams.values { task.cancel() }
+        let tasks = Array(streams.values)
         streams.removeAll()
         streamScopes.removeAll()
         shellProcesses.removeAll()
         recordings.removeAll()
+        capOrder.removeAll()
+        capKeys.removeAll()
+        Self.cancel(tasks)
+    }
+
+    /// Tasks past this many are cancelled off the main actor, a batch at a time. A plugin that floods subscriptions leaves
+    /// hundreds of thousands, and cancelling them in one go on the main actor froze the app for seconds (WOR-1082).
+    nonisolated static let inlineCancelLimit = 256
+
+    nonisolated private static func cancel(_ tasks: [Task<Void, Never>]) {
+        guard tasks.count > inlineCancelLimit else {
+            for task in tasks { task.cancel() }
+            return
+        }
+        Task.detached(priority: .utility) {
+            var start = 0
+            while start < tasks.count {
+                for task in tasks[start..<min(start + inlineCancelLimit, tasks.count)] { task.cancel() }
+                start += inlineCancelLimit
+                await Task.yield()
+            }
+        }
     }
 
     public var openStreamCount: Int { streams.count }
+
+    // MARK: Subscription cap
+
+    /// How many live subscriptions of one kind (`browser.tabs`, `files.watch`, ...) one widget instance may hold. A widget reads a
+    /// stream once and keeps it; a plugin that makes hundreds is looping, and the oldest is ended to make room (WOR-1082).
+    ///
+    /// The cap, its counters and its report are `@_spi(Telemetry)`: Work42 reads them, they are not part of the plugin SDK.
+    @_spi(Telemetry) public var subscriptionCap = 16
+
+    /// Subscriptions ended because a widget went over `subscriptionCap`, since this server was made: telemetry reads it.
+    @_spi(Telemetry) public private(set) var subscriptionCapHits = 0
+
+    /// Streams open now (all kinds), for telemetry.
+    @_spi(Telemetry) public var liveSubscriptionCount: Int { streams.count }
+
+    /// What one widget's subscriptions of one kind have done, to name the call pattern that floods (WOR-1082). Identifiers only: the
+    /// widget, the session and the kind of stream (`browser.tabs`, `files.watch`, ...), never anything a stream carried.
+    @_spi(Telemetry) public struct SubscriptionReport: Sendable, Equatable {
+        public let widgetId: String
+        public let sessionId: String
+        public let kind: String
+        /// Subscriptions opened per second over the last `statsWindow`.
+        public let opensPerSecond: Double
+        /// Subscriptions opened, ever.
+        public let opened: Int
+        /// Ended by the extension's `stream.cancel` after they were open (a reader that read, then stopped).
+        public let cancelledByConsumer: Int
+        /// Cancelled before they were open: the reader stopped before its subscription arrived (the subscription was refused).
+        public let cancelledBeforeOpen: Int
+        /// Ended by the cap to make room.
+        public let evicted: Int
+        public let live: Int
+    }
+
+    /// Told when a widget went over the cap (at most once a minute per widget and kind, to keep a flood out of the log). Work42 sets
+    /// it to log (with the plugin's name, which it knows and this does not) and count.
+    @_spi(Telemetry) public var subscriptionCapHit: (@MainActor (SubscriptionReport) -> Void)?
+
+    /// The window `SubscriptionReport.opensPerSecond` is measured over.
+    static let statsWindow: Duration = .seconds(10)
+
+    private struct CapKey: Hashable { let scope: Scope; let kind: String }
+    private struct Stats {
+        var opened = 0, cancelledByConsumer = 0, cancelledBeforeOpen = 0, evicted = 0
+        var recent: [ContinuousClock.Instant] = []
+    }
+    private var capOrder: [CapKey: [UUID]] = [:]
+    private var capKeys: [UUID: CapKey] = [:]
+    private var lastCapReport: [CapKey: ContinuousClock.Instant] = [:]
+    private var stats: [CapKey: Stats] = [:]
+    /// Streams the extension cancelled before they opened (a `stream.cancel` that overtook its subscription), oldest first.
+    private var cancelledEarly: [UUID] = []
+    private var cancelledEarlySet: Set<UUID> = []
+
+    private func report(_ key: CapKey) -> SubscriptionReport {
+        let now = ContinuousClock.now
+        var current = stats[key] ?? Stats()
+        current.recent.removeAll { now - $0 > Self.statsWindow }
+        stats[key] = current
+        let seconds = Double(Self.statsWindow.components.seconds)
+        return SubscriptionReport(
+            widgetId: key.scope.widgetId, sessionId: key.scope.sessionId, kind: key.kind,
+            opensPerSecond: Double(current.recent.count) / seconds, opened: current.opened,
+            cancelledByConsumer: current.cancelledByConsumer, cancelledBeforeOpen: current.cancelledBeforeOpen,
+            evicted: current.evicted, live: capOrder[key]?.count ?? 0)
+    }
+
+    /// The widgets with the most subscriptions opened, busiest first: what telemetry attaches to an incident.
+    @_spi(Telemetry) public func subscriptionReports(limit: Int = 5) -> [SubscriptionReport] {
+        stats.keys.map(report).sorted { $0.opened > $1.opened }.prefix(limit).map { $0 }
+    }
+
+    /// Whether the extension already cancelled `streamId` (its `stream.cancel` overtook this subscription): then nobody will ever cancel
+    /// it again, so it is refused, before anything is built for it, and counted.
+    func refusedAsCancelled(_ call: ExtensionCall, _ streamId: UUID) -> Bool {
+        guard cancelledEarlySet.remove(streamId) != nil else { return false }
+        cancelledEarly.removeAll { $0 == streamId }
+        let widgetScope = scope(call) ?? Scope(sessionId: call.sessionId ?? "-", widgetId: call.widgetId ?? "-")
+        stats[CapKey(scope: widgetScope, kind: call.name), default: Stats()].cancelledBeforeOpen += 1
+        ExtensionLog.host.info("stream-refused stream=\(ExtensionLog.short(streamId), privacy: .public) kind=\(call.name, privacy: .public) reason=cancelled-before-open")
+        return true
+    }
+
+    /// A `stream.cancel` arrived for `streamId`: counted for its widget if it was open, remembered if it was not (it may be on its way).
+    func noteCancel(_ streamId: UUID) {
+        if let key = capKeys[streamId] {
+            stats[key, default: Stats()].cancelledByConsumer += 1
+        } else if streams[streamId] == nil, cancelledEarlySet.insert(streamId).inserted {
+            cancelledEarly.append(streamId)
+            if cancelledEarly.count > 1_024 { cancelledEarlySet.remove(cancelledEarly.removeFirst()) }
+        }
+    }
+
+    /// `open`, for a stream any widget may open as often as it likes: a stream of `call.name` past `subscriptionCap` for that widget
+    /// ends the oldest one (its consumer sees the stream finish) before this one starts.
+    func openCapped(_ call: ExtensionCall, _ streamId: UUID,
+                    _ body: @escaping @MainActor (_ yield: @MainActor (Data?) -> Void) async throws -> Void) {
+        let widgetScope = scope(call) ?? Scope(sessionId: call.sessionId ?? "-", widgetId: call.widgetId ?? "-")
+        let key = CapKey(scope: widgetScope, kind: call.name)
+        var order = capOrder[key] ?? []
+        order.removeAll { $0 == streamId }
+        var evicted = 0
+        while order.count >= max(subscriptionCap, 1) {
+            let oldest = order.removeFirst()
+            capKeys.removeValue(forKey: oldest)
+            closeStream(oldest, notify: true)
+            evicted += 1
+        }
+        order.append(streamId)
+        capOrder[key] = order
+        capKeys[streamId] = key
+        let now = ContinuousClock.now
+        stats[key, default: Stats()].opened += 1
+        stats[key, default: Stats()].recent.append(now)
+        if (stats[key]?.recent.count ?? 0) > 4_096 { stats[key]?.recent.removeFirst(2_048) }
+        if evicted > 0 {
+            subscriptionCapHits += evicted
+            stats[key, default: Stats()].evicted += evicted
+            if lastCapReport[key].map({ now - $0 >= .seconds(60) }) ?? true {
+                lastCapReport[key] = now
+                let summary = report(key)
+                ExtensionLog.host.error("subscription-cap widget=\(widgetScope.widgetId, privacy: .public) session=\(widgetScope.sessionId, privacy: .public) kind=\(call.name, privacy: .public) cap=\(self.subscriptionCap, privacy: .public) opensPerSecond=\(summary.opensPerSecond, privacy: .public) opened=\(summary.opened, privacy: .public) cancelledByConsumer=\(summary.cancelledByConsumer, privacy: .public) cancelledBeforeOpen=\(summary.cancelledBeforeOpen, privacy: .public) evicted=\(summary.evicted, privacy: .public)")
+                subscriptionCapHit?(summary)
+            }
+        }
+        open(streamId, body)
+    }
+
+    private func forgetCap(_ streamId: UUID) {
+        guard let key = capKeys.removeValue(forKey: streamId) else { return }
+        capOrder[key]?.removeAll { $0 == streamId }
+        if capOrder[key]?.isEmpty == true { capOrder[key] = nil }
+    }
 
     /// The number of commands started by `shell.start` that are still running, for tests.
     public var runningProcessCount: Int { shellProcesses.count }
@@ -179,6 +334,7 @@ public final class ExtensionHostServer {
     private func closeStream(_ streamId: UUID, notify: Bool) {
         ExtensionLog.host.info("stream-cancel stream=\(ExtensionLog.short(streamId), privacy: .public) notify=\(notify, privacy: .public) known=\(self.streams[streamId] != nil, privacy: .public)")
         streams.removeValue(forKey: streamId)?.cancel()
+        forgetCap(streamId)
         streamScopes.removeValue(forKey: streamId)
         shellProcesses.removeValue(forKey: streamId)
         recordings.removeValue(forKey: streamId)
@@ -390,8 +546,9 @@ public final class ExtensionHostServer {
         case .filesWatch:
             let sub = try args(ExtensionSubscription<ExtensionPayload.Path>.self)
             try WidgetFilePath.validate(sub.arguments.path)
+            if refusedAsCancelled(call, sub.streamId) { return empty }
             let source = try files(call).watch(sub.arguments.path)
-            open(sub.streamId) { yield in for await _ in source { yield(try? ExtensionJSON.encode(ExtensionEmpty())) } }
+            openCapped(call, sub.streamId) { yield in for await _ in source { yield(try? ExtensionJSON.encode(ExtensionEmpty())) } }
             return empty
 
         // account, collaboration, activity
@@ -407,8 +564,9 @@ public final class ExtensionHostServer {
             return empty
         case .collaborationCursors:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
+            if refusedAsCancelled(call, sub.streamId) { return empty }
             let source = try session(call).collaboration.cursors()
-            open(sub.streamId) { yield in for await cursors in source { yield(try? ExtensionJSON.encode(cursors)) } }
+            openCapped(call, sub.streamId) { yield in for await cursors in source { yield(try? ExtensionJSON.encode(cursors)) } }
             return empty
         case .activityPing:
             guard let background = background(call) else { throw unavailable(call, "a background agent") }
@@ -418,12 +576,13 @@ public final class ExtensionHostServer {
         // host streams
         case .streamsSubscribe:
             let sub = try args(ExtensionSubscription<ExtensionPayload.HostStream>.self)
+            if refusedAsCancelled(call, sub.streamId) { return empty }
             guard let service = WidgetStreamRegistry.service else {
                 throw WidgetServiceError(message: "host streams are not available here", suggestion: nil)
             }
             let source = service.subscribe(session: sub.arguments.session, widget: sub.arguments.widget,
                                            stream: sub.arguments.stream)
-            open(sub.streamId) { yield in
+            openCapped(call, sub.streamId) { yield in
                 for await data in source { yield(try? ExtensionJSON.encode(ExtensionPayload.Bytes(data: data))) }
             }
             return empty
@@ -441,13 +600,15 @@ public final class ExtensionHostServer {
             return empty
         case .browserTabs:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
+            if refusedAsCancelled(call, sub.streamId) { return empty }
             let source = try session(call).browser.tabs
-            open(sub.streamId) { yield in for await state in source { yield(try? ExtensionJSON.encode(state)) } }
+            openCapped(call, sub.streamId) { yield in for await state in source { yield(try? ExtensionJSON.encode(state)) } }
             return empty
         case .browserEvents:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
+            if refusedAsCancelled(call, sub.streamId) { return empty }
             let source = try session(call).browser.events
-            open(sub.streamId) { yield in for await event in source { yield(try? ExtensionJSON.encode(event)) } }
+            openCapped(call, sub.streamId) { yield in for await event in source { yield(try? ExtensionJSON.encode(event)) } }
             return empty
         case .sceneBrowserSpot:
             let spot = try args(ExtensionPayload.BrowserSpot.self)
@@ -606,7 +767,9 @@ public final class ExtensionHostServer {
 
         case .streamCancel:
             // The consumer stopped reading: a command the stream carried is stopped too (nobody is left to read it).
-            closeStream(try args(ExtensionSubscription<ExtensionEmpty>.self).streamId, notify: false)
+            let cancelled = try args(ExtensionSubscription<ExtensionEmpty>.self).streamId
+            noteCancel(cancelled)
+            closeStream(cancelled, notify: false)
             return empty
         }
     }
@@ -658,6 +821,7 @@ public final class ExtensionHostServer {
                 ExtensionLog.host.info("stream-close stream=\(ExtensionLog.short(streamId), privacy: .public) reason=finished items=\(items, privacy: .public)")
             }
             self.streams.removeValue(forKey: streamId)
+            self.forgetCap(streamId)
             self.streamScopes.removeValue(forKey: streamId)
             self.shellProcesses.removeValue(forKey: streamId)
             self.recordings.removeValue(forKey: streamId)
