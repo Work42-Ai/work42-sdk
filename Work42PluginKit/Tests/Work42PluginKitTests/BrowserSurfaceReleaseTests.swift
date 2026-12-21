@@ -28,6 +28,9 @@ struct BrowserSurfaceReleaseTests {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("w42-surface-release-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         window.contentView = NSView(frame: NSRect(x: 0, y: 0, width: 900, height: 700))
+        // A window that was never ordered in does not run SwiftUI's update cycle, so the surface's views kept what they captured
+        // before the page was given up; a real window is on screen, and so is this one.
+        window.orderFrontRegardless()
     }
 
     /// What `Work42View` does to a tab: it stays mounted at zero opacity and the environment says it is not the front one.
@@ -83,6 +86,12 @@ struct BrowserSurfaceReleaseTests {
     /// and is passed next to ones that capture `self` trips a SIL "function type mismatch" in the Swift 6.2 toolchain).
     private func isGone(_ web: WeakWeb) -> Bool { web.view == nil }
 
+    private func writeAddresses(_ web: WeakWeb) {
+        guard let live = web.live else { return }
+        let text = "pid=\(ProcessInfo.processInfo.processIdentifier) live=\(Unmanaged.passUnretained(live).toOpaque()) web=\(Unmanaged.passUnretained(live.webView).toOpaque())"
+        try? text.write(toFile: "/tmp/w1082/addresses.txt", atomically: true, encoding: .utf8)
+    }
+
     /// Who still holds a web view that should be gone: its superview chain and window, for a failure message.
     private func describe(_ web: WeakWeb) -> String {
         guard let view = web.view else { return "gone" }
@@ -131,13 +140,13 @@ struct BrowserSurfaceReleaseTests {
         try await withAppWiring {
             let key = "release-hidden-\(UUID().uuidString)"
             let tab = Tab()
-            let host = mount(key: key, url: try page("a.html"), tab: tab)
-            defer { host.removeFromSuperview(); teardown(key) }
+            var host: NSHostingView<Row>? = mount(key: key, url: try page("a.html"), tab: tab)
+            defer { host?.removeFromSuperview(); teardown(key) }
             #expect(await wait(timeout: 30) { liveView(key)?.status == .loaded })
             let web = WeakWeb(live: liveView(key))
             #expect(!isGone(web))
 
-            tab.isFront = false                    // the person goes to another tab; this one stays mounted at zero opacity
+            tab.isFront = false                   // the person goes to another tab; this one stays mounted at zero opacity
             let started = Date()
             let gone = await waitGone(web, timeout: 15)
             let after = Date().timeIntervalSince(started)
@@ -147,10 +156,15 @@ struct BrowserSurfaceReleaseTests {
                 BrowserSurface.model(forKey: key, scope: Self.scope)?.bind(to: WKWebView())
                 try await Task.sleep(for: .milliseconds(500))
                 #expect(isGone(web), "diagnosis: still alive after the model followed another page too (\(describe(web)))")
-                if ProcessInfo.processInfo.environment["W42_HOLD_ON_FAIL"] != nil, let live = web.live {
-                    // Leave the process up so `leaks <pid> --traceTree=<address>` can print who holds the page.
-                    let addresses = "pid=\(ProcessInfo.processInfo.processIdentifier) live=\(Unmanaged.passUnretained(live).toOpaque()) web=\(Unmanaged.passUnretained(live.webView).toOpaque())"
-                    try? addresses.write(toFile: "/tmp/w1082/addresses.txt", atomically: true, encoding: .utf8)
+                // Is it the SwiftUI view graph? Take the hosting view away and look again.
+                host?.removeFromSuperview()
+                host = nil
+                try await Task.sleep(for: .seconds(1))
+                #expect(isGone(web), "diagnosis: still alive after the hosting view went too (\(describe(web)))")
+                if ProcessInfo.processInfo.environment["W42_HOLD_ON_FAIL"] != nil {
+                    // Leave the process up so `leaks <pid> --traceTree=<address>` can print who holds the page. The addresses are
+                    // written by a function that returns, so this frame (which sleeps) keeps no reference of its own to the page.
+                    writeAddresses(web)
                     try await Task.sleep(for: .seconds(400))
                 }
             }

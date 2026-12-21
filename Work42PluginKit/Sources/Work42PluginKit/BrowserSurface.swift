@@ -1336,19 +1336,21 @@ private struct BrowserSurfaceReady: View {
                         icon: spec.icon,
                         label: spec.title ?? "Browser",
                         model: model,
-                        onRefresh: {
+                        // Weak: the chrome row's closures live in the view graph, which can keep a closure from an earlier
+                        // body for as long as the row exists, and a strong `live` kept every page the reaper gave up alive.
+                        onRefresh: { [weak live] in
                             live?.reload()
                         },
-                        onGoBack: {
+                        onGoBack: { [weak live] in
                             live?.webView.goBack()
                         },
-                        onGoForward: {
+                        onGoForward: { [weak live] in
                             live?.webView.goForward()
                         },
-                        onStop: {
+                        onStop: { [weak live] in
                             live?.stopLoading()
                         },
-                        onNavigate: { navURL in
+                        onNavigate: { [weak live] navURL in
                             // When a live view exists, load the URL in the webview.
                             // For an empty tab (live == nil): navigateToDraft() already
                             // called updateTab(activeTabId, url:) from the chrome row's
@@ -1397,7 +1399,7 @@ private struct BrowserSurfaceReady: View {
             }
             // Stable id so SwiftUI knows which content to remount on tab switch.
             .id("surface:\(tab.id)")
-            .onAppear {
+            .onAppear { [weak live] in
                 noTabsTimedOut = false      // a tab exists: the no-tab wait, if there was one, is over
                 // Wire the model to the live view (if any). Empty tabs have no
                 // live view yet; wiring happens on the next render after the URL
@@ -1413,7 +1415,7 @@ private struct BrowserSurfaceReady: View {
             }
             // The page behind the tab was built again (the reaper gave the old one up): the model follows it, or its back and
             // forward state and find would stay on the page that is gone.
-            .onChange(of: live.map { ObjectIdentifier($0) }) { old, new in
+            .onChange(of: live.map { ObjectIdentifier($0) }) { [weak live] old, new in
                 guard new != nil, let live else { return }   // old is nil when the tab was hidden and has just been shown
                 wireModel(to: live, tab: tab)
             }
