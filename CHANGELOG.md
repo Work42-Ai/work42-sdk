@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.5.3 (unreleased)
+
+No public API change (`@_spi(Telemetry)` additions only). Fixes a hot loop in the extension's state pusher that came in with 4.5.0 (WOR-1082, reported by HomeServices of America: hsoa42's extension at 230-260% CPU, Work42App at about 130%, `intents` read 74,000 to 155,000 times per 2 s with no writes).
+
+- **A plugin extension no longer spins reading its widgets' `intents` and agents' `headerLabels`.** `ExtensionStatePusher.run` waits on a wake stream and a per-pass timer task. 4.5.0 made the stream one for the loop's life (4.4.1 made a new one each pass), and the timer task still called `wake.yield()` after `timer.cancel()`: a cancelled `Task.sleep` returns at once and `try?` swallowed the cancellation. After the first change that woke the loop before its timer fired, the cancelled timer's wake sat in the shared buffer, the next pass returned from its wait at once and cancelled its own timer, which left another wake, and so on for ever: one read of every closure per task hop (about 75,000 a second) with nothing written. The timer no longer wakes a loop it was cancelled for.
+- **The pusher can no longer be driven faster than 20 reads a second.** Two reads are at least 50 ms apart, a change inside the gap is read when it ends (a burst of 500 writes is one read and one push), and a pusher whose reads keep coming back-to-back with the same state (a getter that writes what it reads, or any wake nothing explains) is slowed to one read a second after 100 of them, until the state changes. The trip is counted (`ExtensionPusherTelemetry.counters.trips`, `.reads`) and logged once a minute per pusher (`com.work42.extension`, category `state-pusher`, with the session, widget and plugin bundle).
+- Measured on 4.5.2 with a widget whose intents rebuild closures from an `@Observable` and one write at start: 151,908 reads of `intents` in 2 s with no writes; after: at most a few (two a second, the tick). A change still reaches the host within 250 ms (measured, slowest of five).
+- A plugin must be rebuilt with 4.5.3 to get the fix: the pusher runs in the plugin's own extension process.
+
 ## 4.5.2 (unreleased)
 
 Additions only (`scripts/api-baseline.sh check` passes against 4.5.1). Hidden pages were still not released in 0.0.47: no `page_release` in 76 minutes, 12 to 18 pages at 450 to 800 MB each, a new page every 5 to 11 minutes (WOR-1082).
