@@ -181,7 +181,7 @@ struct PageRelease {
         let page = Page()
         let key = BrowserWorkspace.demandKey(scope: "session-2", tab: UUID())
         page.live.demandKey = key
-        #expect(reaper.holdCode(for: page.live.webView) == nil, "nobody holds it: nothing to say")
+        #expect(reaper.holdCode(for: page.live.webView) == "grace", "nobody holds it: it goes when the grace runs out")
         let ipad = registry.acquire(key, by: Consumer(id: "device:ipad", kind: .remote, label: "iPad"))
         #expect(reaper.holdCode(for: page.live.webView) == "held")
         ipad.release()
@@ -192,6 +192,10 @@ struct PageRelease {
         let again = registry.acquire(key, by: Consumer(id: "device:ipad2", kind: .remote, label: "iPad"))
         #expect(reaper.holdCode(for: page.live.webView) == nil, "a shown page is not held by anything")
         again.release()
+        let ownerless = WebSectionView.makeLiveView(
+            spec: WebSectionSpec(url: URL(string: "http://127.0.0.1:1/")!, selector: "", dataStoreKey: "release-test", ephemeral: true))
+        #expect(reaper.holdCode(for: ownerless.webView) == "no_owner", "a hidden page no cache can give up says so")
+        ownerless.teardown()
         #expect(reaper.holdCode(for: WKWebView()) == nil, "not a tracked page")
         page.live.teardown()
     }

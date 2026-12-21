@@ -375,6 +375,9 @@ public final class WebViewIdleReaper {
         guard let entry = entries.values.first(where: { $0.live?.webView === web }), let live = entry.live, !entry.attached else {
             return nil
         }
+        // A hidden page nothing can give up says so (0.0.48 showed hidden `widget:` pages for 11 to 18 minutes with no reason at all).
+        if live.isAdopted { return "adopted" }
+        if live.onIdleUnload == nil { return "no_owner" }
         if let veto = entry.veto?.reason { return veto.replacingOccurrences(of: "-", with: "_") }
         let driven = entry.lastDriver.map { "driven_\($0)" } ?? "driven"
         if entry.registration != nil, let key = live.demandKey,
@@ -383,7 +386,7 @@ public final class WebViewIdleReaper {
         }
         // No holder: a drive still counts while its lease (the registry's) or its clock (this reaper's own) has not run out.
         if let at = entry.lastDrivenAt, ContinuousClock.now - at < (entry.registration != nil ? driveLease : idleLimit) { return driven }
-        return nil
+        return "grace"   // hidden, nobody wants it: it goes when the release grace runs out
     }
 
     private static func seconds(_ duration: Duration) -> Double {
