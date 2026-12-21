@@ -1256,7 +1256,12 @@ private struct BrowserSurfaceReady: View {
         // iPad, an agent acting on it) holds it, and it is given up a while after the last one lets go, then rebuilt at its address
         // when someone looks again. Without a session there is nobody to hold it but a window, which the reaper tracks itself.
         if let cacheScope { live.demandKey = BrowserWorkspace.demandKey(scope: cacheScope, tab: tab.id) }
-        live.popupHandler = { [model] popup in adoptPopup(popup, opener: tab, model: model) }
+        // Nothing of this view struct is captured: the handler lives on the web view for as long as the page does, and a copy of the
+        // struct (with its state, its environment and its closures) kept every page the reaper gave up alive (WOR-1082).
+        let (pageSpec, scopeKey, source) = (spec, cacheKey, linkSource)
+        live.popupHandler = { [model] popup in
+            Self.adoptPopup(popup, opener: tab, model: model, spec: pageSpec, cacheKey: scopeKey, linkSource: source)
+        }
         return live
     }
 
@@ -1273,7 +1278,10 @@ private struct BrowserSurfaceReady: View {
 
     /// A page in `opener` opened a window: it becomes a tab right after `opener`, backed by the web view WebKit
     /// made, so `window.opener` keeps working. `window.close()` closes the tab and returns to the opener.
-    private func adoptPopup(_ popup: PolicyWebView, opener: BrowserTab, model: BrowserWidgetModel) -> Bool {
+    private static func adoptPopup(
+        _ popup: PolicyWebView, opener: BrowserTab, model: BrowserWidgetModel,
+        spec: BrowserSurfaceSpec, cacheKey: String, linkSource: String?
+    ) -> Bool {
         let tab = BrowserTab(title: "New Tab", icon: spec.icon)
         let sectionSpec = WebSectionSpec(
             url: opener.url ?? URL(string: "about:blank")!,
@@ -1282,10 +1290,12 @@ private struct BrowserSurfaceReady: View {
             title: spec.title
         )
         let adopted = BrowserSurfaceCache.shared.adoptLiveView(
-            forKey: tabLiveKey(for: tab.id), webView: popup, spec: sectionSpec
+            forKey: "\(cacheKey):\(tab.id)", webView: popup, spec: sectionSpec
         )
         adopted.linkSource = linkSource
-        adopted.popupHandler = { [model] nested in adoptPopup(nested, opener: tab, model: model) }
+        adopted.popupHandler = { [model] nested in
+            Self.adoptPopup(nested, opener: tab, model: model, spec: spec, cacheKey: cacheKey, linkSource: linkSource)
+        }
         adopted.onClose = { [weak model] in
             // WebKit is inside its own close callback: let it return before the view is torn down.
             DispatchQueue.main.async {

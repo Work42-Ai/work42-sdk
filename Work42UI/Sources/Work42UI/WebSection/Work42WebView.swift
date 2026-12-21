@@ -202,7 +202,9 @@ extension Work42WebView {
                 isShown: shown,
                 linkSource: (view as? PolicyWebView)?.linkSource,
                 pageId: UInt32(truncatingIfNeeded: ObjectIdentifier(view).hashValue),
-                holdReason: holdReasonProvider?(view))
+                // A page that is not shown always says why it lives. The reaper says nothing for a page it thinks a window shows, so
+                // a hidden page it calls attached is named for that disagreement, never left without a reason (WOR-1082).
+                holdReason: shown ? nil : (holdReasonProvider.map { $0(view) ?? "attached_hidden" } ?? "not_registered"))
         }
     }
 
