@@ -1,0 +1,727 @@
+[
+  {
+    "items" : [
+      "eyJhcHBOYW1lIjoiTWFpbCIsInJlZGFjdGVkIjpmYWxzZSwiYXBwQnVuZGxlSWQiOiJjb20uYXBwbGUubWFpbCJ9"
+    ],
+    "name" : "accessibility.focusChanges",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "accessibility.focused",
+    "reply" : {
+      "payload" : "eyJ3aW5kb3dUaXRsZSI6IkluYm94IiwiYXBwTmFtZSI6Ik1haWwiLCJzZWxlY3RlZFRleHQiOiJIZWxsbyIsImFwcEJ1bmRsZUlkIjoiY29tLmFwcGxlLm1haWwiLCJmb2N1c2VkUm9sZSI6IkFYVGV4dEFyZWEiLCJyZWRhY3RlZCI6ZmFsc2V9"
+    }
+  },
+  {
+    "name" : "accessibility.tree",
+    "reply" : {
+      "payload" : "eyJ0aXRsZSI6IkluYm94Iiwicm9sZSI6IkFYV2luZG93IiwiaXNFbmFibGVkIjp0cnVlLCJjaGlsZHJlbiI6W3sicm9sZSI6IkFYQnV0dG9uIiwidGl0bGUiOiJTZW5kIiwiY2hpbGRyZW4iOltdLCJpc0VuYWJsZWQiOnRydWV9XX0="
+    }
+  },
+  {
+    "name" : "account.currentUser",
+    "reply" : {
+      "payload" : "eyJ1c2VyIjp7ImVtYWlsIjoiYWRhQGV4YW1wbGUuY29tIiwiZGlzcGxheU5hbWUiOiJBZGEiLCJwaG90b1VSTCI6Imh0dHBzOlwvXC9leGFtcGxlLmNvbVwvYWRhLnBuZyJ9fQ=="
+    }
+  },
+  {
+    "name" : "activity.ping",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "W3siaXNEZWZhdWx0Ijp0cnVlLCJ0cmFuc3BvcnQiOiJidWlsdEluIiwiaXNDb25uZWN0ZWQiOnRydWUsIm5hbWUiOiJNYWNCb29rIFBybyBNaWNyb3Bob25lIiwidWlkIjoiQnVpbHRJbk1pY3JvcGhvbmVEZXZpY2UifV0=",
+      "W3siaXNDb25uZWN0ZWQiOnRydWUsInRyYW5zcG9ydCI6ImJ1aWx0SW4iLCJ1aWQiOiJCdWlsdEluTWljcm9waG9uZURldmljZSIsIm5hbWUiOiJNYWNCb29rIFBybyBNaWNyb3Bob25lIiwiaXNEZWZhdWx0Ijp0cnVlfSx7ImlzQ29ubmVjdGVkIjp0cnVlLCJ0cmFuc3BvcnQiOiJ1c2IiLCJ1aWQiOiJBcHBsZVVTQkF1ZGlvRW5naW5lOkFjbWU6TWljOjEiLCJuYW1lIjoiQWNtZSBNaWMiLCJpc0RlZmF1bHQiOmZhbHNlfV0="
+    ],
+    "name" : "audio.inputDeviceChanges",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "audio.inputDevices",
+    "reply" : {
+      "payload" : "eyJkZXZpY2VzIjpbeyJpc0Nvbm5lY3RlZCI6dHJ1ZSwidHJhbnNwb3J0IjoiYnVpbHRJbiIsInVpZCI6IkJ1aWx0SW5NaWNyb3Bob25lRGV2aWNlIiwibmFtZSI6Ik1hY0Jvb2sgUHJvIE1pY3JvcGhvbmUiLCJpc0RlZmF1bHQiOnRydWV9LHsiaXNDb25uZWN0ZWQiOnRydWUsInRyYW5zcG9ydCI6InVzYiIsInVpZCI6IkFwcGxlVVNCQXVkaW9FbmdpbmU6QWNtZTpNaWM6MSIsIm5hbWUiOiJBY21lIE1pYyIsImlzRGVmYXVsdCI6ZmFsc2V9XX0="
+    }
+  },
+  {
+    "items" : [
+      "eyJzb3VyY2UiOiJtaWNyb3Bob25lIiwibGV2ZWwiOjAuNX0="
+    ],
+    "name" : "audio.startRecording",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "audio.stop",
+    "reply" : {
+      "payload" : "eyJmaWxlcyI6WyJmaWxlOlwvXC9cL3RtcFwvZnJvemVuXC9yZWNvcmRpbmdzXC9taWNyb3Bob25lLm00YSJdfQ=="
+    }
+  },
+  {
+    "name" : "automation.send",
+    "reply" : {
+      "payload" : "eyJ2YWx1ZSI6eyJsaXN0Ijp7Il8wIjpbeyJzdHJpbmciOnsiXzAiOiJJTkJPWCJ9fSx7ImludCI6eyJfMCI6M319XX19fQ=="
+    }
+  },
+  {
+    "name" : "bluetooth.scan",
+    "reply" : {
+      "payload" : "eyJwZXJpcGhlcmFscyI6W3sic2VydmljZVVVSURzIjpbIjE4MEQiXSwicnNzaSI6LTUyLCJuYW1lIjoiSFJNIiwiaWQiOiJwLTEifV19"
+    }
+  },
+  {
+    "name" : "bluetooth.state",
+    "reply" : {
+      "payload" : "eyJzdGF0ZSI6InBvd2VyZWRPbiJ9"
+    }
+  },
+  {
+    "items" : [
+      "eyJuZXdUYWJSZXF1ZXN0ZWQiOnt9fQ==",
+      "eyJ0YWJDbG9zZWQiOnsiXzAiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwNDIifX0="
+    ],
+    "name" : "browser.events",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "browser.selectTab",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "browser.setTabs",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "eyJhZGRyZXNzIjoiaHR0cHM6XC9cL2V4YW1wbGUuY29tIiwidGFicyI6W3sidXJsIjoiaHR0cHM6XC9cL2V4YW1wbGUuY29tIiwiaWNvbiI6Imdsb2JlIiwidGl0bGUiOiJEb2NzIiwiaWQiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwNDIifV0sImFjdGl2ZVRhYklkIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDQyIn0="
+    ],
+    "name" : "browser.tabs",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "browser.updateTab",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "e30="
+    ],
+    "name" : "calendar.changes",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "calendar.events",
+    "reply" : {
+      "payload" : "eyJldmVudHMiOlt7InN0YXJ0Ijo4MjE2OTI4MDAsImVuZCI6ODIxNjkzNzAwLCJhdHRlbmRlZXMiOlsiYWRhQGV4YW1wbGUuY29tIl0sImNhbGVuZGFyIjoiV29yayIsInRpdGxlIjoiU3RhbmR1cCIsImlkIjoiZTEiLCJpc0FsbERheSI6ZmFsc2V9XX0="
+    }
+  },
+  {
+    "name" : "camera.capturePhoto",
+    "reply" : {
+      "payload" : "eyJoZWlnaHQiOjQ4MCwiY2FwdHVyZWRBdCI6ODIxNjkyODAwLCJ3aWR0aCI6NjQwLCJkYXRhIjoiXC85alwvIn0="
+    }
+  },
+  {
+    "name" : "camera.devices",
+    "reply" : {
+      "payload" : "eyJkZXZpY2VzIjpbeyJpc0RlZmF1bHQiOnRydWUsInBvc2l0aW9uIjoiZnJvbnQiLCJpZCI6ImMtMSIsIm5hbWUiOiJGYWNlVGltZSBIRCBDYW1lcmEifV19"
+    }
+  },
+  {
+    "name" : "camera.scanCodes",
+    "reply" : {
+      "payload" : "eyJyZXN1bHRzIjpbeyJzeW1ib2xvZ3kiOiJxciIsInBheWxvYWQiOiJodHRwczpcL1wvd29yazQyLmFpIn1dfQ=="
+    }
+  },
+  {
+    "name" : "collab.report",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "eyJzZWxlY3Rpb25zIjpbeyJhY3Rpdml0eSI6InR5cGluZyIsImJhY2t3YXJkIjpmYWxzZSwibmFtZSI6IlJldmlld2VyIiwiaWQiOiJwLWZyb3plbiIsInBsYWNlIjp7IndpZGdldCI6ImxheW91dC1jb3VudGVyIiwic2Vzc2lvbiI6InMtZnJvemVuIn0sInJlZCI6MC4yLCJibHVlIjowLjgsInN0YXJ0Ijp7InByZWZpeCI6IiIsInN1ZmZpeCI6IiBicmF2byIsInF1b3RlIjoiQWxwaGEifSwiZm9sbG93ZWQiOnRydWUsImdyZWVuIjowLjR9XX0="
+    ],
+    "name" : "collab.watch",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "W3sicmVwb3J0Ijp7ImlzQ2xpY2siOnRydWUsImFuY2hvciI6eyJ0ZXh0Ijp7ImxpbmUiOjIsInBhdGgiOiJhLm1kIiwiY29sdW1uIjozLCJ2ZXJzaW9uIjoxfX19LCJ3aG8iOnsid29ya2Zsb3dSb2xlcyI6W10sImRpc3BsYXlOYW1lIjoiWW91Iiwia2luZCI6InBlcnNvbiIsImlkIjoibG9jYWwiLCJjb2xvcktleSI6ImxvY2FsIiwiaXNQcmltYXJ5RGV2aWNlIjp0cnVlLCJyb2xlIjoib3duZXIifX1d"
+    ],
+    "name" : "collaboration.cursors",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "collaboration.members",
+    "reply" : {
+      "payload" : "W3sid29ya2Zsb3dSb2xlcyI6W10sImRpc3BsYXlOYW1lIjoiWW91Iiwicm9sZSI6Im93bmVyIiwiaWQiOiJsb2NhbCIsImtpbmQiOiJwZXJzb24iLCJjb2xvcktleSI6ImxvY2FsIiwiaXNQcmltYXJ5RGV2aWNlIjp0cnVlfV0="
+    }
+  },
+  {
+    "name" : "collaboration.report",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "comments.append",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "comments.clear",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "comments.clearSelection",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "comments.presentSelection",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "comments.remove",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "comments.update",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "eyJjb21tZW50cyI6W3sic2x1ZyI6ImNvdW50ZXIiLCJ0aXRsZSI6IkNvdW50ZXIiLCJwYXRoIjoicy1mcm96ZW5cL3BsYW5cL3NwZWMiLCJraW5kIjoid2lkZ2V0RG9jdW1lbnQiLCJpZCI6IjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDM5MSIsImV4Y2VycHQiOiJBbHBoYSBicmF2byIsInN0YXJ0TGluZSI6MywiZW5kTGluZSI6NSwiYm9keSI6IldoeT8iLCJpY29uIjoibnVtYmVyIn1dfQ=="
+    ],
+    "name" : "comments.watch",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "composer.attach",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "composer.clearCommentableSelection",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "composer.insert",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "composer.presentCommentableSelection",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "e30="
+    ],
+    "name" : "contacts.changes",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "contacts.get",
+    "reply" : {
+      "payload" : "eyJjb250YWN0cyI6W3siZW1haWxzIjpbXSwicGhvbmVzIjpbXSwiaXNNZSI6ZmFsc2UsImdpdmVuTmFtZSI6IkFkYSIsImlkIjoiYy0xIn1dfQ=="
+    }
+  },
+  {
+    "name" : "contacts.me",
+    "reply" : {
+      "payload" : "eyJjb250YWN0Ijp7ImlzTWUiOmZhbHNlLCJpZCI6Im1lIiwiZW1haWxzIjpbXSwiZ2l2ZW5OYW1lIjoiWWFuIiwicGhvbmVzIjpbXX19"
+    }
+  },
+  {
+    "name" : "contacts.search",
+    "reply" : {
+      "payload" : "eyJsaW1pdGVkIjp0cnVlLCJjb250YWN0cyI6W3siZW1haWxzIjpbeyJsYWJlbCI6IndvcmsiLCJ2YWx1ZSI6ImFkYUBleGFtcGxlLmNvbSJ9XSwiaWQiOiJjMSIsImZhbWlseU5hbWUiOiJMb3ZlbGFjZSIsImdpdmVuTmFtZSI6IkFkYSIsImlzTWUiOmZhbHNlLCJwaG9uZXMiOltdfV0sIm5leHRDdXJzb3IiOiJuZXh0In0="
+    }
+  },
+  {
+    "name" : "diskRead.list",
+    "reply" : {
+      "payload" : "eyJlbnRyaWVzIjpbeyJzaXplIjowLCJuYW1lIjoiYSIsImtpbmQiOiJkaXJlY3RvcnkifSx7InNpemUiOjAsImxpbmtUYXJnZXQiOiJcL3giLCJuYW1lIjoiYiIsImtpbmQiOiJzeW1saW5rIn1dLCJuZXh0Q3Vyc29yIjoiMiJ9"
+    }
+  },
+  {
+    "name" : "diskRead.read",
+    "reply" : {
+      "payload" : "eyJzaXplIjozLCJvZmZzZXQiOjAsImlzRW5kIjp0cnVlLCJkYXRhIjoiQVFJRCJ9"
+    }
+  },
+  {
+    "name" : "diskRead.stat",
+    "reply" : {
+      "payload" : "eyJzaXplIjo0MiwibW9kaWZpZWRBdCI6LTk3ODMwNjIwMCwibmFtZSI6Im5vdGVzLnR4dCIsImtpbmQiOiJmaWxlIn0="
+    }
+  },
+  {
+    "name" : "files.list",
+    "reply" : {
+      "payload" : "W3siaXNEaXJlY3RvcnkiOmZhbHNlLCJuYW1lIjoiYS5tZCIsInNpemUiOjEyLCJtb2RpZmllZEF0IjotOTc4MzA3MTAwfV0="
+    }
+  },
+  {
+    "name" : "files.read",
+    "reply" : {
+      "payload" : "eyJkYXRhIjoiYUdrPSJ9"
+    }
+  },
+  {
+    "name" : "files.remove",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "e30="
+    ],
+    "name" : "files.watch",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "files.write",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "folders.create",
+    "reply" : {
+      "payload" : "eyJwYXRoIjoiXC9Vc2Vyc1wvYWRhXC9Eb3dubG9hZHNcL2EucGRmIn0="
+    }
+  },
+  {
+    "name" : "folders.list",
+    "reply" : {
+      "payload" : "eyJuZXh0Q3Vyc29yIjoiMSIsImVudHJpZXMiOlt7ImtpbmQiOiJmaWxlIiwibmFtZSI6ImEucGRmIiwic2l6ZSI6M31dfQ=="
+    }
+  },
+  {
+    "name" : "folders.read",
+    "reply" : {
+      "payload" : "eyJvZmZzZXQiOjAsInNpemUiOjMsImlzRW5kIjp0cnVlLCJkYXRhIjoiWVdKaiJ9"
+    }
+  },
+  {
+    "name" : "folders.stat",
+    "reply" : {
+      "payload" : "eyJtb2RpZmllZEF0IjotOTc4MzA2MjAwLCJraW5kIjoiZmlsZSIsIm5hbWUiOiJhLnBkZiIsInNpemUiOjN9"
+    }
+  },
+  {
+    "items" : [
+      "WyJhLnBkZiJd"
+    ],
+    "name" : "folders.watch",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "intents.execute",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "location.current",
+    "reply" : {
+      "payload" : "eyJ0aW1lc3RhbXAiOjgyMTY5MjgwMCwibGF0aXR1ZGUiOjQwLjQsInBsYWNlIjp7InRpbWVab25lIjoiRXVyb3BlXC9NYWRyaWQiLCJsb2NhbGl0eSI6Ik1hZHJpZCIsImNvdW50cnkiOiJTcGFpbiIsImlzb0NvdW50cnlDb2RlIjoiRVMifSwibG9uZ2l0dWRlIjotMy43LCJhY2N1cmFjeU1ldGVycyI6NTAwMH0="
+    }
+  },
+  {
+    "name" : "mediaLibrary.playlists",
+    "reply" : {
+      "payload" : "eyJwbGF5bGlzdHMiOlt7ImlkIjoicDEiLCJuYW1lIjoiRm9jdXMiLCJ0cmFja0NvdW50IjoxMiwiaXNTbWFydCI6ZmFsc2V9XX0="
+    }
+  },
+  {
+    "name" : "mediaLibrary.tracks",
+    "reply" : {
+      "payload" : "eyJ0cmFja3MiOlt7ImR1cmF0aW9uU2Vjb25kcyI6MzAwLCJ0aXRsZSI6IkNsYWlyIGRlIGx1bmUiLCJpZCI6InQxIiwiYXJ0aXN0IjoiRGVidXNzeSJ9XSwibmV4dEN1cnNvciI6IjUwIn0="
+    }
+  },
+  {
+    "items" : [
+      "eyJjbGllbnRzIjpbeyJwaWQiOjk5LCJpc1dvcms0MiI6ZmFsc2UsImJ1bmRsZUlkIjoidXMuem9vbS54b3MiLCJuYW1lIjoiem9vbS51cyJ9XSwia2luZCI6InNuYXBzaG90In0=",
+      "eyJjbGllbnQiOnsiaXNXb3JrNDIiOmZhbHNlLCJidW5kbGVJZCI6InVzLnpvb20ueG9zIiwibmFtZSI6Inpvb20udXMiLCJwaWQiOjk5fSwia2luZCI6InN0YXJ0ZWQifQ==",
+      "eyJjbGllbnQiOnsiYnVuZGxlSWQiOiJ1cy56b29tLnhvcyIsImlzV29yazQyIjpmYWxzZSwibmFtZSI6Inpvb20udXMiLCJwaWQiOjk5fSwia2luZCI6InN0b3BwZWQifQ=="
+    ],
+    "name" : "microphoneActivity.watch",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "notifications.pending",
+    "reply" : {
+      "payload" : "eyJpZHMiOlsibi0xIl19"
+    }
+  },
+  {
+    "name" : "notifications.post",
+    "reply" : {
+      "payload" : "eyJpZCI6Im4tMSJ9"
+    }
+  },
+  {
+    "name" : "notifications.remove",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "eyJhY3Rpb25JZCI6ImpvaW4iLCJub3RpZmljYXRpb25JZCI6InN0YW5kdXAiLCJhdCI6ODIxNjkyODAwfQ=="
+    ],
+    "name" : "notifications.responses",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "notifications.settings",
+    "reply" : {
+      "payload" : "eyJzb3VuZCI6dHJ1ZSwiYWxlcnRTdHlsZSI6ImJhbm5lciIsImFsbG93ZWQiOnRydWUsImJhZGdlIjpmYWxzZX0="
+    }
+  },
+  {
+    "name" : "permissions.request",
+    "reply" : {
+      "payload" : "eyJzdGF0dXMiOiJncmFudGVkIn0="
+    }
+  },
+  {
+    "name" : "permissions.status",
+    "reply" : {
+      "payload" : "eyJzdGF0dXMiOiJncmFudGVkIn0="
+    }
+  },
+  {
+    "name" : "photos.accessLevel",
+    "reply" : {
+      "payload" : "eyJsZXZlbCI6ImxpbWl0ZWQifQ=="
+    }
+  },
+  {
+    "name" : "photos.albums",
+    "reply" : {
+      "payload" : "eyJhbGJ1bXMiOlt7InRpdGxlIjoiVHJpcCIsImlkIjoiYWwtMSIsImNvdW50IjozfV19"
+    }
+  },
+  {
+    "name" : "photos.assets",
+    "reply" : {
+      "payload" : "eyJhc3NldHMiOlt7ImlkIjoiYS0xIiwicGl4ZWxXaWR0aCI6NDAzMiwiY3JlYXRlZEF0Ijo4MjE2OTI4MDAsIm1lZGlhVHlwZSI6ImltYWdlIiwiaXNGYXZvcml0ZSI6dHJ1ZSwicGl4ZWxIZWlnaHQiOjMwMjR9XSwibmV4dEN1cnNvciI6IjUwIn0="
+    }
+  },
+  {
+    "name" : "photos.export",
+    "reply" : {
+      "payload" : "eyJmaWxlIjoiZmlsZTpcL1wvXC90bXBcL2Zyb3plblwvb3V0XC9hLTEuanBnIn0="
+    }
+  },
+  {
+    "name" : "photos.thumbnail",
+    "reply" : {
+      "payload" : "eyJkYXRhIjoiQVFJPSJ9"
+    }
+  },
+  {
+    "name" : "picker.pickFiles",
+    "reply" : {
+      "payload" : "eyJmaWxlcyI6WyJmaWxlOlwvXC9cL3RtcFwvZnJvemVuXC9waWNrZWRcL2EucGRmIl19"
+    }
+  },
+  {
+    "name" : "picker.pickPhotos",
+    "reply" : {
+      "payload" : "eyJmaWxlcyI6WyJmaWxlOlwvXC9cL3RtcFwvZnJvemVuXC9waWNrZWRcL0lNR18xLmpwZyJdfQ=="
+    }
+  },
+  {
+    "name" : "pill.dismiss",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "pill.isPresented",
+    "reply" : {
+      "payload" : "eyJ2YWx1ZSI6dHJ1ZX0="
+    }
+  },
+  {
+    "name" : "pill.present",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "eyJhdCI6ODIxNjkyODAwLCJraW5kIjoic25hcHNob3QiLCJzdGF0ZSI6eyJpc1NjcmVlbkxvY2tlZCI6ZmFsc2UsImlzRGlzcGxheUFzbGVlcCI6ZmFsc2UsImlzU2Vzc2lvbkFjdGl2ZSI6dHJ1ZSwiaWRsZVNlY29uZHMiOjEyMH19",
+      "eyJhdCI6ODIxNjkyODAwLCJraW5kIjoibG9ja2VkIn0="
+    ],
+    "name" : "presence.changes",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "presence.state",
+    "reply" : {
+      "payload" : "eyJpc1Nlc3Npb25BY3RpdmUiOnRydWUsImlzU2NyZWVuTG9ja2VkIjpmYWxzZSwiaWRsZVNlY29uZHMiOjEyMCwiaXNEaXNwbGF5QXNsZWVwIjpmYWxzZX0="
+    }
+  },
+  {
+    "name" : "reminders.add",
+    "reply" : {
+      "payload" : "eyJsaXN0SWQiOiJsMSIsInByaW9yaXR5IjowLCJ0aXRsZSI6IlNlbmQgdGhlIG5vdGVzIiwiaXNDb21wbGV0ZWQiOmZhbHNlLCJpZCI6InItMSIsIm5vdGVzVHJ1bmNhdGVkIjpmYWxzZX0="
+    }
+  },
+  {
+    "items" : [
+      "e30="
+    ],
+    "name" : "reminders.changes",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "reminders.complete",
+    "reply" : {
+      "payload" : "eyJsaXN0SWQiOiJsMSIsInByaW9yaXR5IjowLCJ0aXRsZSI6IlNlbmQgdGhlIG5vdGVzIiwiaXNDb21wbGV0ZWQiOmZhbHNlLCJpZCI6InItMSIsIm5vdGVzVHJ1bmNhdGVkIjpmYWxzZX0="
+    }
+  },
+  {
+    "name" : "reminders.delete",
+    "reply" : {
+      "payload" : "eyJsaXN0SWQiOiJsMSIsInRpdGxlIjoiU2VuZCB0aGUgbm90ZXMiLCJpZCI6InItMSJ9"
+    }
+  },
+  {
+    "name" : "reminders.list",
+    "reply" : {
+      "payload" : "eyJuZXh0Q3Vyc29yIjoiYyIsInJlbWluZGVycyI6W3sibGlzdElkIjoibDEiLCJwcmlvcml0eSI6MCwidGl0bGUiOiJTZW5kIHRoZSBub3RlcyIsImlzQ29tcGxldGVkIjpmYWxzZSwiaWQiOiJyLTEiLCJub3Rlc1RydW5jYXRlZCI6ZmFsc2V9XX0="
+    }
+  },
+  {
+    "name" : "reminders.lists",
+    "reply" : {
+      "payload" : "eyJsaXN0cyI6W3sic291cmNlIjoiaUNsb3VkIiwiaWQiOiJsMSIsInRpdGxlIjoiSW5ib3giLCJjb2xvciI6IiNGRjAwMDAifV19"
+    }
+  },
+  {
+    "name" : "reminders.update",
+    "reply" : {
+      "payload" : "eyJwcmlvcml0eSI6MCwibGlzdElkIjoibDEiLCJ0aXRsZSI6IlNlbmQgdGhlIG5vdGVzIiwiaWQiOiJyLTEiLCJub3Rlc1RydW5jYXRlZCI6ZmFsc2UsImlzQ29tcGxldGVkIjpmYWxzZX0="
+    }
+  },
+  {
+    "name" : "scene.browserSpot",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "screenCapture.capture",
+    "reply" : {
+      "payload" : "eyJmaWxlIjoiZmlsZTpcL1wvXC90bXBcL2Zyb3plblwvc2hvdC5qcGciLCJoZWlnaHQiOjk2MCwiY2FwdHVyZWRBdCI6ODIxNjkyODAwLCJ3aWR0aCI6MTI4MH0="
+    }
+  },
+  {
+    "name" : "screenCapture.pick",
+    "reply" : {
+      "payload" : "eyJ3aWR0aCI6MTI4MCwiZmlsZSI6ImZpbGU6XC9cL1wvdG1wXC9mcm96ZW5cL3Nob3QuanBnIiwiY2FwdHVyZWRBdCI6ODIxNjkyODAwLCJoZWlnaHQiOjk2MH0="
+    }
+  },
+  {
+    "name" : "screenCapture.windows",
+    "reply" : {
+      "payload" : "eyJ3aW5kb3dzIjpbeyJhcHBOYW1lIjoiU2FmYXJpIiwidGl0bGUiOiJEb2NzIiwiZnJhbWUiOnsieCI6MCwieSI6MCwid2lkdGgiOjgwMCwiaGVpZ2h0Ijo2MDB9LCJpZCI6NDIsImFwcEJ1bmRsZUlkIjoiY29tLmFwcGxlLlNhZmFyaSIsImRpc3BsYXlJZCI6MX1dfQ=="
+    }
+  },
+  {
+    "name" : "shell.run",
+    "reply" : {
+      "payload" : "eyJzdGRlcnIiOiIiLCJleGl0Q29kZSI6MCwic3Rkb3V0IjoiaGlcbiJ9"
+    }
+  },
+  {
+    "items" : [
+      "eyJzdGRvdXQiOnsiXzAiOiJmcm96ZW5cbiJ9fQ==",
+      "eyJzdGRlcnIiOnsiXzAiOiJ3YXJuXG4ifX0=",
+      "eyJleGl0ZWQiOnsiXzAiOjB9fQ=="
+    ],
+    "name" : "shell.start",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "shell.stop",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "eyJ0ZXh0IjoibGl2ZSIsInNvdXJjZSI6Im1pY3JvcGhvbmUiLCJlbmQiOjEsImlzUGFydGlhbCI6dHJ1ZSwic3RhcnQiOjB9",
+      "eyJ0ZXh0IjoibGl2ZSB3b3JkcyIsInNvdXJjZSI6Im1pY3JvcGhvbmUiLCJzdGFydCI6MCwiZW5kIjoxfQ=="
+    ],
+    "name" : "speech.liveTranscript",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "speech.transcribe",
+    "reply" : {
+      "payload" : "eyJzZWdtZW50cyI6W3sidGV4dCI6ImhlbGxvIiwic3RhcnQiOjAsImVuZCI6MS41fV19"
+    }
+  },
+  {
+    "name" : "storage.delete",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "storage.deletePerson",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "storage.get",
+    "reply" : {
+      "payload" : "eyJ2YWx1ZSI6WyJhIl19"
+    }
+  },
+  {
+    "name" : "storage.list",
+    "reply" : {
+      "payload" : "eyJpdGVtcyI6WyJhIl19"
+    }
+  },
+  {
+    "name" : "storage.people",
+    "reply" : {
+      "payload" : "eyJ5YW4iOnRydWV9"
+    }
+  },
+  {
+    "name" : "storage.person",
+    "reply" : {
+      "payload" : "eyJ2YWx1ZSI6dHJ1ZX0="
+    }
+  },
+  {
+    "name" : "storage.set",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "storage.setPerson",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "stream.cancel",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "items" : [
+      "eyJkYXRhIjoiWm5KaGJXVT0ifQ=="
+    ],
+    "name" : "streams.subscribe",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "tool.progress",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "tools.call",
+    "reply" : {
+      "payload" : "eyJ2YWx1ZSI6InBsYW4iLCJjb3VudCI6Mn0="
+    }
+  },
+  {
+    "name" : "tools.listTools",
+    "reply" : {
+      "payload" : "W3sic2VydmVyIjoid29yazQyLXNlc3Npb24iLCJkZXNjcmlwdGlvbiI6IlJlYWRzIGEga2V5LiIsIm5hbWUiOiJzdG9yYWdlX2dldCIsImlucHV0U2NoZW1hIjp7ImtleSI6InN0cmluZyJ9fV0="
+    }
+  },
+  {
+    "name" : "widget.dismissPopover",
+    "reply" : {
+      "payload" : "e30="
+    }
+  },
+  {
+    "name" : "widget.state",
+    "reply" : {
+      "payload" : "e30="
+    }
+  }
+]
