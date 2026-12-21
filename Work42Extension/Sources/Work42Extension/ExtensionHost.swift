@@ -162,6 +162,8 @@ public final class ExtensionHostServer {
         recordings.removeAll()
         capOrder.removeAll()
         capKeys.removeAll()
+        throttles.removeAll()
+        connectionEpoch += 1
         Self.cancel(tasks)
     }
 
@@ -216,8 +218,14 @@ public final class ExtensionHostServer {
         public let cancelledBeforeOpen: Int
         /// Ended by the cap to make room.
         public let evicted: Int
+        /// Opens held back by the throttle, and opens it refused (after holding them back too).
+        public let delayed: Int
+        public let refused: Int
         public let live: Int
     }
+
+    /// The backoff applied to a widget's opens once it is over its cap (or opens in a burst). Each widget and kind gets its own copy.
+    @_spi(Telemetry) public var subscriptionThrottle = SubscriptionThrottle()
 
     /// Told when a widget went over the cap (at most once a minute per widget and kind, to keep a flood out of the log). Work42 sets
     /// it to log (with the plugin's name, which it knows and this does not) and count.
@@ -228,9 +236,12 @@ public final class ExtensionHostServer {
 
     private struct CapKey: Hashable { let scope: Scope; let kind: String }
     private struct Stats {
-        var opened = 0, cancelledByConsumer = 0, cancelledBeforeOpen = 0, evicted = 0
+        var opened = 0, cancelledByConsumer = 0, cancelledBeforeOpen = 0, evicted = 0, delayed = 0, refused = 0
         var recent: [ContinuousClock.Instant] = []
     }
+    private var throttles: [CapKey: SubscriptionThrottle] = [:]
+    /// Bumped when the connection is lost, so an open that was held back by the throttle does not start on a dead one.
+    private var connectionEpoch = 0
     private var capOrder: [CapKey: [UUID]] = [:]
     private var capKeys: [UUID: CapKey] = [:]
     private var lastCapReport: [CapKey: ContinuousClock.Instant] = [:]
@@ -249,12 +260,60 @@ public final class ExtensionHostServer {
             widgetId: key.scope.widgetId, sessionId: key.scope.sessionId, kind: key.kind,
             opensPerSecond: Double(current.recent.count) / seconds, opened: current.opened,
             cancelledByConsumer: current.cancelledByConsumer, cancelledBeforeOpen: current.cancelledBeforeOpen,
-            evicted: current.evicted, live: capOrder[key]?.count ?? 0)
+            evicted: current.evicted, delayed: current.delayed, refused: current.refused, live: capOrder[key]?.count ?? 0)
     }
 
     /// The widgets with the most subscriptions opened, busiest first: what telemetry attaches to an incident.
     @_spi(Telemetry) public func subscriptionReports(limit: Int = 5) -> [SubscriptionReport] {
         stats.keys.map(report).sorted { $0.opened > $1.opened }.prefix(limit).map { $0 }
+    }
+
+    /// The widgets and kinds the cap or the throttle had to step in for, the most hits first: who floods.
+    @_spi(Telemetry) public func floodReports(limit: Int = 8) -> [SubscriptionReport] {
+        func hits(_ report: SubscriptionReport) -> Int { report.evicted + report.delayed + report.refused }
+        return stats.compactMap { key, value -> SubscriptionReport? in
+            value.evicted + value.delayed + value.refused > 0 ? report(key) : nil
+        }.sorted { hits($0) > hits($1) }.prefix(limit).map { $0 }
+    }
+
+    /// The throttle in front of every stream a widget may open as often as it likes. Call it before building anything for the
+    /// stream: past the cap (or in a burst) it holds the reply back, so a plugin that resubscribes the moment a stream finishes
+    /// is slowed to the rate of the backoff, and it throws once too many opens already wait. Returns false when the extension
+    /// cancelled the stream before it opened (nothing to open).
+    func admitStream(_ call: ExtensionCall, _ streamId: UUID) async throws -> Bool {
+        if refusedAsCancelled(call, streamId) { return false }
+        let widgetScope = scope(call) ?? Scope(sessionId: call.sessionId ?? "-", widgetId: call.widgetId ?? "-")
+        let key = CapKey(scope: widgetScope, kind: call.name)
+        let now = ContinuousClock.now
+        let epoch = connectionEpoch
+        let window = subscriptionThrottle.burstWindow
+        let recentOpens = stats[key]?.recent.reduce(0) { now - $1 <= window ? $0 + 1 : $0 } ?? 0
+        var throttle = throttles[key] ?? subscriptionThrottle
+        // Settings follow the server's template, the run state stays with the key.
+        throttle.baseDelay = subscriptionThrottle.baseDelay
+        throttle.maxDelay = subscriptionThrottle.maxDelay
+        throttle.resetAfter = subscriptionThrottle.resetAfter
+        throttle.burstLimit = subscriptionThrottle.burstLimit
+        throttle.burstWindow = window
+        throttle.maxPending = subscriptionThrottle.maxPending
+        let verdict = throttle.admit(overCap: (capOrder[key]?.count ?? 0) >= max(subscriptionCap, 1), recentOpens: recentOpens, now: now)
+        throttles[key] = throttle
+        switch verdict {
+        case .open:
+            return true
+        case .wait(let delay):
+            stats[key, default: Stats()].delayed += 1
+            defer { throttles[key]?.finish() }
+            try await Task.sleep(for: delay)
+            return epoch == connectionEpoch && !refusedAsCancelled(call, streamId)
+        case .refuse(let delay):
+            stats[key, default: Stats()].refused += 1
+            try await Task.sleep(for: delay)
+            if refusedAsCancelled(call, streamId) { return false }
+            throw WidgetServiceError(
+                message: "\(call.name): too many subscriptions from this widget (\(max(subscriptionCap, 1)) at most, and opens are being slowed down)",
+                suggestion: "open the stream once and keep reading it; do not subscribe again each time it finishes, and wait before retrying")
+        }
     }
 
     /// Whether the extension already cancelled `streamId` (its `stream.cancel` overtook this subscription): then nobody will ever cancel
@@ -546,7 +605,7 @@ public final class ExtensionHostServer {
         case .filesWatch:
             let sub = try args(ExtensionSubscription<ExtensionPayload.Path>.self)
             try WidgetFilePath.validate(sub.arguments.path)
-            if refusedAsCancelled(call, sub.streamId) { return empty }
+            guard try await admitStream(call, sub.streamId) else { return empty }
             let source = try files(call).watch(sub.arguments.path)
             openCapped(call, sub.streamId) { yield in for await _ in source { yield(try? ExtensionJSON.encode(ExtensionEmpty())) } }
             return empty
@@ -564,7 +623,7 @@ public final class ExtensionHostServer {
             return empty
         case .collaborationCursors:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
-            if refusedAsCancelled(call, sub.streamId) { return empty }
+            guard try await admitStream(call, sub.streamId) else { return empty }
             let source = try session(call).collaboration.cursors()
             openCapped(call, sub.streamId) { yield in for await cursors in source { yield(try? ExtensionJSON.encode(cursors)) } }
             return empty
@@ -576,7 +635,7 @@ public final class ExtensionHostServer {
         // host streams
         case .streamsSubscribe:
             let sub = try args(ExtensionSubscription<ExtensionPayload.HostStream>.self)
-            if refusedAsCancelled(call, sub.streamId) { return empty }
+            guard try await admitStream(call, sub.streamId) else { return empty }
             guard let service = WidgetStreamRegistry.service else {
                 throw WidgetServiceError(message: "host streams are not available here", suggestion: nil)
             }
@@ -600,13 +659,13 @@ public final class ExtensionHostServer {
             return empty
         case .browserTabs:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
-            if refusedAsCancelled(call, sub.streamId) { return empty }
+            guard try await admitStream(call, sub.streamId) else { return empty }
             let source = try session(call).browser.tabs
             openCapped(call, sub.streamId) { yield in for await state in source { yield(try? ExtensionJSON.encode(state)) } }
             return empty
         case .browserEvents:
             let sub = try args(ExtensionSubscription<ExtensionEmpty>.self)
-            if refusedAsCancelled(call, sub.streamId) { return empty }
+            guard try await admitStream(call, sub.streamId) else { return empty }
             let source = try session(call).browser.events
             openCapped(call, sub.streamId) { yield in for await event in source { yield(try? ExtensionJSON.encode(event)) } }
             return empty

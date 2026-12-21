@@ -61,6 +61,13 @@ nonisolated final class WatchingFiles: WidgetFileService, @unchecked Sendable {
     }
 }
 
+nonisolated final class SubscribeRequestCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func add() { lock.withLock { count += 1 } }
+    var total: Int { lock.withLock { count } }
+}
+
 /// One extension channel wired to a real host server whose widget `w` in session `s` has `browser` for `services.browser`.
 @MainActor
 final class Wire {
@@ -68,6 +75,8 @@ final class Wire {
     let channel: ExtensionChannel
     let scope: ExtensionServiceScope
     let browser: CountingBrowser
+    /// How many `browser.tabs` / `browser.events` subscribe requests reached the host: its wake-ups from the plugin.
+    let requests: SubscribeRequestCounter
     private let previous = BrowserTabsRegistry.resolve
 
     /// - Parameter delaySubscribe: holds each `browser.*` subscription call on its way to the host for this long, so a
@@ -80,8 +89,11 @@ final class Wire {
         let claim: @MainActor () -> Void = { BrowserTabsRegistry.resolve = { _ in browser } }
         let link = ExtensionHostLink(transport: ClosureExtensionTransport { _, reply in reply(nil) })
         link.server.authorizeCall = { _, _ in claim() }
+        let requests = SubscribeRequestCounter()
+        self.requests = requests
         let channel = ExtensionChannel(transport: ClosureExtensionTransport { data, reply in
             let subscribing = ["browser.tabs", "browser.events"].contains((try? ExtensionJSON.decode(ExtensionCall.self, from: data))?.name)
+            if subscribing { requests.add() }
             Task { @MainActor in
                 if let delaySubscribe, subscribing { try? await Task.sleep(for: delaySubscribe) }
                 claim()
