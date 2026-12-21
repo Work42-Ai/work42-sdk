@@ -5,10 +5,13 @@
 // has a handful of full web apps (Linear, GitHub) running unseen, and Activity Monitor lists each under the page's own name, away from
 // "Work 42".
 //
-// A page is given up after `idleLimit` (five minutes) in which nobody wanted it. Only the page goes: the cache that held it records
-// the address it was on and calls `teardown()`, so the web view is released and its process exits. Everything else of the widget is
-// untouched (its model, its tabs, the cookies in its data store, its background agent), and the next time the page is shown or driven
-// the cache builds a new one at the recorded address, still signed in.
+// THE POLICY (WOR-1082). A page a window shows is always kept. A page no window shows is given up `idleLimit` (the release grace,
+// `defaultReleaseGrace`, ten seconds) after the last window stopped showing it, unless a call (camera, microphone), media, unsaved
+// typed text or a drive lease (an agent or device acting on it) keeps it. Only the page goes: the cache that held it records the
+// address it was on and calls `teardown()`, so the web view is released and its process exits. Everything else of the widget is
+// untouched (its model, its tabs, the cookies in its data store, its extension host and that host's state and background agents),
+// and the next time the page is shown or driven the cache builds a new one at the recorded address, still signed in. A page that is
+// built while nothing shows it does not load until a window shows it (`OverscrollPassthroughWebView.loadGate`), then loads at once.
 //
 // "Shown" is a mounted container in a window (`CachedWebViewContainer`); "driven" is something acting on the page without a window:
 // an agent or device action, a script, a stream to another device. Those paths call `touch(_:)` (or `driven(_:rebuild:)`, which also
@@ -35,8 +38,22 @@ public final class WebViewIdleReaper {
         return reaper
     }()
 
-    /// How long a page may be wanted by nobody before it is given up.
-    public var idleLimit: Duration = .seconds(300)
+    /// THE release policy's one number (WOR-1082): how long after the last window stopped showing a page, with nobody driving it and
+    /// nothing in it that cannot be rebuilt, the page is given up. Long enough that flipping between tabs does not tear pages down
+    /// and build them again, short enough that a hidden page costs nothing for more than a moment. A page a window shows is never given up.
+    public static let defaultReleaseGrace: Duration = .seconds(10)
+
+    /// The `UserDefaults` key (seconds, a number above 0) that tunes `defaultReleaseGrace` for one Mac, until it comes from Remote Config.
+    public static let releaseGraceDefaultsKey = "work42.pageReleaseGraceSeconds"
+
+    /// `defaultReleaseGrace`, or the seconds `releaseGraceDefaultsKey` holds.
+    public static func configuredReleaseGrace(_ defaults: UserDefaults = .standard) -> Duration {
+        let seconds = defaults.double(forKey: releaseGraceDefaultsKey)
+        return seconds > 0 ? .seconds(seconds) : defaultReleaseGrace
+    }
+
+    /// How long a page may be wanted by nobody before it is given up (the release grace; the name is from when it was five minutes).
+    public var idleLimit: Duration = WebViewIdleReaper.configuredReleaseGrace()
 
     /// The registry that decides, for pages with a `demandKey`, whether anyone wants them. Nil: every page uses this reaper's own clock.
     public var demand: DemandRegistry?
@@ -62,10 +79,13 @@ public final class WebViewIdleReaper {
         var veto: (reason: String, since: ContinuousClock.Instant)?
         /// How many questions in a row the page did not answer in time.
         var unanswered = 0
+        /// Who last drove the page and when (`touch(_:by:)`).
+        var lastDriver: String?
+        var lastDrivenAt: ContinuousClock.Instant?
     }
 
     /// A page that has not answered this many times in a row is frozen or buried in work, and goes: asking again every `idleLimit`
-    /// kept nine of them, and the process behind each, for as long as the app ran (WOR-1082).
+    /// (at least five seconds) kept nine of them, and the process behind each, for as long as the app ran (WOR-1082).
     static let maxUnanswered = 3
 
     private var entries: [ObjectIdentifier: Entry] = [:]
@@ -146,24 +166,47 @@ public final class WebViewIdleReaper {
 
     /// Something acted on the page without a window (an agent, a device, a script): it is wanted for another `idleLimit`.
     public func touch(_ live: WebSectionLiveView) {
+        touch(live, by: "unknown")
+    }
+
+    /// `touch(_:)`, naming who acted (`agent`, `device`, `stream`, `user`, `surface`…): kept with the page so telemetry can say
+    /// who keeps a hidden page `driven` (WOR-1082). The name is cut to lowercase letters, digits and `_`, 16 at most.
+    public func touch(_ live: WebSectionLiveView, by driver: String) {
         let id = ObjectIdentifier(live)
         entries[id]?.lastActivity = .now
+        entries[id]?.lastDrivenAt = .now
+        entries[id]?.lastDriver = Self.sanitized(driver)
         guard let registry = demand, entries[id]?.registration != nil, let key = live.demandKey else { return }
         if let hold = entries[id]?.driveHold, hold.isActive {
             hold.renew(for: driveLease)
         } else {
             entries[id]?.driveHold = registry.acquire(
-                key, by: Consumer(id: "drive:\(id.hashValue)", kind: .agentTool, label: "driving"), ttl: driveLease)
+                key, by: Consumer(id: "drive:\(id.hashValue)", kind: .agentTool, label: "driving:\(Self.sanitized(driver))"),
+                ttl: driveLease)
         }
+    }
+
+    /// A driver's name as telemetry may carry it: `[a-z0-9_]`, 16 characters at most, `unknown` when nothing is left.
+    static func sanitized(_ driver: String) -> String {
+        let cleaned = String(driver.lowercased().unicodeScalars.compactMap { scalar -> Character? in
+            let c = Character(scalar)
+            return (c >= "a" && c <= "z") || (c >= "0" && c <= "9") || c == "_" ? c : nil
+        }.prefix(16))
+        return cleaned.isEmpty ? "unknown" : cleaned
     }
 
     /// The page a driver acts on: `live` when it is still there, else the one `rebuild` makes (a page this reaper gave up is
     /// rebuilt at the address it was on). The page is touched, and a first load that was waiting for a window starts now, since a
     /// driver wants the page and no window is coming. Nil when there is no page.
     public func driven(_ live: WebSectionLiveView?, rebuild: () -> WebSectionLiveView?) -> WebSectionLiveView? {
+        driven(live, by: "unknown", rebuild: rebuild)
+    }
+
+    /// `driven(_:rebuild:)`, naming the driver (see `touch(_:by:)`).
+    public func driven(_ live: WebSectionLiveView?, by driver: String, rebuild: () -> WebSectionLiveView?) -> WebSectionLiveView? {
         let page = live.flatMap { $0.isTornDown ? nil : $0 } ?? rebuild()
         guard let page else { return nil }
-        touch(page)
+        touch(page, by: driver)
         page.startHeldLoadForDriving()
         return page
     }
@@ -207,6 +250,8 @@ public final class WebViewIdleReaper {
     private func giveUp(_ live: WebSectionLiveView) {
         guard !live.isTornDown, !live.isAdopted, let unload = live.onIdleUnload else { return }
         unload(live)
+        // A cache that kept the page (it never loaded) has nothing to free; one that tore it down has its address by now.
+        if live.isTornDown { live.freeContentOfReleasedPage() }
     }
 
     /// Asks the page whether it can go, and remembers why not. A page that does not answer `maxUnanswered` times in a row goes anyway.
@@ -263,6 +308,9 @@ public final class WebViewIdleReaper {
         public var vetoSeconds: Double?
         /// Seconds until it would be asked about giving up, when nothing holds it.
         public var remainingSeconds: Double?
+        /// Who last drove the page (`agent`, `device`, `stream`, `user`, `surface`…) and how long ago; nil when nobody did.
+        public var driver: String?
+        public var drivenSecondsAgo: Double?
     }
 
     /// Every tracked page and why it is alive, for telemetry and the Debug card. Reads state only: it never drives, loads or
@@ -288,7 +336,7 @@ public final class WebViewIdleReaper {
                 reason = "visible"
             } else if managed {
                 if let status, !status.holders.isEmpty {
-                    reason = status.holders.contains { $0.label == "driving" } && status.holders.count == 1 ? "drive" : "demand"
+                    reason = status.holders.allSatisfy { $0.label.hasPrefix("driving") } ? "drive" : "demand"
                 } else if entry.veto != nil {
                     reason = "veto"
                 } else {
@@ -313,7 +361,9 @@ public final class WebViewIdleReaper {
                 holders: holders,
                 veto: entry.veto?.reason,
                 vetoSeconds: entry.veto.map { Self.seconds(now - $0.since) },
-                remainingSeconds: remaining))
+                remainingSeconds: remaining,
+                driver: entry.lastDriver,
+                drivenSecondsAgo: entry.lastDrivenAt.map { Self.seconds(now - $0) }))
         }
         return report.sorted { ($0.hiddenSeconds, $0.pageKey) > ($1.hiddenSeconds, $1.pageKey) }
     }
@@ -325,10 +375,18 @@ public final class WebViewIdleReaper {
         guard let entry = entries.values.first(where: { $0.live?.webView === web }), let live = entry.live, !entry.attached else {
             return nil
         }
+        // A hidden page nothing can give up says so (0.0.48 showed hidden `widget:` pages for 11 to 18 minutes with no reason at all).
+        if live.isAdopted { return "adopted" }
+        if live.onIdleUnload == nil { return "no_owner" }
         if let veto = entry.veto?.reason { return veto.replacingOccurrences(of: "-", with: "_") }
-        guard entry.registration != nil, let key = live.demandKey,
-              let status = demand?.snapshot().first(where: { $0.key == key }), !status.holders.isEmpty else { return nil }
-        return status.holders.allSatisfy { $0.label == "driving" } ? "driven" : "held"
+        let driven = entry.lastDriver.map { "driven_\($0)" } ?? "driven"
+        if entry.registration != nil, let key = live.demandKey,
+           let status = demand?.snapshot().first(where: { $0.key == key }), !status.holders.isEmpty {
+            return status.holders.allSatisfy { $0.label.hasPrefix("driving") } ? driven : "held"
+        }
+        // No holder: a drive still counts while its lease (the registry's) or its clock (this reaper's own) has not run out.
+        if let at = entry.lastDrivenAt, ContinuousClock.now - at < (entry.registration != nil ? driveLease : idleLimit) { return driven }
+        return "grace"   // hidden, nobody wants it: it goes when the release grace runs out
     }
 
     private static func seconds(_ duration: Duration) -> Double {

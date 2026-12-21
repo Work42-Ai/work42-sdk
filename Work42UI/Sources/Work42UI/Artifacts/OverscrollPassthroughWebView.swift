@@ -191,19 +191,27 @@ public final class OverscrollPassthroughWebView: PolicyWebView {
     /// its window without that callback reaching it. Returns whether a load was started.
     @discardableResult
     func replayDeferredLoadIfAttached() -> Bool {
-        guard window != nil, let request = deferredLoad else { return false }
+        guard window != nil, let request = deferredLoad, mayLoadHeldPage else { return false }
         deferredLoad = nil
         Self.loadLog.notice("held load replayed: the view got a window (\(request.url?.host ?? "no host", privacy: .public))")
         super.load(request)
         return true
     }
 
+    /// Set by the live view that owns this web view: whether the page is on screen (a container in a window that shows, and a tab
+    /// that is the front one). A window that is minimised, covered or asleep, or a tab mounted at zero opacity, still gives the web
+    /// view a `window`, and the held load used to start there: a page the reaper had just given up was rebuilt and loaded again
+    /// unseen, 450 to 800 MB each, for hours (WOR-1082, 0.0.47). The load starts when the page comes on screen.
+    var loadGate: (() -> Bool)?
+
+    private var mayLoadHeldPage: Bool { loadGate?() ?? true }
+
     /// Starts the held load now, window or not, for a driver (an agent, a device) acting on a page nobody shows: the page is rebuilt
     /// after `WebViewIdleReaper` gave it up and the driver is not waiting for a window that will not come. A page that loaded detached
     /// may paint nothing; its DOM can be read and driven all the same, and it is redrawn when it gets a window
     /// (`viewDidMoveToWindow`). Nothing happens when no load is held.
     func replayDeferredLoadForDriving() {
-        guard window == nil, let request = deferredLoad else { return }
+        guard window == nil || !mayLoadHeldPage, let request = deferredLoad else { return }
         deferredLoad = nil
         Self.loadLog.notice("held load started for a driver: no window (\(request.url?.host ?? "no host", privacy: .public))")
         super.load(request)
@@ -457,6 +465,7 @@ public final class OverscrollPassthroughWebView: PolicyWebView {
     public var overscrollMode: OverscrollMode = .normal
     var hasDeferredLoad: Bool { false }
     var hierarchyDescription: String { "iOS web view" }
+    var loadGate: (() -> Bool)?
     func replayDeferredLoadIfAttached() -> Bool { false }
     func replayDeferredLoadForDriving() {}
 }

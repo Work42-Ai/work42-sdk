@@ -18,6 +18,7 @@ struct CachedWebSectionViewIdentityTests {
 
     init() {
         _ = NSApplication.shared
+        CachedWebViewContainer.treatsWindowsAsShown = true   // a page loads only on screen; this window is never shown
         window.contentView = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
     }
 
@@ -49,6 +50,9 @@ struct CachedWebSectionViewIdentityTests {
 
         #expect(await wait { b.webView.window != nil })
         #expect(await wait { a.webView.window == nil })
+        // A page loads only while it is on screen, and a window a test never shows does not say so (a real one does, through its
+        // container): say it, as the container does.
+        b.containerWindowChanged(inWindow: true)
         #expect(await wait { b.status == .loaded })
         #expect(b.webView.url?.lastPathComponent == "w42-identity-b.html")
     }
@@ -60,7 +64,9 @@ struct CachedWebSectionViewIdentityTests {
         let host = NSHostingView(rootView: CachedWebSectionView(live: a))
         host.frame = window.contentView!.bounds
         window.contentView!.addSubview(host)
-        #expect(await wait { a.webView.window != nil && a.status == .loaded })
+        #expect(await wait { a.webView.window != nil })
+        a.containerWindowChanged(inWindow: true)   // see `swappedLiveViewIsTheOneShown`
+        #expect(await wait { a.status == .loaded })
         let generation = a.coordinator.navState.generation
 
         host.rootView = CachedWebSectionView(live: a)

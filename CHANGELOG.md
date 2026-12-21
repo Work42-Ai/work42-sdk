@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.5.2 (unreleased)
+
+Additions only (`scripts/api-baseline.sh check` passes against 4.5.1). Hidden pages were still not released in 0.0.47: no `page_release` in 76 minutes, 12 to 18 pages at 450 to 800 MB each, a new page every 5 to 11 minutes (WOR-1082).
+
+- **The release policy: a shown page is always kept, a page nothing shows goes after 10 seconds.** `WebViewIdleReaper.defaultReleaseGrace` (10 s, the one number; `work42.pageReleaseGraceSeconds` tunes it per Mac) counts from when the last window stopped showing the page, not from when it was built. A call, camera or microphone, media, unsaved typed input (the narrow veto) and a drive lease (an agent or device acting on it) still keep it. Only the page (the web view and its process) is released: the extension host, its state, its widget instances and the state pusher are never touched, and a released page is built again when the widget is shown, loading at once.
+- **A hidden tab never builds a page.** `BrowserSurface` and the Browser widget read `widgetIsVisible`: hidden, they only look at the page there is. `WebSectionLiveStore.existingLiveView(cacheKey:)` (default: none) and `BrowserWorkspace.existingLive(for:url:)` are the look that never builds.
+- **A hidden page says why it is kept.** The hold code now reads `grace` (waiting out the release grace), `no_owner` (no cache can give it up) or `adopted` (a popup), where it was empty; 0.0.48 showed hidden `widget:` pages 11 to 18 minutes old with no reason.
+- **A released page is no longer built and loaded again at once.** The reaper gave a page up, which changed the cache; the surface's `body` (which builds a page whenever the cache has none) ran again and made a new one, and the new page's held first load started as soon as its web view had a window, even a covered, minimised or sleeping one, or a tab mounted at zero opacity. So every five minutes a released page came back, loaded, and went hidden again. The held load now starts only while the page is on screen (a container in a window that shows, and a front tab), when it comes on screen; a driver (agent, device) still loads it detached.
+- **A page that never loaded is not given up.** It holds no process and no memory, and its held load is the address to come back to; tearing it down only fed the loop above. `BrowserSurfaceCache` and `DefaultWebSectionLiveStore` keep it.
+- **A given-up page frees its content at once.** `teardown()` loads an empty document, so a page something still holds (a mounted container, a modifier) no longer keeps 450 to 800 MB.
+- **`BrowserSurface` follows a rebuilt page.** The model re-binds to the new web view, so back, forward and find do not stay on the page that went.
+- **Who drives a page.** `WebViewIdleReaper.touch(_:by:)` and `driven(_:by:rebuild:)`, `BrowserWidgetModel.drivenLiveView` / `liveView(drivenBy:)` and `BrowserSurfaceCache.drivenLiveView(forKey:building:by:)` take a driver name (`agent`, `device`, `stream`, `user`, `surface`). It is cut to `[a-z0-9_]`, 16 characters, kept with the page, and shows in `heldReasons()` (`driver`, `drivenSecondsAgo`) and in the hold code (`driven_agent`).
+
 ## 4.5.1 (unreleased)
 
 No public API change. Fixes a regression in 4.5.0 (WOR-1082, found in 0.0.47: widgets stopped answering, then worked again).

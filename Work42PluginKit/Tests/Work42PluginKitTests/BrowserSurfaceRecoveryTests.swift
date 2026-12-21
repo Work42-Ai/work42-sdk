@@ -26,6 +26,7 @@ struct BrowserSurfaceRecoveryTests {
 
     init() throws {
         _ = NSApplication.shared
+        CachedWebViewContainer.treatsWindowsAsShown = true   // a page loads only on screen; this window is never shown
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("w42-surface-recovery-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         window.contentView = NSView(frame: NSRect(x: 0, y: 0, width: 900, height: 700))
