@@ -289,11 +289,13 @@ struct ExtensionHostTests {
         let extensionSide = ExtensionServices.session(channel: try #require(pair.runtime.channel), sessionId: "s1",
                                                       widgetId: "todos", worktreePath: nil)
         var iterator = extensionSide.collaboration.cursors().makeAsyncIterator()
+        // A stream subscribes when it is first read (WOR-1082), not when it is made.
         try await Task.sleep(for: .milliseconds(50))
-        #expect(pair.link.server.openStreamCount == 1)
+        #expect(pair.link.server.openStreamCount == 0)
         continuation.yield([])
         let first = await iterator.next()
         #expect(first?.isEmpty == true)
+        #expect(pair.link.server.openStreamCount == 1)
         pair.crash()
         #expect(pair.link.server.openStreamCount == 0)
         let end = await iterator.next()
