@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.7.1 (unreleased)
+
+No new declarations; one public stored property became computed (`WebSectionLiveView.webView`, below). Released pages are really freed, and a silent orb stops drawing (WOR-1082, 0.0.50 field data).
+
+- **A torn-down page's WKWebView is deallocated, not only forgotten.** 0.0.50 on the Air: 35 of 38 hidden pages were `released_retained` (the reaper gave them up, the cache forgot them, `teardown()` ran) and each web view, with its WebContent process, lived on for up to 77 minutes. `leaks --traceTree` on a real-window test names the holders: SwiftUI keeps the values of the views it last rendered (`CachedWebSectionView.live`, the modifiers around it) for as long as their host has not rendered again, and a host that is not in a window never does; each value held the `WebSectionLiveView`, which held the web view in a stored `let`, and the mounted `CachedWebViewContainer` held it too. `teardown()` now blanks the page, takes the web view out of every container that mounts it and drops both strong references (`WebSectionLiveView.webView` is computed: the page's web view while it lives, one shared inert web view afterwards; the container's reference is optional). `BrowserSurfaceRetentionTests` mounts the real `BrowserSurface` (hidden tab with the chrome owned by the host, tile hidden by AppKit, window ordered out, hosting view kept out of its window) and asserts the web view is deallocated.
+- **`VoiceOrb` rests after 30 s of quiet listening** (`OrbRestClock`, internal). Listening in a silent room the ribbons redrew at 60 Hz for as long as voice mode lived (the largest part of the Air's 50% main thread while the person was away 31 minutes with the microphone live). After 30 s in which the voice's overall level never reached 0.04 the timeline stops and the orb keeps its last frame; a 4 Hz watcher reads the level feed and the orb draws again the moment the level rises or the phase changes. Speaking, thinking and a person talking never rest.
+
 ## 4.7.0 (unreleased)
 
 Additions only (new public API listed below; nothing removed or changed; `scripts/api-baseline.sh check` passes against 4.6.0). The new declarations are called from the app package, so they are public and this is a minor release. A released page comes back, and Reload works on it (0.0.50 field report, WOR-1082): switch to another app while a page is shown, come back, and the tile was an empty document with a Reload that did nothing; only closing and reopening the tab helped.
