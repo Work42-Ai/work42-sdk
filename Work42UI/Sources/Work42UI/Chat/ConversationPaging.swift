@@ -68,6 +68,36 @@ public nonisolated struct ConversationPaging: Equatable {
     public mutating func reset() {
         phase = .armed
     }
+
+    /// The reader is looking at the very top with older items held back (`ConversationFill`): a page is due whatever the phase says,
+    /// because no reader move can come to ask for it. Returns the generation of the page to load, or nil while one is on its way.
+    mutating func fill() -> Int? {
+        if case .inserting = phase { return nil }
+        generation += 1
+        phase = .inserting(generation: generation)
+        return generation
+    }
+}
+
+/// When the top of the window is on screen and older items are still held back, so the "Loading earlier…" row can never wait for
+/// a scroll (WOR-1082). A page loads on the reader's upward move into the top threshold, which needs a scrollable window moving
+/// the right way; a window of short rows does not fill the view, and a page that lands the reader inside the departure margin
+/// waits for a move down, so the row stayed with nothing coming. Seeing the row itself is the one state in which a page is
+/// always due.
+nonisolated enum ConversationFill {
+
+    /// How long the top must stay in view before the page loads: the first layouts of a mount, and a scroll passing through,
+    /// settle in less than this.
+    static let delay: Duration = .milliseconds(250)
+
+    /// Within this many points of the content's top edge counts as seeing the top.
+    static let topTolerance: CGFloat = 1
+
+    static func isDue(
+        hiddenOlder: Int, topOffset: CGFloat, viewportHeight: CGFloat, isLiveScrolling: Bool
+    ) -> Bool {
+        hiddenOlder > 0 && !isLiveScrolling && viewportHeight > 0 && topOffset.isFinite && -topOffset <= topTolerance
+    }
 }
 
 /// History the host keeps and the view asks for (WOR-642): a conversation whose older messages are not in `items` yet, such as the
