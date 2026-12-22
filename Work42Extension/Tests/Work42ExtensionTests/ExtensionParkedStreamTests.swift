@@ -8,6 +8,14 @@ import Testing
 import Work42PluginKit
 @_spi(Telemetry) @testable import Work42Extension
 
+/// Counts what a reader took off a stream.
+nonisolated final class StateCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func add() { lock.withLock { count += 1 } }
+    var total: Int { lock.withLock { count } }
+}
+
 extension ExtensionHostTests {
 
     /// Waits for `condition` itself, not for a fixed number of 25 ms turns (`Wire.settle` gives up after 1.5 s, which a loaded machine
@@ -44,6 +52,73 @@ extension ExtensionHostTests {
         #expect(wire.browser.live.tabs == 8 && wire.browser.live.events == 8, "served once shown: \(wire.browser.live)")
         #expect(server.parkedStreamCount == 0)
         for reader in readers { reader.cancel() }
+        await waitFor { wire.alive == (0, 0, 0, 0) }
+    }
+
+    /// What the plugin's tab strip depends on: parking holds the subscription, never the state. The first thing a subscription yields is
+    /// the widget's current tabs, and a reader that waited for its tile gets it the moment the tile mounts, with no navigation.
+    @Test("a reader parked until its tile mounts is handed the current state at once, with nothing else happening")
+    func parkedReaderGetsTheCurrentStateWhenShown() async {
+        let wire = Wire()
+        wire.browser.emitOnSubscribe = true
+        let server = wire.link.server
+        var shown = false
+        server.widgetIsShown = { _, _ in shown }
+        let proxy = wire.proxy
+        let states = StateCounter()
+        let reader = Task { for await _ in proxy.tabs { states.add() } }
+        await waitFor { server.parkedStreamCount == 1 }
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(states.total == 0, "nothing is served while the tile is not mounted")
+
+        shown = true
+        server.widgetShownChanged(widgetId: "w", sessionId: "s")
+        await waitFor { states.total >= 1 }
+        #expect(states.total >= 1, "the current state reaches the reader on mount: \(states.total)")
+        reader.cancel()
+        await waitFor { wire.alive == (0, 0, 0, 0) }
+    }
+
+    @Test("a tile that unmounts and mounts again releases the subscriptions that waited in between, each time")
+    func remountReleasesAgain() async {
+        let wire = Wire()
+        wire.browser.emitOnSubscribe = true
+        let server = wire.link.server
+        var shown = true
+        server.widgetIsShown = { _, _ in shown }
+        let proxy = wire.proxy
+
+        for round in 1...3 {
+            shown = false
+            let states = StateCounter()
+            let reader = Task { for await _ in proxy.tabs { states.add() } }
+            await waitFor { server.parkedStreamCount == 1 }
+            #expect(server.parkedStreamCount == 1, "round \(round): waiting while hidden")
+            // A notification while the widget is still not shown (an unmount) changes nothing.
+            server.widgetShownChanged(widgetId: "w", sessionId: "s")
+            #expect(server.parkedStreamCount == 1, "round \(round): still waiting")
+            shown = true
+            server.widgetShownChanged(widgetId: "w", sessionId: "s")
+            await waitFor { states.total >= 1 }
+            #expect(states.total >= 1, "round \(round): served on the mount")
+            reader.cancel()
+            await waitFor { wire.alive == (0, 0, 0, 0) }
+        }
+    }
+
+    @Test("a notification that arrives before any subscription is harmless, and the subscription after it is served at once")
+    func shownBeforeSubscribing() async {
+        let wire = Wire()
+        wire.browser.emitOnSubscribe = true
+        let server = wire.link.server
+        server.widgetIsShown = { _, _ in true }
+        server.widgetShownChanged(widgetId: "w", sessionId: "s")
+        let states = StateCounter()
+        let proxy = wire.proxy
+        let reader = Task { for await _ in proxy.tabs { states.add() } }
+        await waitFor { states.total >= 1 }
+        #expect(states.total >= 1 && server.parkedStreamCount == 0)
+        reader.cancel()
         await waitFor { wire.alive == (0, 0, 0, 0) }
     }
 
