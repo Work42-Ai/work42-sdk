@@ -14,6 +14,29 @@ import WebKit
 @testable import Work42PluginKit
 @testable import Work42UI
 
+private struct RetComposer: WidgetComposerService {
+    nonisolated func insert(text: String) async throws {}
+    nonisolated func attach(sourceLabel: String, excerpt: String, body: String) async throws {}
+    nonisolated func clearCommentableSelection() async throws {}
+}
+private struct RetShell: WidgetShellService {
+    nonisolated func run(command: String) async throws -> WidgetShellResult { WidgetShellResult(stdout: "", stderr: "", exitCode: 0) }
+}
+private struct RetIntents: WidgetIntentsService {
+    nonisolated func execute(id: String, params: [String: WidgetJSONValue]) async throws {}
+}
+private struct RetStorage: WidgetStorageService {
+    nonisolated func get(namespace: String, key: String) async throws -> WidgetJSONValue? { nil }
+    nonisolated func list(namespace: String) async throws -> [String: WidgetJSONValue] { [:] }
+    nonisolated func set(key: String, value: WidgetJSONValue) async throws {}
+    nonisolated func delete(key: String) async throws {}
+}
+private struct RetPill: WidgetPillService {
+    nonisolated func present(widgetId: String, sessionId: String) async throws {}
+    nonisolated func dismiss(widgetId: String) async throws {}
+    nonisolated func isPresented(widgetId: String) async throws -> Bool { false }
+}
+
 @Suite("A released page's WKWebView is deallocated, whatever hides it", .serialized)
 @MainActor
 struct BrowserSurfaceRetentionTests {
@@ -53,8 +76,15 @@ struct BrowserSurfaceRetentionTests {
         return url
     }
 
-    private func mount(key: String, url: URL, tab: Tab) -> NSHostingView<Row> {
-        let surface = BrowserSurface(spec: BrowserSurfaceSpec(url: url, dataStoreKey: "w42-surface-retention", title: "Board"), cacheKey: key)
+    private func mount(key: String, url: URL, tab: Tab, withServices: Bool = false) -> NSHostingView<Row> {
+        // The plugin host-browser path (`ExtensionBrowserWidgetView`) passes the session's services explicitly, which turns on the
+        // highlight-to-comment layer (it holds the live view in its own modifier).
+        let services = withServices
+            ? SessionServices(composer: RetComposer(), shell: RetShell(), intents: RetIntents(), storage: RetStorage(), pill: RetPill(),
+                              sessionId: Self.scope)
+            : nil
+        let surface = BrowserSurface(
+            spec: BrowserSurfaceSpec(url: url, dataStoreKey: "w42-surface-retention", title: "Board"), cacheKey: key, services: services)
         let host = NSHostingView(rootView: Row(tab: tab, surface: surface))
         host.frame = window.contentView!.bounds
         window.contentView!.addSubview(host)
@@ -136,12 +166,13 @@ struct BrowserSurfaceRetentionTests {
     /// window ordered out) is built again by its surface's body once the page is gone, as for a tile that is shown: its first load is
     /// held for a window, so that page holds no process, and what this test is about is the first page's WKWebView.
     private func scenario(
-        _ name: String, timeout: TimeInterval = 15, staysForgotten: Bool = true, hide: (Tab, NSHostingView<Row>) -> Void
+        _ name: String, timeout: TimeInterval = 15, staysForgotten: Bool = true, withServices: Bool = false,
+        hide: (Tab, NSHostingView<Row>) -> Void
     ) async throws {
         try await withAppWiring {
             let key = "retention-\(name)-\(UUID().uuidString)"
             let tab = Tab()
-            let host = mount(key: key, url: try page("\(name).html"), tab: tab)
+            let host = mount(key: key, url: try page("\(name).html"), tab: tab, withServices: withServices)
             defer { host.removeFromSuperview(); teardown(key); window.orderFrontRegardless(); CachedWebViewContainer.treatsWindowsAsShown = true }
             #expect(await wait(timeout: 30) { liveView(key)?.status == .loaded })
             let web = WeakWeb(live: liveView(key))
@@ -157,6 +188,14 @@ struct BrowserSurfaceRetentionTests {
     @Test("a hidden tab with the chrome owned by the host (the app's setup)")
     func hiddenTabHostOwnedChrome() async throws {
         try await scenario("hidden-tab") { tab, _ in tab.isFront = false }
+    }
+
+    @Test("the plugin host-browser path (services passed, comment layer on): hidden tab, and a hosting view kept out of its window")
+    func hostBrowserWithServices() async throws {
+        try await scenario("host-browser-hidden", withServices: true) { tab, _ in tab.isFront = false }
+        var kept: NSHostingView<Row>?
+        try await scenario("host-browser-detached", withServices: true) { _, host in kept = host; host.removeFromSuperview() }
+        _ = kept
     }
 
     // A page in a hidden view answers the reaper's questions (media, unsaved input) slowly or not at all, so these two wait for the
