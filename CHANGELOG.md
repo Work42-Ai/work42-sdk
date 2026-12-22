@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.7.1 (unreleased)
+
+No public API change (`scripts/api-baseline.sh check` passes against 4.7.0 and against the frozen 4.7.1 baseline). A fix inside `Work42UI`'s conversation view (WOR-1082).
+
+- **"Loading earlier…" no longer gets stuck in a conversation.** A page of older messages is now loaded whenever the top of the list is on screen and older items are held back, not only on an upward scroll, so a short page (one that does not fill the view) no longer leaves "Loading earlier…" on screen with nothing left to trigger the next page. The indicator is the Loader42 mark and is in the view tree only while a page is on its way. `ConversationLoadingEarlierTests` covers short pages and page-after-page loading.
+- **Version: 4.7.1** (no public declaration added, changed or removed: patch bump, RELEASING.md). `Work42SDKCompatibility.version` is set; `Fixtures/compat/4.7.1` is frozen from the app built on this SDK, and the app's root `SDK_VERSION` follows in the app's release PR. The change is in the host's conversation view, so no plugin needs a rebuild for it.
+
 ## 4.7.0 (unreleased)
 
 Additions only (new public API listed below; nothing removed or changed; `scripts/api-baseline.sh check` passes against 4.6.0 and against the frozen 4.7.0 baseline). One public stored property became computed (`WebSectionLiveView.webView`, below), which the API digester accepts. The new declarations are called from the app package, so they are public and this is a minor release. A released page comes back, and Reload works on it (0.0.50 field report, WOR-1082): switch to another app while a page is shown, come back, and the tile was an empty document with a Reload that did nothing; only closing and reopening the tab helped. Released pages are also really freed, and a silent orb stops drawing (WOR-1082, 0.0.50 field data).
