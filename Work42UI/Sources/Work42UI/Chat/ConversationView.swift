@@ -903,6 +903,68 @@ private final class ConversationScroller {
 }
 #endif
 
+/// Whether the older page the "Loading earlier…" row stands for is on its way: a page being placed, or one due because the top is in
+/// view. The row animates its mark only while this holds and draws nothing otherwise (WOR-1082). A page's flag also clears itself
+/// once a hold could have run its longest, so a finish that never reports cannot leave the mark going.
+@MainActor @Observable
+private final class ConversationEarlierState {
+    private(set) var fillPending = false
+    private(set) var pageGeneration: Int?
+    var isLoading: Bool { fillPending || pageGeneration != nil }
+    @ObservationIgnored private var guardTask: Task<Void, Never>?
+
+    func setFillPending(_ pending: Bool) {
+        if fillPending != pending { fillPending = pending }
+    }
+
+    func beginPage(_ generation: Int) {
+        pageGeneration = generation
+        guardTask?.cancel()
+        guardTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(ConversationHold.maxDuration + 1))
+            guard !Task.isCancelled, let self, self.pageGeneration == generation else { return }
+            self.pageGeneration = nil
+        }
+    }
+
+    func endPage(_ generation: Int) {
+        guard pageGeneration == generation else { return }
+        pageGeneration = nil
+        guardTask?.cancel()
+        guardTask = nil
+    }
+
+    func reset() {
+        fillPending = false
+        pageGeneration = nil
+        guardTask?.cancel()
+        guardTask = nil
+    }
+}
+
+/// The row above the oldest rendered item while older ones are held back. It keeps its height whatever it shows, so a page that
+/// starts or ends moves nothing; the 42 mark runs only while a page is on its way and is not in the tree otherwise.
+private struct ConversationEarlierRow: View {
+    let state: ConversationEarlierState
+
+    var body: some View {
+        let loading = state.isLoading
+        HStack(spacing: 6) {
+            ZStack {
+                if loading { Loader42(style: .brand) }
+            }
+            .frame(width: Loader42.minimumSize, height: Loader42.minimumSize)
+            Text("Loading earlier\u{2026}")
+                .font(.system(size: DT.f11))
+                .foregroundStyle(.tertiary)
+        }
+        .opacity(loading ? 1 : 0)
+        .accessibilityHidden(!loading)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+}
+
 /// Latest probe readings, kept off `@State` so a scroll does not re-evaluate the body each frame.
 @MainActor
 private final class ConversationScrollMetrics {
@@ -922,6 +984,10 @@ private final class ConversationScrollMetrics {
     var loadMore: ConversationLoadMore?
     /// Until when our own animated scroll to a new turn runs: the pinned follow does not scroll to the bottom before then.
     var programmaticScrollUntil = Date.distantPast
+    /// The wait before a page is loaded because the top is in view (`ConversationFill`); nil when none is due.
+    var fillTask: Task<Void, Never>?
+    /// Whether the "Loading earlier…" row is loading right now: what the row draws, kept off `@State` so only the row re-evaluates.
+    let earlier = ConversationEarlierState()
 
     struct RemoteRequest {
         var generation: Int
@@ -1118,19 +1184,54 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
     /// A page may load: hold the reader's place (captured now, before the window grows), then grow the window. With no
     /// scroll view to hold the place in, the paging state treats the page as finished.
     private func loadOlderPage(generation: Int) {
+        metrics.earlier.beginPage(generation)
         let started = scroller.begin(generation: generation) { done, outcome in
             metrics.paging.pageDone(
                 generation: done, offsetFromTop: max(0, -metrics.topOffset), viewportHeight: viewportHeight,
                 placed: outcome.hasPrefix("settled"))
+            metrics.earlier.endPage(done)
+            // The page may have left the top in view, or the window still short of the view: the next one is due.
+            scheduleFill()
         }
         if !started {
             metrics.paging.pageDone(
                 generation: generation, offsetFromTop: max(0, -metrics.topOffset), viewportHeight: viewportHeight, placed: false)
+            metrics.earlier.endPage(generation)
         }
         var tx = Transaction()
         tx.disablesAnimations = true
         withTransaction(tx) {
             renderCount = ConversationLayout.grownRenderCount(current: renderCount, pageSize: pageSize)
+        }
+    }
+
+    /// The top of the window is in view while older items are held back: load a page, whatever the reader does or cannot do (WOR-1082).
+    /// Evaluated on every layout, gesture end and page end; the page waits `ConversationFill.delay` and is checked again, so a
+    /// mount that is still settling, or a scroll passing through the top, loads nothing.
+    private func scheduleFill() {
+        let due = ConversationFill.isDue(
+            hiddenOlder: ConversationLayout.renderedStart(itemCount: shownCount, renderCount: renderCount),
+            topOffset: metrics.topOffset, viewportHeight: viewportHeight, isLiveScrolling: isLiveScrolling)
+        guard due else {
+            metrics.fillTask?.cancel()
+            metrics.fillTask = nil
+            metrics.earlier.setFillPending(false)
+            return
+        }
+        // One wait at a time: a layout while the top stays in view does not restart it.
+        guard metrics.fillTask == nil else { return }
+        metrics.earlier.setFillPending(true)
+        metrics.fillTask = Task { @MainActor in
+            try? await Task.sleep(for: ConversationFill.delay)
+            guard !Task.isCancelled else { return }
+            metrics.fillTask = nil
+            metrics.earlier.setFillPending(false)
+            let hidden = ConversationLayout.renderedStart(itemCount: shownCount, renderCount: renderCount)
+            guard ConversationFill.isDue(
+                hiddenOlder: hidden, topOffset: metrics.topOffset, viewportHeight: viewportHeight, isLiveScrolling: isLiveScrolling),
+                let generation = metrics.paging.fill() else { return }
+            ConversationDiagnostics.note("fill page #\(generation): top in view with \(hidden) older held back")
+            loadOlderPage(generation: generation)
         }
     }
 
@@ -1262,14 +1363,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                             }
                         )
                     if hiddenOlder > 0 {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text("Loading earlier\u{2026}")
-                                .font(.system(size: DT.f11))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        ConversationEarlierRow(state: metrics.earlier)
                     }
                     // History the host keeps: its loader while a page is on its way, and why the last request failed.
                     if let loadMore, hiddenOlder == 0 {
@@ -1337,6 +1431,8 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                             // A re-pin during the gesture left its trim for later.
                             if isPinnedToBottom { scheduleTrim() }
                         }
+                        // A gesture that ended with the top in view asks for no move to load: the page is due now.
+                        scheduleFill()
                     }
                 )
                 // The row width every bubble may use, measured once here (the content padding is 18 a
@@ -1377,6 +1473,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                 guard top.isFinite else { return }
                 let previous = metrics.topOffset
                 metrics.topOffset = top
+                scheduleFill()
                 guard isLiveScrolling, !isPinnedToBottom else { return }
                 let direction: ConversationPaging.Direction =
                     !previous.isFinite || top == previous ? .none : (top > previous ? .up : .down)
@@ -1428,10 +1525,16 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
             .onChange(of: loadMore?.isLoading ?? false) { _, _ in remotePageArrived() }
             // Appended lines are not a page load. A page's hold was begun before the window grew (`loadOlderPage`).
             .onChange(of: renderCount) { oldCount, newCount in
+                scheduleFill()
                 guard newCount > oldCount, metrics.appendGrowthTarget == newCount else { return }
                 metrics.appendGrowthTarget = nil
             }
+            .onChange(of: viewportHeight) { _, _ in scheduleFill() }
+            .onChange(of: items.count) { _, _ in scheduleFill() }
             .onChange(of: resetKey) { _, _ in
+                metrics.fillTask?.cancel()
+                metrics.fillTask = nil
+                metrics.earlier.reset()
                 metrics.remote = nil
                 isPinnedToBottom = true
                 heldCount = nil
@@ -1441,6 +1544,8 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
                 seenCount = items.count
                 metrics.paging.reset()
                 scrollToNewestTurn(proxy, hasLatestTurn: hasLatestTurn, animated: false)
+                // A layout that leaves the top where it was reports nothing: the new conversation's first page may be due.
+                scheduleFill()
             }
             // ONE scroll intent per update (WOR-1001). A send moves the new turn to the top with one animated scroll; a finished
             // turn (the trigger alone) returns to the bottom. A typed send bumps both in the same update: the turn wins, and the
@@ -1485,6 +1590,7 @@ public struct ConversationView<Item: Identifiable, Row: View, Footer: View>: Vie
             .onAppear {
                 lastItemCount = shownCount
                 seenCount = items.count
+                scheduleFill()
             }
             .overlay(alignment: .bottom) {
                 ZStack {
