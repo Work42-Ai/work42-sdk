@@ -1,11 +1,16 @@
 # Changelog
 
-## 4.7.1 (unreleased)
+## 4.7.2 (unreleased)
 
-No public API change (`scripts/api-baseline.sh check` passes against 4.7.0 and against the frozen 4.7.1 baseline). A fix inside `Work42UI`'s conversation view (WOR-1082), and the artifact kit stylesheet and live theme push (below).
+No public API change (`scripts/api-baseline.sh check` passes against 4.7.1 and against the frozen 4.7.2 baseline). The artifact kit stylesheet and the live theme push, inside `Work42UI` (work42-sdk#118).
 
 - **One shared kit stylesheet.** `kit/w42-kit-full.css` is now the stylesheet of every artifact page, so it covers the kit's whole vocabulary: `kit/w42-safelist.css` lists, with Tailwind's `@source inline`, the spacing, sizing, type, layout, border, effect and transform scales, the semantic colours on every colour property with opacity steps, and the variants artifacts use (146 KB to about 870 KB, served from loopback). `scripts/build-kit.sh` also writes `kit/w42-kit-classes.txt`, every class the sheet defines, which the host's `artifact_set` checks classes against (a class outside it is refused, so the agent writes an inline `style`). Rebuild with the Tailwind 4.3.3 CLI after changing the safelist, the theme or the recipes. `CanvasTemplate.kitHead` and `composeKit` keep their `hasKitCSS` parameter (the host passes `false`: there is no per-artifact `kit.css` any more).
 - **A theme change no longer leaves an open artifact in the wrong mode.** `.work42ThemeDidChange` is posted before the app's appearance settles, so the live push, which resolved "the current appearance" and wrote it as inline custom properties on `<html>`, could pin the page to the previous mode until the widget was reopened. A kit page now takes both palettes (`window.__w42.theme.applyModes(light, dark)`, written as rules in `<style id="w42-live-theme">` after the baked tokens), so its own `.dark` class picks one; nothing is left on `<html style>`; the push is idempotent in the page, so the host keeps no state that can go stale across a reload; a light/dark flip re-renders mermaid from the page's own listener. A pre-kit page still gets the flat `apply(tokens)`; a page with neither is reloaded. `CanvasTheme.currentColorTokens()` is unchanged.
+- **Version: 4.7.2** (no public declaration added, changed or removed: patch bump, RELEASING.md). `Work42SDKCompatibility.version` is set; `Fixtures/compat/4.7.2` is frozen from the app built on this SDK, and the app's root `SDK_VERSION` follows in the app's release PR. Both changes are in the host (the artifact page and its theme push), so no plugin needs a rebuild for them.
+
+## 4.7.1 (unreleased)
+
+No public API change (`scripts/api-baseline.sh check` passes against 4.7.0 and against the frozen 4.7.1 baseline). A fix inside `Work42UI`'s conversation view (WOR-1082).
 
 - **"Loading earlier…" no longer gets stuck in a conversation.** A page of older messages is now loaded whenever the top of the list is on screen and older items are held back, not only on an upward scroll, so a short page (one that does not fill the view) no longer leaves "Loading earlier…" on screen with nothing left to trigger the next page. The indicator is the Loader42 mark and is in the view tree only while a page is on its way. `ConversationLoadingEarlierTests` covers short pages and page-after-page loading.
 - **Version: 4.7.1** (no public declaration added, changed or removed: patch bump, RELEASING.md). `Work42SDKCompatibility.version` is set; `Fixtures/compat/4.7.1` is frozen from the app built on this SDK, and the app's root `SDK_VERSION` follows in the app's release PR. The change is in the host's conversation view, so no plugin needs a rebuild for it.
