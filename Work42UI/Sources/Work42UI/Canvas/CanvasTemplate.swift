@@ -1566,38 +1566,71 @@ public enum CanvasTemplate {
     ///    keys the dark token values on `.dark`, and the kit's Tailwind `dark:`
     ///    variant is `(&:where(.dark, .dark *))`. Other classes on `<html>` (a
     ///    full-document artifact may set its own) are left alone.
-    /// 2. Defines `window.__w42.theme.apply(tokens)`, the live re-theme entry point
-    ///    `ThemeReactiveLayer` calls on an accent/theme change: it writes the pushed
-    ///    `--w42-*` values onto `:root` and re-runs mermaid if present. (Same contract
-    ///    the legacy `w42-components.js` provided; kit pages do not load that file.)
+    /// 2. Defines the live re-theme entry points `ThemeReactiveLayer` calls on a
+    ///    theme change. `window.__w42.theme.applyModes(light, dark)` writes BOTH
+    ///    palettes as rules in one `<style id="w42-live-theme">` (`:root` for light,
+    ///    `.dark` for dark, after the baked tokens so they win), so the page's own
+    ///    `.dark` class picks the right one whichever appearance the app is in when
+    ///    the push arrives, and nothing is left behind on `<html style>`. It is
+    ///    idempotent: the same palettes change nothing. `apply(tokens)` keeps the older
+    ///    flat contract (inline custom properties on `:root`), which the legacy
+    ///    `w42-components.js` also provided. Both re-run mermaid if present, and so
+    ///    does a light/dark flip (a mermaid diagram bakes its colours in).
     public nonisolated static let appearanceScript = """
     <script>
     (function () {
       var root = document.documentElement;
       var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
       function sync() { root.classList.toggle("dark", !!(mq && mq.matches)); }
+      function rerenderMermaid() {
+        try {
+          if (window.__w42.mermaid && typeof window.__w42.mermaid.rerender === "function") {
+            window.__w42.mermaid.rerender();
+          }
+        } catch (e) {}
+      }
+      function tokenRules(selector, tokens) {
+        var out = selector + "{";
+        for (var k in tokens) {
+          if (!Object.prototype.hasOwnProperty.call(tokens, k)) { continue; }
+          var name = (k.indexOf("--") === 0) ? k : ("--w42-" + k);
+          out += name + ":" + String(tokens[k]).replace(/[;{}]/g, "") + ";";
+        }
+        return out + "}";
+      }
       sync();
       if (mq) {
-        if (mq.addEventListener) { mq.addEventListener("change", sync); }
-        else if (mq.addListener) { mq.addListener(sync); }
+        var onChange = function () { sync(); rerenderMermaid(); };
+        if (mq.addEventListener) { mq.addEventListener("change", onChange); }
+        else if (mq.addListener) { mq.addListener(onChange); }
       }
       window.__w42 = window.__w42 || {};
-      window.__w42.theme = window.__w42.theme || {
-        apply: function (tokens) {
-          if (!tokens) { return; }
-          try {
-            for (var k in tokens) {
-              if (!Object.prototype.hasOwnProperty.call(tokens, k)) { continue; }
-              var name = (k.indexOf("--") === 0) ? k : ("--w42-" + k);
-              root.style.setProperty(name, String(tokens[k]));
-            }
-          } catch (e) { if (window.console && console.error) { console.error("w42 theme.apply:", e); } }
-          try {
-            if (window.__w42.mermaid && typeof window.__w42.mermaid.rerender === "function") {
-              window.__w42.mermaid.rerender();
-            }
-          } catch (e2) {}
-        }
+      window.__w42.theme = window.__w42.theme || {};
+      window.__w42.theme.applyModes = window.__w42.theme.applyModes || function (light, dark) {
+        if (!light || !dark) { return; }
+        try {
+          var css = tokenRules(":root", light) + tokenRules(".dark", dark);
+          var el = document.getElementById("w42-live-theme");
+          if (!el) {
+            el = document.createElement("style");
+            el.id = "w42-live-theme";
+            (document.head || root).appendChild(el);
+          }
+          if (el.textContent === css) { return; }
+          el.textContent = css;
+        } catch (e) { if (window.console && console.error) { console.error("w42 theme.applyModes:", e); } }
+        rerenderMermaid();
+      };
+      window.__w42.theme.apply = window.__w42.theme.apply || function (tokens) {
+        if (!tokens) { return; }
+        try {
+          for (var k in tokens) {
+            if (!Object.prototype.hasOwnProperty.call(tokens, k)) { continue; }
+            var name = (k.indexOf("--") === 0) ? k : ("--w42-" + k);
+            root.style.setProperty(name, String(tokens[k]));
+          }
+        } catch (e) { if (window.console && console.error) { console.error("w42 theme.apply:", e); } }
+        rerenderMermaid();
       };
     })();
     </script>

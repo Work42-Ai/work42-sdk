@@ -200,28 +200,37 @@ public enum CanvasTheme {
         return result
     }
 
+    /// The color tokens for BOTH appearances, each `name → "#rrggbb"` (or `"#rrggbbaa"` for
+    /// translucent tokens), resolved under explicit light and dark appearances, so the result
+    /// does not depend on which appearance the app happens to be in at the moment (a theme-change
+    /// notification is posted before `NSApp.appearance` settles). Pushed into an open artifact via
+    /// `window.__w42.theme.applyModes(light, dark)`, which writes both palettes as stylesheet rules
+    /// so the page's own `.dark` class picks the right one. Internal on purpose: its only caller is
+    /// `LiveThemeReactive` in this module, and an added public declaration would be an SDK minor release.
+    @MainActor
+    static func colorTokensByAppearance() -> (light: [String: String], dark: [String: String]) {
+        var light: [String: String] = [:]
+        var dark: [String: String] = [:]
+        for token in resolvedColorTokens(light: PlatformAppearance.light, dark: PlatformAppearance.dark) {
+            light[token.name] = token.light
+            dark[token.name] = token.dark
+        }
+        // The shared syntax palette too, so a code block in an open artifact recolours live on a
+        // theme change exactly like the editor — not just on reload / OS light-dark flip.
+        for entry in EditorSyntaxPalette.resolvedHex(dark: false) { light[entry.name] = entry.hex }
+        for entry in EditorSyntaxPalette.resolvedHex(dark: true) { dark[entry.name] = entry.hex }
+        return (light, dark)
+    }
+
     /// The color tokens resolved under the CURRENTLY-active app appearance,
-    /// as `name → "#rrggbb"` (or `"#rrggbbaa"` for translucent tokens). Pushed
-    /// into an open artifact via `window.__w42.theme.apply(...)` on a theme
-    /// change so the `--w42-*` vars re-resolve LIVE, with no reload (AC-C5).
+    /// as `name → "#rrggbb"` (or `"#rrggbbaa"` for translucent tokens). The flat payload for
+    /// `window.__w42.theme.apply(...)` of a page that has no `applyModes` (a pre-kit artifact).
     /// Only colors change with the theme — spacing / radii / fonts are
     /// appearance-independent.
     @MainActor
     public static func currentColorTokens() -> [String: String] {
-        let isDark = PlatformAppearance.current.isDarkAppearance
-        let light = PlatformAppearance.light
-        let dark = PlatformAppearance.dark
-        var out: [String: String] = [:]
-        for token in resolvedColorTokens(light: light, dark: dark) {
-            out[token.name] = isDark ? token.dark : token.light
-        }
-        // Push the shared syntax palette too, so a code block in an open artifact
-        // recolours live on a theme change exactly like the editor — not just on
-        // reload / OS light-dark flip.
-        for entry in EditorSyntaxPalette.resolvedHex(dark: isDark) {
-            out[entry.name] = entry.hex
-        }
-        return out
+        let both = colorTokensByAppearance()
+        return PlatformAppearance.current.isDarkAppearance ? both.dark : both.light
     }
 
     /// The `--w42-*` declarations shared by both stylesheets: `root` is the body of

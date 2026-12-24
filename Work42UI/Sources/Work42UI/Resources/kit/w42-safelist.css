@@ -1,0 +1,110 @@
+/* ============================================================
+   Work42 kit coverage list.
+
+   w42-kit-full.css is the ONE stylesheet every artifact page links. `artifact_set` refuses a class this
+   sheet does not define (the agent uses inline `style` instead), so this file decides what an artifact
+   may use. `@source inline()` tells Tailwind to emit these utilities whether or not any file uses them.
+   Rebuild with scripts/build-kit.sh; it also writes w42-kit-classes.txt (every class the sheet defines).
+
+   What is NOT here on purpose: arbitrary values (`w-[37px]`, `tracking-[.08em]`) and palette colours
+   (`bg-blue-500`). Arbitrary values cannot be enumerated; palette colours are a lint warning.
+   ============================================================ */
+
+/* ---- Spacing scale: padding, margin, gap, space, inset, size (+ negatives for margin, space, inset) ---- */
+@source inline("{p,px,py,pt,pr,pb,pl,ps,pe,m,mx,my,mt,mr,mb,ml,ms,me,gap,gap-x,gap-y,space-x,space-y,inset,inset-x,inset-y,top,right,bottom,left,start,end,w,h,size,min-w,min-h,max-w,max-h,basis}-{0,px,0.5,1,1.5,2,2.5,3,3.5,4,5,6,7,8,9,10,11,12,14,16,20,24,28,32,36,40,44,48,52,56,60,64,72,80,96}");
+@source inline("-{m,mx,my,mt,mr,mb,ml,ms,me,space-x,space-y,inset,inset-x,inset-y,top,right,bottom,left,start,end}-{px,0.5,1,1.5,2,2.5,3,3.5,4,5,6,7,8,10,12,16,20,24}");
+@source inline("{m,mx,my,mt,mr,mb,ml,ms,me}-auto {inset,inset-x,inset-y,top,right,bottom,left,start,end,w,h,size,min-w,min-h,max-w,max-h,basis}-{auto,full,1/2,1/3,2/3,1/4,2/4,3/4,1/5,2/5,3/5,4/5,1/6,5/6,1/12,5/12,7/12,11/12}");
+@source inline("{w,h,size,min-w,min-h,max-w,max-h}-{screen,min,max,fit,dvh,dvw,svh,svw,lvh,lvw,lh}");
+@source inline("{w,min-w,max-w}-{xs,sm,md,lg,xl,2xs,3xs,2xl,3xl,4xl,5xl,6xl,7xl,none,prose}");
+@source inline("max-w-screen-{sm,md,lg,xl,2xl} min-h-0 min-w-0 h-px w-px");
+@source inline("space-{x,y}-reverse");
+
+/* ---- Typography ---- */
+@source inline("text-{2xs,xs,sm,md,base,lg,xl,2xl,3xl,4xl,5xl,6xl}");
+@source inline("font-{thin,extralight,light,normal,medium,semibold,bold,extrabold,black,sans,mono}");
+@source inline("{italic,not-italic,uppercase,lowercase,capitalize,normal-case,underline,overline,line-through,no-underline,truncate,text-ellipsis,text-clip,antialiased,subpixel-antialiased}");
+@source inline("text-{left,center,right,justify,start,end,wrap,nowrap,balance,pretty}");
+@source inline("leading-{none,tight,snug,normal,relaxed,loose,3,4,5,6,7,8,9,10}");
+@source inline("tracking-{tighter,tight,normal,wide,wider,widest}");
+@source inline("whitespace-{normal,nowrap,pre,pre-line,pre-wrap,break-spaces}");
+@source inline("break-{normal,words,all,keep}");
+@source inline("line-clamp-{1,2,3,4,5,6,none}");
+@source inline("underline-offset-{auto,0,1,2,4,8}");
+@source inline("decoration-{auto,from-font,0,1,2,4,8,solid,double,dotted,dashed,wavy}");
+@source inline("{normal-nums,ordinal,slashed-zero,lining-nums,oldstyle-nums,proportional-nums,tabular-nums,diagonal-fractions,stacked-fractions}");
+@source inline("align-{baseline,top,middle,bottom,text-top,text-bottom,sub,super}");
+@source inline("list-{none,disc,decimal,inside,outside}");
+@source inline("indent-{0,px,1,2,3,4,6,8}");
+
+/* ---- Layout ---- */
+@source inline("{block,inline-block,inline,flex,inline-flex,grid,inline-grid,hidden,contents,flow-root,table,table-row,table-cell,list-item}");
+@source inline("flex-{row,col,row-reverse,col-reverse,wrap,nowrap,wrap-reverse,1,auto,initial,none}");
+@source inline("{grow,grow-0,shrink,shrink-0}");
+@source inline("items-{start,center,end,baseline,stretch}");
+@source inline("justify-{start,center,end,between,around,evenly,stretch,normal}");
+@source inline("justify-items-{start,center,end,stretch}");
+@source inline("content-{start,center,end,between,around,evenly,stretch,normal}");
+@source inline("self-{auto,start,center,end,stretch,baseline}");
+@source inline("place-{content,items,self}-{start,center,end,stretch,between}");
+@source inline("order-{first,last,none,1,2,3,4,5,6,7,8,9,10,11,12}");
+@source inline("grid-cols-{1,2,3,4,5,6,7,8,9,10,11,12,none,subgrid} grid-rows-{1,2,3,4,5,6,none,subgrid}");
+@source inline("col-{auto,span-1,span-2,span-3,span-4,span-5,span-6,span-7,span-8,span-9,span-10,span-11,span-12,span-full,start-1,start-2,start-3,start-4,start-5,start-6,start-7,end-1,end-2,end-3,end-4,end-5,end-6,end-7}");
+@source inline("row-{auto,span-1,span-2,span-3,span-4,span-5,span-6,span-full,start-1,start-2,start-3,end-1,end-2,end-3,end-4}");
+@source inline("grid-flow-{row,col,dense,row-dense,col-dense} auto-cols-{auto,min,max,fr} auto-rows-{auto,min,max,fr}");
+@source inline("columns-{1,2,3,4,5,6,auto,xs,sm,md,lg,xl,2xl,3xl}");
+@source inline("{static,fixed,absolute,relative,sticky}");
+@source inline("z-{0,10,20,30,40,50,auto}");
+@source inline("overflow-{auto,hidden,visible,scroll,clip} overflow-{x,y}-{auto,hidden,visible,scroll,clip}");
+@source inline("object-{contain,cover,fill,none,scale-down,center,top,bottom,left,right}");
+@source inline("aspect-{auto,square,video}");
+@source inline("{float-left,float-right,float-none,clear-both,clear-left,clear-right,box-border,box-content,isolate,sr-only,not-sr-only,visible,invisible,collapse}");
+@source inline("pointer-events-{none,auto} select-{none,text,all,auto} resize{,-none,-x,-y} appearance-none touch-{auto,none,manipulation}");
+@source inline("cursor-{auto,default,pointer,wait,text,move,help,not-allowed,grab,grabbing}");
+@source inline("scroll-{auto,smooth} snap-{none,x,y,both,start,center,end,mandatory,proximity}");
+
+/* ---- Borders, rings, radii, dividers ---- */
+@source inline("border{,-0,-2,-4,-8} border-{x,y,t,r,b,l,s,e}{,-0,-2,-4,-8}");
+@source inline("border-{solid,dashed,dotted,double,none,hidden} divide-{solid,dashed,dotted,double,none}");
+@source inline("rounded{,-none,-xs,-sm,-md,-lg,-xl,-2xl,-3xl,-4xl,-full,-card,-panel,-input,-control,-window}");
+@source inline("rounded-{t,r,b,l,tl,tr,br,bl,s,e,ss,se,ee,es}{,-none,-sm,-md,-lg,-xl,-2xl,-full,-card,-panel,-input,-control}");
+@source inline("divide-{x,y}{,-0,-2,-4,-8,-reverse}");
+@source inline("ring{,-0,-1,-2,-4,-8,-inset} ring-offset-{0,1,2,4,8}");
+@source inline("outline{,-0,-1,-2,-4,-8,-none,-dashed,-dotted,-double} outline-offset-{0,1,2,4,8}");
+
+/* ---- Effects, transforms, transitions ---- */
+@source inline("shadow{,-none,-xs,-sm,-md,-lg,-xl,-2xl,-inner,-card,-lift,-pop,-window}");
+@source inline("opacity-{0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100}");
+@source inline("{blur,backdrop-blur}{,-none,-xs,-sm,-md,-lg,-xl,-2xl,-3xl}");
+@source inline("{grayscale,invert,sepia,backdrop-grayscale,backdrop-invert} brightness-{50,75,90,95,100,105,110,125,150} contrast-{50,75,100,125,150} saturate-{0,50,100,150,200}");
+@source inline("transition{,-none,-all,-colors,-opacity,-shadow,-transform} duration-{75,100,150,200,300,500,700,1000} delay-{0,75,100,150,200,300,500,700,1000} ease-{linear,in,out,in-out}");
+@source inline("animate-{spin,ping,pulse,bounce,none}");
+@source inline("rotate-{0,1,2,3,6,12,45,90,180} -rotate-{1,2,3,6,12,45,90,180} scale-{0,50,75,90,95,100,105,110,125,150} origin-{center,top,top-right,right,bottom-right,bottom,bottom-left,left,top-left}");
+@source inline("{translate-x,translate-y}-{0,px,0.5,1,2,3,4,6,8,1/2,full} -{translate-x,translate-y}-{px,0.5,1,2,3,4,6,8,1/2,full}");
+@source inline("mix-blend-{normal,multiply,screen,overlay,darken,lighten}");
+@source inline("bg-{linear,gradient}-to-{t,tr,r,br,b,bl,l,tl} bg-{clip-text,clip-border,clip-padding,cover,contain,center,top,bottom,left,right,no-repeat,repeat,fixed,local,scroll}");
+@source inline("{fill,stroke}-{current,none,transparent} stroke-{0,1,2}");
+@source inline("table-{auto,fixed} border-{collapse,separate} caption-{top,bottom}");
+@source inline("will-change-{auto,scroll,contents,transform}");
+
+/* ---- Colour: the kit's semantic names, with every property that takes a colour ---- */
+@source inline("{bg,text,border,border-x,border-y,border-t,border-r,border-b,border-l,ring,outline,fill,stroke,from,via,to,divide,decoration}-{label,label-secondary,label-tertiary,accent,accent-ink,on-accent,success,success-ink,danger,danger-ink,warning,warning-ink,caution,info,backdrop,elevated,separator,chip,field,selected,card,transparent,current}");
+/* ... with opacity steps (`bg-accent/10`): the properties agents tint */
+@source inline("{bg,text,border,ring,from,via,to}-{label,label-secondary,label-tertiary,accent,accent-ink,on-accent,success,success-ink,danger,danger-ink,warning,warning-ink,caution,info,backdrop,elevated,separator,chip,field,selected,card}/{5,10,15,20,30,40,50,60,80}");
+@source inline("{divide,outline,fill,stroke}-{label,label-secondary,label-tertiary,accent,success,danger,warning,caution,info,separator}/{10,20,30,50}");
+@source inline("{from,via,to}-{0%,10%,20%,25%,30%,40%,50%,60%,70%,75%,80%,90%,100%}");
+
+/* ---- Variants, on the sets agents actually write ---- */
+@source inline("{hover,focus,focus-visible,active,group-hover,group-focus}:{underline,no-underline,opacity-70,opacity-80,opacity-90,opacity-100,shadow-lift,shadow-card,shadow-pop,-translate-y-0.5,scale-105,cursor-pointer,outline-none}");
+@source inline("{hover,focus,group-hover}:{bg,text,border}-{label,label-secondary,label-tertiary,accent,accent-ink,success,danger,warning,info,elevated,chip,separator,card}{,/10}");
+@source inline("{first,last,odd,even,only}:{ml-0,mr-0,mt-0,mb-0,pl-0,pr-0,pt-0,pb-0,border-0,border-t-0,border-b-0,border-l-0,border-r-0,bg-transparent,hidden,rounded-t-card,rounded-b-card}");
+@source inline("{odd,even}:bg-{elevated,chip,separator,card}{,/10}");
+@source inline("{sm,md,lg,xl}:{block,inline-block,flex,inline-flex,grid,hidden,flex-row,flex-col,flex-wrap,items-start,items-center,items-end,justify-start,justify-center,justify-between,justify-end,text-left,text-center,text-right,w-auto,w-full,w-1/2,w-1/3,w-2/3,w-1/4,w-3/4,max-w-sm,max-w-md,max-w-lg,max-w-xl,max-w-2xl,max-w-3xl,max-w-4xl,max-w-5xl,max-w-6xl,text-sm,text-base,text-lg,text-xl,text-2xl,text-3xl,static,relative,col-span-1,col-span-2,col-span-3,col-span-4,col-span-6,col-span-full,order-first,order-last}");
+@source inline("{sm,md,lg,xl}:{p,px,py,m,mx,my,gap,gap-x,gap-y,space-x,space-y}-{0,1,2,3,4,6,8,12}");
+@source inline("{sm,md,lg,xl}:grid-cols-{1,2,3,4,5,6,12,none}");
+@source inline("{before,after}:{absolute,relative,block,inline-block,hidden,inset-0,inset-x-0,inset-y-0,top-0,left-0,right-0,bottom-0,rounded-full,rounded-none,w-px,h-px,w-0.5,h-0.5,w-1,h-1,w-1.5,h-1.5,w-2,h-2,w-3,h-3,w-full,h-full,size-1,size-1.5,size-2,size-3,opacity-0,opacity-50,opacity-100,pointer-events-none}");
+@source inline("{before,after}:{top,right,bottom,left,inset-x,inset-y}-{0.5,1,1.5,2,3,4} {before,after}:-{top,right,bottom,left}-{0.5,1,1.5,2,3,4}");
+@source inline("{before,after}:bg-{label,label-secondary,label-tertiary,accent,success,danger,warning,caution,info,separator,chip,transparent,current}{,/20,/30}");
+@source inline("dark:{hidden,block,inline,flex,grid,opacity-0,opacity-100}");
+@source inline("group peer group-hover:{block,flex,hidden,opacity-100,opacity-0,visible,invisible} peer-checked:{block,flex,hidden,opacity-100}");
+@source inline("print:{hidden,block}");
+@source inline("transition-{colors,opacity,shadow,transform}");
