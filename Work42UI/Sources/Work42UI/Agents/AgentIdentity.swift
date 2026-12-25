@@ -114,8 +114,14 @@ public nonisolated enum SupportedAgents {
         id: "codex", name: "Codex", color: AgentColor(rgb: 0x1A1A1C), pointer: AgentColor(hue: 175, saturation: 0.62, brightness: 0.86),
         markAsset: "openai-logo", markKeepsColor: false, symbol: "chevron.left.forwardslash.chevron.right")
 
+    /// Iris: Work42's own agent. She runs on on-device models inside the app (a bundled helper that speaks ACP), acts on the widget
+    /// in front of her and hands anything too big to another agent. No bundled mark yet: she draws with her symbol.
+    public static let iris = AgentIdentity(
+        id: "iris", name: "Iris", color: AgentColor(rgb: 0x7B61FF), pointer: AgentColor(hue: 255, saturation: 0.55, brightness: 0.95),
+        markAsset: nil, symbol: "waveform.circle", tagGlyph: "◉", markTile: AgentColor(rgb: 0xF1EEFF))
+
     /// Every supported agent, in the order a list shows them.
-    public static let all: [AgentIdentity] = [claude, codex]
+    public static let all: [AgentIdentity] = [claude, codex, iris]
 
     /// The identity of provider `id`. An id this build does not know (a provider added since) is a generic "Agent" in Claude's colours,
     /// with no mark, so it still has a name and a colour.
